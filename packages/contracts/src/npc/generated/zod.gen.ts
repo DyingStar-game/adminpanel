@@ -2,6 +2,86 @@
 
 import * as z from 'zod';
 
+export const zReason = z.object({
+  reason: z.string().max(500).optional(),
+});
+
+export const zQuietBody = z.object({
+  durationS: z.int().gte(1).optional(),
+  reason: z.string().max(500).optional(),
+});
+
+export const zVec3 = z.object({
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+});
+
+/**
+ * What the control channel orders; `hold_s` at most 3600
+ */
+export const zMoveBody = z.union([
+  z.object({
+    kind: z.literal('go_to_place'),
+    place_id: z.string(),
+    hold_s: z.int().gte(0).optional(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('go_to_position'),
+    position: zVec3,
+    frame: z.string().nullish(),
+    hold_s: z.int().gte(0).optional(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('go_home'),
+    hold_s: z.int().gte(0).optional(),
+    reason: z.string().optional(),
+  }),
+]);
+
+export const zOutcome = z.enum(['done', 'accepted', 'failed', 'refused', 'non_cooperative']);
+
+export const zOrderAnswer = z.object({
+  orderId: z.string().optional(),
+  outcome: zOutcome,
+  detail: z.string().nullish(),
+});
+
+export const zMute = z.object({
+  until_s: z.int().nullish(),
+  by: z.string(),
+  reason: z.string().nullish(),
+});
+
+export const zRemoteView = z.object({
+  version: z.string().optional(),
+  capabilities: z.array(z.string()).optional(),
+  connectedAt: z.int().optional(),
+  lastSeen: z.int().optional(),
+  state: z.record(z.string(), z.unknown()).nullish(),
+  reports: z.array(z.record(z.string(), z.unknown())).optional(),
+});
+
+/**
+ * The game services its NPCs may use: social, economie, inventory, market, mission
+ */
+export const zServiceGrants = z.record(z.string(), z.enum(['read', 'write']));
+
+export const zGatewayTokenCreate = z.object({
+  label: z.string().min(1),
+  maxNpcs: z.int().gte(1).lte(500).optional(),
+  vehicles: z.boolean().optional(),
+  services: zServiceGrants.optional(),
+});
+
+export const zGatewayTokenPatch = z.object({
+  maxNpcs: z.int().gte(1).lte(500).optional(),
+  vehicles: z.boolean().optional(),
+  services: zServiceGrants.optional(),
+});
+
 export const zError = z.object({
   error: z.enum([
     'BAD_REQUEST',
@@ -19,35 +99,59 @@ export const zUuid = z
   .string()
   .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
 
+export const zDialogueBody = z.object({
+  yaml: z.string().optional(),
+  open: z.string().optional(),
+  player: zUuid.optional(),
+  reason: z.string().max(500).optional(),
+});
+
 export const zTimestamp = z.iso.datetime();
 
-/**
- * `unassigned`: decided at first spawn (storekeeper of its Mining village for the first five,
- * villager after). `custom`: configured by hand.
- *
- */
-export const zRole = z.enum(['unassigned', 'storekeeper', 'villager', 'custom']);
-
-export const zActivity = z.enum(['work', 'transmission', 'meal', 'mandatory', 'off']);
-
-export const zVec3 = z.object({
-  x: z.number(),
-  y: z.number(),
-  z: z.number(),
+export const zModerationAudit = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  ts: zTimestamp,
+  kind: z.string(),
+  moderatorId: zUuid,
+  data: z.record(z.string(), z.unknown()),
 });
 
-/**
- * A position local to the object `uuid` (a depot, a building…)
- */
-export const zPlace = z.object({
-  uuid: z.string(),
-  planet: z.string().nullish(),
-  position: zVec3,
+export const zModerationStatus = z.object({
+  mute: zMute.nullable(),
+  quarantined: z.boolean(),
+  banned: z.boolean(),
+  remote: zRemoteView.nullable(),
+  audit: z.array(zModerationAudit),
 });
+
+export const zGatewayToken = z.object({
+  id: zUuid,
+  label: z.string(),
+  maxNpcs: z.int(),
+  vehicles: z.boolean(),
+  provisioned: z.boolean(),
+  services: zServiceGrants,
+  createdBy: z.string().nullable(),
+  createdAt: zTimestamp,
+});
+
+export const zGatewayTokenListed = zGatewayToken.and(
+  z.object({
+    npcs: z.array(zUuid),
+    connected: z.int(),
+  }),
+);
 
 export const zCurrentAction = z.object({
   name: z.string(),
-  source: z.enum(['schedule', 'manual']),
+  source: z.enum(['client', 'moderation']),
   taskId: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -74,22 +178,10 @@ export const zNpc = z.object({
   firstName: z.string(),
   lastName: z.string(),
   displayName: z.string(),
-  enabled: z.boolean(),
-  role: zRole,
-  roleLocked: z.boolean(),
-  villageCode: z.string().nullable(),
-  storekeeperSlot: z.int().gte(1).lte(5).nullable(),
-  schedulePattern: z.string().nullable(),
-  actionProfile: z.array(z.string()),
-  placeWhereWork: zPlace.nullable(),
-  home: zPlace.nullable(),
-  mealPlace: zPlace.nullable(),
-  mandatoryPlace: zPlace.nullable(),
-  actionTiming: z.record(z.string(), z.unknown()),
-  actionConfig: z.record(z.string(), z.unknown()),
+  tokenId: zUuid.nullable(),
+  planet: z.string().nullable(),
   kcState: z.enum(['ready', 'error']),
   kcError: z.string().nullable(),
-  firstSpawnAt: zTimestamp.nullable(),
   lastSeenAt: zTimestamp.nullable(),
   notes: z.string().nullable(),
   createdBy: z.string().nullable(),
@@ -102,87 +194,11 @@ export const zNpcEnvelope = z.object({
   npc: zNpc,
 });
 
-export const zRoutine = z.object({
-  pattern: z.string().nullable(),
-  patternMissing: z.boolean(),
-  planet: z.string(),
-  rotationH: z.number(),
-  day: z.int(),
-  hour: z.int(),
-  activity: zActivity.nullable(),
-  allowedActions: z.array(z.string()).nullable(),
-  days: z.array(z.string()).nullable(),
-});
-
-export const zCreateNpcs = z.object({
-  count: z.int().gte(1).lte(50).optional().default(1),
-  role: z.enum(['unassigned', 'villager', 'custom']).optional().default('unassigned'),
-  enabled: z.boolean().optional().default(false),
-  schedulePattern: z.string().optional(),
-  actionProfile: z.array(z.string()).optional(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-});
-
 export const zNpcPatch = z.object({
   firstName: z.string().min(1).max(64).optional(),
   lastName: z.string().min(1).max(64).optional(),
-  enabled: z.boolean().optional(),
-  role: zRole.optional(),
-  roleLocked: z.boolean().optional(),
-  villageCode: z.string().nullish(),
-  storekeeperSlot: z.int().gte(1).lte(5).nullish(),
-  schedulePattern: z.string().nullish(),
-  actionProfile: z.array(z.string()).optional(),
-  placeWhereWork: zPlace.nullish(),
-  home: zPlace.nullish(),
-  mealPlace: zPlace.nullish(),
-  mandatoryPlace: zPlace.nullish(),
-  actionTiming: z.record(z.string(), z.unknown()).nullish(),
-  actionConfig: z.record(z.string(), z.unknown()).nullish(),
+  planet: z.string().nullish(),
   notes: z.string().nullish(),
-});
-
-export const zTaskKind = z.enum(['go_to_position', 'run_action', 'wait']);
-
-export const zNewTask = z.object({
-  kind: zTaskKind,
-  params: z.record(z.string(), z.unknown()).optional(),
-  forceOnline: z.boolean().optional().default(false),
-});
-
-export const zTask = z.object({
-  id: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    }),
-  npcId: zUuid,
-  kind: zTaskKind,
-  params: z.record(z.string(), z.unknown()),
-  forceOnline: z.boolean(),
-  status: z.enum(['pending', 'running', 'done', 'failed', 'timeout', 'cancelled']),
-  error: z.string().nullable(),
-  createdBy: z.string().nullable(),
-  createdAt: zTimestamp,
-  startedAt: zTimestamp.nullable(),
-  finishedAt: zTimestamp.nullable(),
-});
-
-export const zTaskEnvelope = z.object({
-  task: zTask,
-});
-
-export const zLogLine = z.object({
-  seq: z.int(),
-  ts: zTimestamp,
-  level: z.enum(['ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE']),
-  target: z.string(),
-  message: z.string(),
-  fields: z.record(z.string(), z.unknown()),
 });
 
 export const zEvent = z.object({
@@ -204,88 +220,6 @@ export const zEvent = z.object({
 
 export const zEventList = z.object({
   items: z.array(zEvent),
-});
-
-export const zPattern = z.object({
-  name: z.string(),
-  description: z.string().nullable(),
-  days: z.array(z.string()),
-  source: z.enum(['import', 'panel']),
-  updatedAt: zTimestamp,
-  updatedBy: z.string().nullable(),
-});
-
-export const zPatternBody = z.object({
-  name: z
-    .string()
-    .regex(/^[a-z0-9_]{1,64}$/)
-    .optional(),
-  description: z.string().optional(),
-  days: z
-    .array(z.string().regex(/^[Ttra.l]+$/))
-    .min(1)
-    .max(14),
-});
-
-export const zPatternEnvelope = z.object({
-  pattern: zPattern,
-});
-
-export const zImportReport = z.object({
-  created: z.array(z.string()),
-  updated: z.array(z.string()),
-  skipped: z.array(z.string()),
-  errors: z.array(z.string()),
-});
-
-export const zActivityActions = z.object({
-  items: z.record(z.string(), z.array(z.string())),
-});
-
-export const zWorkplace = z.object({
-  villageCode: z.string(),
-  warehouseId: zUuid,
-  warehouseCode: z.string().nullable(),
-  scenename: z.string().nullable(),
-  source: z.enum(['usim', 'world', 'manual']),
-  updatedAt: zTimestamp,
-  updatedBy: z.string().nullable(),
-});
-
-export const zNpcDetail = z.object({
-  npc: zNpc,
-  routine: zRoutine.nullable(),
-  tasks: z.array(zTask),
-  state: z
-    .object({
-      state: z
-        .object({
-          status: z.string().optional(),
-          board: z.record(z.string(), z.unknown()).optional(),
-        })
-        .optional(),
-      position: zVec3.nullish(),
-      parent: z.string().nullish(),
-    })
-    .nullable(),
-  workplace: zWorkplace.nullable(),
-});
-
-export const zMiningVillage = z.object({
-  name: z.string(),
-  lon: z.number(),
-  lat: z.number(),
-  npcs: z.int(),
-  storekeepers: z.int(),
-  storekeeperSlots: z.int(),
-  workplace: zWorkplace.nullable(),
-  factory: z
-    .object({
-      factory: z.string().optional(),
-      road_cost_m: z.number().nullish(),
-      configured: z.boolean().optional(),
-    })
-    .nullable(),
 });
 
 export const zSettingsResponse = z.object({
@@ -326,6 +260,13 @@ export const zEventLimit = z.int().gte(1).lte(1000).default(100);
 export const zHealthzResponse = z.literal('ok');
 
 /**
+ * Dropped
+ */
+export const zDropLegacyResponse = z.void();
+
+export const zGetLegacyResponse = z.union([z.unknown(), z.void()]);
+
+/**
  * OK
  */
 export const zGetSettingsResponse = zSettingsResponse;
@@ -340,9 +281,7 @@ export const zPutSettingsBody = z.object({
 export const zPutSettingsResponse = zSettingsResponse;
 
 export const zListNpcsQuery = z.object({
-  village: z.string().optional(),
-  role: zRole.optional(),
-  enabled: z.boolean().optional(),
+  token: zUuid.optional(),
   online: z.boolean().optional(),
   q: z.string().optional(),
   limit: z.int().gte(1).lte(1000).optional().default(100),
@@ -357,29 +296,15 @@ export const zListNpcsResponse = z.object({
   total: z.int(),
 });
 
-export const zCreateNpcsBody = zCreateNpcs;
-
-/**
- * Created (`errors` lists the NPCs that could not be created)
- */
-export const zCreateNpcsResponse = z.object({
-  created: z.array(zNpc),
-  errors: z.array(z.string()),
-});
-
-export const zBulkNpcsBody = z.object({
-  action: z.enum(['spawn', 'despawn', 'delete']),
-  ids: z.array(zUuid).optional(),
-  count: z.int().gte(1).lte(1000).optional(),
-  village: z.string().optional(),
-  role: zRole.optional(),
+export const zBulkDeleteNpcsBody = z.object({
+  ids: z.array(zUuid).max(1000),
 });
 
 /**
  * OK
  */
-export const zBulkNpcsResponse = z.object({
-  affected: z.array(zUuid),
+export const zBulkDeleteNpcsResponse = z.object({
+  deleted: z.array(zUuid),
   errors: z.array(z.string()),
 });
 
@@ -399,7 +324,7 @@ export const zGetNpcPath = z.object({
 /**
  * OK
  */
-export const zGetNpcResponse = zNpcDetail;
+export const zGetNpcResponse = zNpcEnvelope;
 
 export const zPatchNpcBody = zNpcPatch;
 
@@ -412,33 +337,6 @@ export const zPatchNpcPath = z.object({
  */
 export const zPatchNpcResponse = zNpcEnvelope;
 
-export const zSpawnNpcPath = z.object({
-  id: zUuid,
-});
-
-/**
- * OK
- */
-export const zSpawnNpcResponse = zNpcEnvelope;
-
-export const zDespawnNpcPath = z.object({
-  id: zUuid,
-});
-
-/**
- * OK
- */
-export const zDespawnNpcResponse = zNpcEnvelope;
-
-export const zReassignNpcPath = z.object({
-  id: zUuid,
-});
-
-/**
- * OK
- */
-export const zReassignNpcResponse = zNpcEnvelope;
-
 export const zResetNpcCredentialsPath = z.object({
   id: zUuid,
 });
@@ -447,23 +345,6 @@ export const zResetNpcCredentialsPath = z.object({
  * Done
  */
 export const zResetNpcCredentialsResponse = z.void();
-
-export const zGetNpcLogsPath = z.object({
-  id: zUuid,
-});
-
-export const zGetNpcLogsQuery = z.object({
-  since: z.int().gte(0).optional().default(0),
-  level: z.enum(['error', 'warn', 'info', 'debug', 'trace']).optional(),
-});
-
-/**
- * OK
- */
-export const zGetNpcLogsResponse = z.object({
-  items: z.array(zLogLine),
-  lastSeq: z.int(),
-});
 
 export const zGetNpcEventsPath = z.object({
   id: zUuid,
@@ -507,187 +388,227 @@ export const zListEventsQuery = z.object({
  */
 export const zListEventsResponse = zEventList;
 
-export const zListNpcTasksPath = z.object({
+export const zGetNpcModerationPath = z.object({
   id: zUuid,
 });
 
 /**
  * OK
  */
-export const zListNpcTasksResponse = z.object({
-  items: z.array(zTask),
-});
+export const zGetNpcModerationResponse = zModerationStatus;
 
-export const zCreateNpcTaskBody = zNewTask;
-
-export const zCreateNpcTaskPath = z.object({
+export const zUnquietNpcPath = z.object({
   id: zUuid,
 });
-
-/**
- * Queued
- */
-export const zCreateNpcTaskResponse = zTaskEnvelope;
-
-export const zCancelNpcTaskPath = z.object({
-  id: zUuid,
-  taskId: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    }),
-});
-
-/**
- * Cancelled
- */
-export const zCancelNpcTaskResponse = zTaskEnvelope;
 
 /**
  * OK
  */
-export const zGetTaskKindsResponse = z.object({
-  kinds: z.array(
+export const zUnquietNpcResponse = zOrderAnswer;
+
+export const zQuietNpcBody = zQuietBody;
+
+export const zQuietNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zQuietNpcResponse = zOrderAnswer;
+
+export const zMoveNpcBody = zMoveBody;
+
+export const zMoveNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zMoveNpcResponse = zOrderAnswer;
+
+export const zStopNpcBody = zReason;
+
+export const zStopNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zStopNpcResponse = zOrderAnswer;
+
+export const zKickNpcBody = zReason;
+
+export const zKickNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zKickNpcResponse = zOrderAnswer;
+
+export const zUnquarantineNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zUnquarantineNpcResponse = zOrderAnswer;
+
+export const zQuarantineNpcBody = zReason;
+
+export const zQuarantineNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zQuarantineNpcResponse = zOrderAnswer;
+
+export const zUnbanNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zUnbanNpcResponse = zOrderAnswer;
+
+export const zBanNpcBody = zReason;
+
+export const zBanNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zBanNpcResponse = zOrderAnswer;
+
+export const zGetRemoteMemoriesPath = z.object({
+  id: zUuid,
+});
+
+export const zGetRemoteMemoriesQuery = z.object({
+  filter: z.string().optional(),
+  page: z.string().optional(),
+});
+
+/**
+ * OK
+ */
+export const zGetRemoteMemoriesResponse = z.record(z.string(), z.unknown());
+
+export const zForgetRemoteMemoryBody = z.object({
+  memoryId: z.string().optional(),
+  reason: z.string().max(500).optional(),
+});
+
+export const zForgetRemoteMemoryPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zForgetRemoteMemoryResponse = zOrderAnswer;
+
+export const zGiveRemoteDialogueBody = zDialogueBody;
+
+export const zGiveRemoteDialoguePath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zGiveRemoteDialogueResponse = zOrderAnswer;
+
+/**
+ * OK
+ */
+export const zListRemoteNpcsResponse = z.object({
+  items: z.array(
     z.object({
-      kind: zTaskKind,
-      params: z.record(z.string(), z.string()),
+      id: zUuid,
+      client: zRemoteView,
     }),
   ),
-  actions: z.array(z.string()),
-  actionConfigs: z.record(z.string(), z.record(z.string(), z.string())),
+});
+
+export const zGiveDialogueToManyBody = z.object({
+  yaml: z.string(),
+  npcs: z.array(zUuid).optional(),
+  reason: z.string().max(500).optional(),
 });
 
 /**
  * OK
  */
-export const zListPatternsResponse = z.object({
-  items: z.array(zPattern),
+export const zGiveDialogueToManyResponse = z.object({
+  sent: z.array(
+    z.object({
+      npc: zUuid.optional(),
+      orderId: z.string().optional(),
+      outcome: zOutcome.optional(),
+    }),
+  ),
+  absent: z.array(zUuid),
 });
 
-export const zCreatePatternBody = zPatternBody.and(z.record(z.string(), z.unknown()));
+/**
+ * OK
+ */
+export const zListGatewayTokensResponse = z.object({
+  items: z.array(zGatewayTokenListed),
+});
+
+export const zCreateGatewayTokenBody = zGatewayTokenCreate;
 
 /**
  * Created
  */
-export const zCreatePatternResponse = zPatternEnvelope;
+export const zCreateGatewayTokenResponse = z.object({
+  token: zGatewayToken,
+  key: z.string(),
+});
 
-export const zDeletePatternPath = z.object({
-  name: z.string().regex(/^[a-z0-9_]{1,64}$/),
+export const zDeleteGatewayTokenPath = z.object({
+  id: zUuid,
 });
 
 /**
  * Deleted
  */
-export const zDeletePatternResponse = z.void();
+export const zDeleteGatewayTokenResponse = z.void();
 
-export const zGetPatternPath = z.object({
-  name: z.string().regex(/^[a-z0-9_]{1,64}$/),
+export const zPatchGatewayTokenBody = zGatewayTokenPatch;
+
+export const zPatchGatewayTokenPath = z.object({
+  id: zUuid,
 });
 
 /**
  * OK
  */
-export const zGetPatternResponse = zPatternEnvelope;
+export const zPatchGatewayTokenResponse = z.object({
+  token: zGatewayToken,
+});
 
-export const zUpdatePatternBody = zPatternBody;
-
-export const zUpdatePatternPath = z.object({
-  name: z.string().regex(/^[a-z0-9_]{1,64}$/),
+export const zRotateGatewayTokenPath = z.object({
+  id: zUuid,
 });
 
 /**
  * OK
  */
-export const zUpdatePatternResponse = zPatternEnvelope;
-
-export const zImportSchedulesBody = z.object({
-  mode: z.enum(['missing', 'overwrite']).optional().default('missing'),
-  yaml: z.string().optional(),
-});
-
-/**
- * OK
- */
-export const zImportSchedulesResponse = z.object({
-  report: zImportReport,
-});
-
-/**
- * OK
- */
-export const zGetActivityActionsResponse = zActivityActions;
-
-export const zPutActivityActionsBody = z.record(z.string(), z.array(z.string()));
-
-/**
- * OK
- */
-export const zPutActivityActionsResponse = zActivityActions;
-
-/**
- * OK
- */
-export const zGetScheduleLegendResponse = z.object({
-  hoursPerDay: z.int(),
-  letters: z.array(
-    z.object({
-      letter: z.string(),
-      activity: zActivity,
-      label: z.string(),
-    }),
-  ),
-});
-
-/**
- * OK
- */
-export const zListVillagesResponse = z.object({
-  planet: z.string(),
-  mining: z.array(zMiningVillage),
-  factories: z.array(
-    z.object({
-      name: z.string(),
-      lon: z.number(),
-      lat: z.number(),
-    }),
-  ),
-});
-
-export const zDeleteVillageWorkplacePath = z.object({
-  code: z.string(),
-});
-
-/**
- * Deleted
- */
-export const zDeleteVillageWorkplaceResponse = z.void();
-
-export const zSetVillageWorkplaceBody = z.object({
-  warehouseId: zUuid,
-  warehouseCode: z.string().optional(),
-  scenename: z.string().optional(),
-});
-
-export const zSetVillageWorkplacePath = z.object({
-  code: z.string(),
-});
-
-/**
- * OK
- */
-export const zSetVillageWorkplaceResponse = z.object({
-  workplace: zWorkplace,
-});
-
-/**
- * OK
- */
-export const zDebugWorldResponse = z.object({
-  count: z.int(),
-  npcs: z.array(z.record(z.string(), z.unknown())),
+export const zRotateGatewayTokenResponse = z.object({
+  key: z.string(),
 });
 
 export const zDebugRoutePath = z.object({

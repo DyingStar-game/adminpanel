@@ -1,48 +1,56 @@
 import { Hono, type Context } from 'hono';
+import { z } from 'zod';
 import {
-  zCancelNpcTaskPath,
-  zDeletePatternPath,
   zGetNpcEventsQuery,
-  zGetNpcLogsQuery,
-  zGetNpcPath,
+  zGetRemoteMemoriesQuery,
   zListEventsQuery,
-  zPanelActivityActions,
-  zPanelBulk,
-  zPanelCreateNpcs,
-  zPanelCreatePattern,
-  zPanelImportSchedules,
+  zPanelBulkDelete,
+  zPanelDialogue,
+  zPanelForget,
+  zPanelGatewayTokenCreate,
+  zPanelGatewayTokenPatch,
   zPanelListNpcsQuery,
-  zPanelNewTask,
+  zPanelMove,
   zPanelNpcPatch,
+  zPanelQuiet,
+  zPanelReason,
+  zPanelSanction,
   zPanelSettings,
-  zPanelUpdatePattern,
-  zPanelWorkplace,
-  zSetVillageWorkplacePath,
 } from '@dyingstar-admin/contracts/npc';
 import { requirePermission, type SessionContext } from '../auth/auth';
 import type { NpcClient } from '../clients/npc';
 import { fromQuery, jsonSafe, validate } from '../lib/validate';
 
-/** A pattern's name, as the service's path takes it. */
-const PatternPath = zDeletePatternPath;
-/** An NPC's id (its Keycloak user id). */
-const NpcPath = zGetNpcPath;
+const NpcPath = z.object({ id: z.uuid() });
+const TokenPath = z.object({ id: z.uuid() });
+const DialogueToMany = z
+  .object({
+    yaml: z.string().trim().min(1).max(200_000),
+    npcs: z.array(z.uuid()).max(2000).optional(),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
 
 /**
- * The `npc` service (ADR 0031): its Admin API, always with the person's token, which it checks
- * itself (reads `moderator`+, writes `admin` or `supervisor`). The panel's `npc.view` opens the
- * section (checked where it is mounted), `npc.manage` its writes; inputs are validated with the
- * pinned contract (and `code.ts`) before any call. Task, event and current-action ids are `int64`:
- * answers go through `jsonSafe`.
+ * The NPCs section (ADR 0031, amended by ADR 0033): the `npc` service, the NPC gateway — who the
+ * NPCs are, the global switch, events, moderation and the gateway tokens — always with the
+ * person's token, which it checks itself. How the NPCs live is managed in their client's studio
+ * (the cluster client's is linked from the SPA, `npcStudioUrl` of `GET /api/panel`): nothing here.
+ *
+ * `npc.view` opens the section (checked where it is mounted), `npc.moderate` the interventions
+ * on an NPC in game, `npc.manage` the writes. Inputs are validated with the pinned contract (and
+ * its `code.ts`) before any call; `int64` ids go through `jsonSafe`.
  */
 export function npcRoutes(npc: NpcClient) {
-  const token = (c: Context) => (c.var as SessionContext['Variables']).session?.tokens.accessToken;
+  const session = (c: Context) => (c.var as SessionContext['Variables']).session;
+  const token = (c: Context) => session(c)?.tokens.accessToken;
   const manage = requirePermission('npc.manage');
+  const moderate = requirePermission('npc.moderate');
   const json = (c: Context, data: unknown, status: 200 | 201 = 200) =>
     c.json(jsonSafe(data), status);
-
   return (
     new Hono<SessionContext>()
+      // ─── The gateway: who the NPCs are ───────────────────────────────────────
       .get('/settings', async (c) => json(c, await npc.settings(token(c))))
       .get('/npcs', validate('query', fromQuery(zPanelListNpcsQuery)), async (c) =>
         json(c, await npc.npcs(token(c), c.req.valid('query'))),
@@ -51,42 +59,17 @@ export function npcRoutes(npc: NpcClient) {
         json(c, await npc.npc(token(c), c.req.valid('param').id)),
       )
       .get(
-        '/npcs/:id/logs',
-        validate('param', NpcPath),
-        validate('query', fromQuery(zGetNpcLogsQuery)),
-        async (c) =>
-          json(c, await npc.logs(token(c), c.req.valid('param').id, c.req.valid('query'))),
-      )
-      .get(
         '/npcs/:id/events',
         validate('param', NpcPath),
         validate('query', fromQuery(zGetNpcEventsQuery)),
         async (c) =>
           json(c, await npc.npcEvents(token(c), c.req.valid('param').id, c.req.valid('query'))),
       )
-      .get('/npcs/:id/tasks', validate('param', NpcPath), async (c) =>
-        json(c, await npc.tasks(token(c), c.req.valid('param').id)),
-      )
       .get('/events', validate('query', fromQuery(zListEventsQuery)), async (c) =>
         json(c, await npc.events(token(c), c.req.valid('query'))),
       )
-      .get('/task-kinds', async (c) => json(c, await npc.taskKinds(token(c))))
-      .get('/schedule/patterns', async (c) => json(c, await npc.patterns(token(c))))
-      .get('/schedule/patterns/:name', validate('param', PatternPath), async (c) =>
-        json(c, await npc.pattern(token(c), c.req.valid('param').name)),
-      )
-      .get('/schedule/activity-actions', async (c) => json(c, await npc.activityActions(token(c))))
-      .get('/schedule/legend', async (c) => json(c, await npc.legend(token(c))))
-      .get('/villages', async (c) => json(c, await npc.villages(token(c))))
-      // Writes: `admin` or `supervisor` (`npc.manage`), recorded where mounted.
       .put('/settings', manage, validate('json', zPanelSettings), async (c) =>
         json(c, await npc.saveSettings(token(c), c.req.valid('json'))),
-      )
-      .post('/npcs', manage, validate('json', zPanelCreateNpcs), async (c) =>
-        json(c, await npc.createNpcs(token(c), c.req.valid('json')), 201),
-      )
-      .post('/npcs/bulk', manage, validate('json', zPanelBulk), async (c) =>
-        json(c, await npc.bulk(token(c), c.req.valid('json'))),
       )
       .patch(
         '/npcs/:id',
@@ -100,83 +83,125 @@ export function npcRoutes(npc: NpcClient) {
         await npc.deleteNpc(token(c), c.req.valid('param').id);
         return c.body(null, 204);
       })
-      .post('/npcs/:id/spawn', manage, validate('param', NpcPath), async (c) =>
-        json(c, await npc.spawn(token(c), c.req.valid('param').id)),
-      )
-      .post('/npcs/:id/despawn', manage, validate('param', NpcPath), async (c) =>
-        json(c, await npc.despawn(token(c), c.req.valid('param').id)),
-      )
-      .post('/npcs/:id/reassign', manage, validate('param', NpcPath), async (c) =>
-        json(c, await npc.reassign(token(c), c.req.valid('param').id)),
+      .post('/npcs/bulk-delete', manage, validate('json', zPanelBulkDelete), async (c) =>
+        json(c, await npc.bulkDelete(token(c), c.req.valid('json'))),
       )
       .post('/npcs/:id/reset-credentials', manage, validate('param', NpcPath), async (c) => {
         await npc.resetCredentials(token(c), c.req.valid('param').id);
         return c.body(null, 204);
       })
+
+      // ─── The gateway: interventions on an NPC in game ────────────────────────
+      .get('/npcs/:id/moderation', validate('param', NpcPath), async (c) =>
+        json(c, await npc.moderation(token(c), c.req.valid('param').id)),
+      )
+      .get('/remote-npcs', async (c) => json(c, await npc.remoteNpcs(token(c))))
       .post(
-        '/npcs/:id/tasks',
-        manage,
+        '/npcs/:id/quiet',
+        moderate,
         validate('param', NpcPath),
-        validate('json', zPanelNewTask),
+        validate('json', zPanelQuiet),
+        async (c) =>
+          json(c, await npc.quiet(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .delete('/npcs/:id/quiet', moderate, validate('param', NpcPath), async (c) =>
+        json(c, await npc.unquiet(token(c), c.req.valid('param').id)),
+      )
+      .post(
+        '/npcs/:id/move',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelMove),
+        async (c) =>
+          json(c, await npc.move(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .post(
+        '/npcs/:id/stop',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelReason),
+        async (c) =>
+          json(c, await npc.stop(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .post(
+        '/npcs/:id/kick',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelSanction),
+        async (c) =>
+          json(c, await npc.kick(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .post(
+        '/npcs/:id/quarantine',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelSanction),
+        async (c) =>
+          json(c, await npc.quarantine(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .delete('/npcs/:id/quarantine', moderate, validate('param', NpcPath), async (c) =>
+        json(c, await npc.unquarantine(token(c), c.req.valid('param').id)),
+      )
+      .post(
+        '/npcs/:id/ban',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelSanction),
+        async (c) => json(c, await npc.ban(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .delete('/npcs/:id/ban', moderate, validate('param', NpcPath), async (c) =>
+        json(c, await npc.unban(token(c), c.req.valid('param').id)),
+      )
+      .get(
+        '/npcs/:id/remote/memories',
+        moderate,
+        validate('param', NpcPath),
+        validate('query', fromQuery(zGetRemoteMemoriesQuery)),
         async (c) =>
           json(
             c,
-            await npc.createTask(token(c), c.req.valid('param').id, c.req.valid('json')),
-            201,
+            await npc.remoteMemories(token(c), c.req.valid('param').id, c.req.valid('query')),
           ),
       )
-      .delete(
-        '/npcs/:id/tasks/:taskId',
-        manage,
-        validate('param', zCancelNpcTaskPath),
-        async (c) => {
-          const { id, taskId } = c.req.valid('param');
-          return json(c, await npc.cancelTask(token(c), id, taskId));
-        },
-      )
-      .post('/schedule/patterns', manage, validate('json', zPanelCreatePattern), async (c) =>
-        json(c, await npc.createPattern(token(c), c.req.valid('json')), 201),
-      )
-      .put(
-        '/schedule/patterns/:name',
-        manage,
-        validate('param', PatternPath),
-        validate('json', zPanelUpdatePattern),
+      .post(
+        '/npcs/:id/remote/forget',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelForget),
         async (c) =>
-          json(
-            c,
-            await npc.updatePattern(token(c), c.req.valid('param').name, c.req.valid('json')),
-          ),
+          json(c, await npc.forgetRemote(token(c), c.req.valid('param').id, c.req.valid('json'))),
       )
-      .delete('/schedule/patterns/:name', manage, validate('param', PatternPath), async (c) => {
-        await npc.deletePattern(token(c), c.req.valid('param').name);
+      .post(
+        '/npcs/:id/remote/dialogue',
+        moderate,
+        validate('param', NpcPath),
+        validate('json', zPanelDialogue),
+        async (c) =>
+          json(c, await npc.dialogue(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .post('/remote-npcs/dialogue', moderate, validate('json', DialogueToMany), async (c) =>
+        json(c, await npc.dialogueToMany(token(c), c.req.valid('json'))),
+      )
+
+      // ─── The gateway: the NPC clients' keys ──────────────────────────────────
+      .get('/gateway-tokens', async (c) => json(c, await npc.tokens(token(c))))
+      .post('/gateway-tokens', manage, validate('json', zPanelGatewayTokenCreate), async (c) =>
+        json(c, await npc.createToken(token(c), c.req.valid('json')), 201),
+      )
+      .patch(
+        '/gateway-tokens/:id',
+        manage,
+        validate('param', TokenPath),
+        validate('json', zPanelGatewayTokenPatch),
+        async (c) =>
+          json(c, await npc.patchToken(token(c), c.req.valid('param').id, c.req.valid('json'))),
+      )
+      .post('/gateway-tokens/:id/rotate', manage, validate('param', TokenPath), async (c) =>
+        json(c, await npc.rotateToken(token(c), c.req.valid('param').id)),
+      )
+      .delete('/gateway-tokens/:id', manage, validate('param', TokenPath), async (c) => {
+        await npc.deleteToken(token(c), c.req.valid('param').id);
         return c.body(null, 204);
       })
-      .post('/schedule/import', manage, validate('json', zPanelImportSchedules), async (c) =>
-        json(c, await npc.importSchedules(token(c), c.req.valid('json'))),
-      )
-      .put(
-        '/schedule/activity-actions',
-        manage,
-        validate('json', zPanelActivityActions),
-        async (c) => json(c, await npc.saveActivityActions(token(c), c.req.valid('json'))),
-      )
-      .put(
-        '/villages/:code/workplace',
-        manage,
-        validate('param', zSetVillageWorkplacePath),
-        validate('json', zPanelWorkplace),
-        async (c) =>
-          json(c, await npc.setWorkplace(token(c), c.req.valid('param').code, c.req.valid('json'))),
-      )
-      .delete(
-        '/villages/:code/workplace',
-        manage,
-        validate('param', zSetVillageWorkplacePath),
-        async (c) => {
-          await npc.deleteWorkplace(token(c), c.req.valid('param').code);
-          return c.body(null, 204);
-        },
-      )
   );
 }

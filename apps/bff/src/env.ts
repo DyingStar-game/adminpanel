@@ -35,6 +35,15 @@ const EnvSchema = z.object({
   MISSION_URL: optionalString,
   INVENTORY_URL: optionalString,
   /**
+   * The cluster NPC client's studio, its public address (ADR 0033): how the NPCs it plays live is
+   * managed there, the NPCs section links to it. Unset: no links. Not an internal URL: the
+   * browser opens it (ADR 0011).
+   */
+  NPC_STUDIO_URL: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /**
    * Service account of the panel for `social`'s internal API (ADR 0023 › Social — management).
    * Without its secret, organisation management is off; reading and moderation keep working.
    */

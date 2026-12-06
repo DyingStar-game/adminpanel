@@ -1,53 +1,45 @@
 import { z } from 'zod';
 import {
-  zBulkNpcsBody,
-  zCreateNpcs,
-  zImportSchedulesBody,
+  zBulkDeleteNpcsBody,
+  zCreateGatewayTokenBody,
+  zDialogueBody,
   zListNpcsQuery,
   zNpcPatch,
-  zPatternBody,
+  zPatchGatewayTokenBody,
   zPutSettingsBody,
-  zSetVillageWorkplaceBody,
+  zQuietBody,
   zVec3,
 } from './generated/zod.gen';
 
 /**
  * What the panel sends to the `npc` service's Admin writes (ADR 0031), stricter than its OpenAPI
- * where its code is (`src/admin/npcs.rs`, `schedule.rs`, `misc.rs`, `actions/manual.rs`,
- * `schedule.rs` › `validate_pattern`, read 2026-10-25 from the back team's working copy).
+ * where its code is (`src/admin/npcs.rs`, `moderation.rs`, `gateway_tokens.rs`, read 2026-11-29
+ * from the services working copy, branch `feat/npc-llm-harness`). The service keeps who the NPCs
+ * are (Keycloak account, names, planet, the token whose client declared them), the gateway
+ * tokens, moderation and events; how they live is their client's (the cluster client's studio,
+ * ADR 0033).
  * Hand-written, kept apart from the generated files.
  */
 
-/** Letters of a shift pattern's grid, one per planetary hour (`schedule.rs` › `PATTERN_LETTERS`). */
-export const PATTERN_LETTERS = ['T', 't', 'r', 'a', '.', 'l'] as const;
-export type PatternLetter = (typeof PATTERN_LETTERS)[number];
-
-/** Activities of the activity → actions mapping; `always` = allowed in every activity. */
-export const ACTIVITY_KEYS = [
-  'work',
-  'transmission',
-  'meal',
-  'mandatory',
-  'off',
-  'always',
-] as const;
-export type ActivityKey = (typeof ACTIVITY_KEYS)[number];
-
-/** Most NPCs created in one call (`provision.rs` › `MAX_BATCH`). */
-export const MAX_CREATE = 50;
-/** Most NPCs picked by count in one bulk call. */
+/** Most NPCs deleted in one call (`bulk_delete`). */
 export const MAX_BULK = 1000;
-/** Longest manual task, in seconds (`manual.rs` › `MAX_S`). */
-export const MAX_TASK_SECONDS = 3600;
-/** Most days of a shift pattern. */
-export const MAX_PATTERN_DAYS = 14;
+/** Longest reason of an intervention (`moderation.rs` › `MAX_REASON`). */
+export const MAX_REASON = 500;
+/** Longest silence a moderator may order; admins may omit the duration (`mute.rs`). */
+export const MODERATOR_MAX_MUTE_S = 3600;
+/** Longest stay once arrived for a move order (`MAX_HOLD_S`). */
+export const MAX_HOLD_S = 3600;
+/** Most NPCs a token may hold (`gateway_tokens` › `max_npcs`). */
+export const MAX_TOKEN_NPCS = 500;
+/** The game's services a token may grant (`gateway/services.rs` › `SERVICES`). */
+export const GRANTABLE_SERVICES = ['social', 'economie', 'inventory', 'market', 'mission'] as const;
+export type GrantableService = (typeof GRANTABLE_SERVICES)[number];
 
 /**
- * `GET /npcs` from a query string: its booleans come as text (`?enabled=true`), the numbers are
+ * `GET /npcs` from a query string: its booleans come as text (`?online=true`), the numbers are
  * made numbers by the BFF's `fromQuery`.
  */
 export const zPanelListNpcsQuery = zListNpcsQuery.extend({
-  enabled: z.stringbool().optional(),
   online: z.stringbool().optional(),
 });
 export type PanelListNpcsQuery = z.infer<typeof zPanelListNpcsQuery>;
@@ -56,36 +48,8 @@ export type PanelListNpcsQuery = z.infer<typeof zPanelListNpcsQuery>;
 export const zPanelSettings = zPutSettingsBody.strict();
 export type PanelSettings = z.infer<typeof zPanelSettings>;
 
-/** `POST /npcs`: 1 to 50 NPCs; imposed names only for one (`CreateRequest::validate`). */
-export const zPanelCreateNpcs = zCreateNpcs
-  .extend({
-    firstName: z.string().trim().min(1).max(64).optional(),
-    lastName: z.string().trim().min(1).max(64).optional(),
-  })
-  .strict()
-  .refine(
-    (body) => (body.firstName === undefined && body.lastName === undefined) || body.count === 1,
-    {
-      message: 'Imposed names need count = 1',
-      path: ['count'],
-    },
-  );
-export type PanelCreateNpcs = z.input<typeof zPanelCreateNpcs>;
-
 /**
- * `POST /npcs/bulk`: either the NPCs (`ids`, one at least) or how many to pick (`count`), not
- * both (`bulk` answers 400 otherwise); `village` / `role` narrow a pick by count.
- */
-export const zPanelBulk = zBulkNpcsBody
-  .extend({ ids: zBulkNpcsBody.shape.ids.unwrap().min(1).max(MAX_BULK).optional() })
-  .strict()
-  .refine((body) => (body.ids === undefined) !== (body.count === undefined), {
-    message: 'Give either ids or count',
-  });
-export type PanelBulk = z.infer<typeof zPanelBulk>;
-
-/**
- * `PATCH /npcs/{id}`: the contract's fields only (the service denies the others), one at least;
+ * `PATCH /npcs/{id}`: its names, planet and notes (the service denies the others), one at least;
  * `null` clears a nullable field.
  */
 export const zPanelNpcPatch = zNpcPatch
@@ -93,104 +57,87 @@ export const zPanelNpcPatch = zNpcPatch
   .refine((patch) => Object.keys(patch).length > 0, { message: 'At least one field is required' });
 export type PanelNpcPatch = z.infer<typeof zPanelNpcPatch>;
 
-const seconds = (min: number) => z.int().gte(min).lte(MAX_TASK_SECONDS);
-
-/** `go_to_position` params (`manual.rs` › `GoToPosition`, unknown fields refused). */
-export const zGoToPositionParams = z
-  .object({
-    position: zVec3,
-    uuid: z.string().min(1).optional(),
-    hold_s: seconds(0).optional(),
-    timeout_s: seconds(1).optional(),
-  })
+/** `POST /npcs/bulk-delete`: one NPC at least. */
+export const zPanelBulkDelete = zBulkDeleteNpcsBody
+  .extend({ ids: zBulkDeleteNpcsBody.shape.ids.min(1).max(MAX_BULK) })
   .strict();
+export type PanelBulkDelete = z.infer<typeof zPanelBulkDelete>;
 
-/** `run_action` params (`RunAction`): `config` overrides that action's config block. */
-export const zRunActionParams = z
-  .object({
-    action: z.string().min(1),
-    config: z.record(z.string(), z.unknown()).optional(),
-    duration_s: seconds(1).optional(),
-  })
+const reason = z.string().trim().min(1).max(MAX_REASON);
+
+/** `POST /npcs/{id}/stop`: why, if said. */
+export const zPanelReason = z.object({ reason: reason.optional() }).strict();
+export type PanelReason = z.infer<typeof zPanelReason>;
+
+/** Kick, quarantine, ban: a sanction needs a reason (`make` › `is_sanction`). */
+export const zPanelSanction = z.object({ reason }).strict();
+export type PanelSanction = z.infer<typeof zPanelSanction>;
+
+/** `POST /npcs/{id}/quiet`: a duration for a moderator (the service checks who); a reason. */
+export const zPanelQuiet = zQuietBody
+  .extend({ durationS: z.int().gte(1).optional(), reason: reason.optional() })
   .strict();
+export type PanelQuiet = z.infer<typeof zPanelQuiet>;
 
-/** `wait` params (`Wait`). */
-export const zWaitParams = z.object({ seconds: seconds(1) }).strict();
+const holdS = z.int().gte(0).lte(MAX_HOLD_S).optional();
 
-/** `POST /npcs/{id}/tasks`: a task kind and its params, checked as `manual::validate` does. */
-export const zPanelNewTask = z.discriminatedUnion('kind', [
+/** `POST /npcs/{id}/move`: to a place it sees, to a position, or home. */
+export const zPanelMove = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('go_to_place'),
+      place_id: z.string().trim().min(1),
+      hold_s: holdS,
+      reason: reason.optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('go_to_position'),
-      params: zGoToPositionParams,
-      forceOnline: z.boolean().optional(),
+      position: zVec3,
+      frame: z.string().trim().min(1).nullish(),
+      hold_s: holdS,
+      reason: reason.optional(),
     })
     .strict(),
-  z
-    .object({
-      kind: z.literal('run_action'),
-      params: zRunActionParams,
-      forceOnline: z.boolean().optional(),
-    })
-    .strict(),
-  z
-    .object({ kind: z.literal('wait'), params: zWaitParams, forceOnline: z.boolean().optional() })
-    .strict(),
+  z.object({ kind: z.literal('go_home'), hold_s: holdS, reason: reason.optional() }).strict(),
 ]);
-export type PanelNewTask = z.infer<typeof zPanelNewTask>;
+export type PanelMove = z.infer<typeof zPanelMove>;
 
-/** Why a pattern's grid is refused, by field (message codes the SPA translates). */
-export const PATTERN_ISSUES = {
-  unevenDays: 'unevenDays',
-} as const;
-export type PatternIssue = keyof typeof PATTERN_ISSUES;
-
-/** `validate_pattern`: 1 to 14 days of the same width, only the grid letters. Empty when fine. */
-export function patternIssues(days: readonly string[]): { path: ['days']; issue: PatternIssue }[] {
-  const width = days[0]?.length ?? 0;
-  return days.some((day) => day.length !== width) ? [{ path: ['days'], issue: 'unevenDays' }] : [];
-}
-
-const zPatternGrid = zPatternBody
-  .extend({ description: z.string().trim().max(500).optional() })
-  .strict()
-  .superRefine((body, ctx) => {
-    for (const { path, issue } of patternIssues(body.days)) {
-      ctx.addIssue({ code: 'custom', path, message: PATTERN_ISSUES[issue] });
-    }
-  });
-
-/** `POST /schedule/patterns`: a new pattern, named. */
-export const zPanelCreatePattern = zPatternGrid.refine((body) => body.name !== undefined, {
-  message: 'name is required',
-  path: ['name'],
-});
-export type PanelCreatePattern = z.infer<typeof zPanelCreatePattern>;
-
-/** `PUT /schedule/patterns/{name}`: its description and grid (the name is the path's). */
-export const zPanelUpdatePattern = zPatternGrid.refine((body) => body.name === undefined, {
-  message: 'The name is given by the path',
-  path: ['name'],
-});
-export type PanelUpdatePattern = z.infer<typeof zPanelUpdatePattern>;
-
-/** `PUT /schedule/activity-actions`: the activities given (one at least) and their actions. */
-export const zPanelActivityActions = z
-  .partialRecord(z.enum(ACTIVITY_KEYS), z.array(z.string().min(1)))
-  .refine((body) => Object.keys(body).length > 0, { message: 'At least one activity is required' });
-export type PanelActivityActions = z.infer<typeof zPanelActivityActions>;
-
-/** `POST /schedule/import`: the file shipped with the service, or the YAML given. */
-export const zPanelImportSchedules = zImportSchedulesBody
-  .extend({ yaml: z.string().trim().min(1).max(200_000).optional() })
+/** `POST /npcs/{id}/remote/forget`: one memory, or all. */
+export const zPanelForget = z
+  .object({ memoryId: z.string().trim().min(1).optional(), reason: reason.optional() })
   .strict();
-export type PanelImportSchedules = z.input<typeof zPanelImportSchedules>;
+export type PanelForget = z.infer<typeof zPanelForget>;
 
-/** `PUT /villages/{code}/workplace`: the cargo depot (persistence UUID) storekeepers work at. */
-export const zPanelWorkplace = zSetVillageWorkplaceBody
+/** `POST /npcs/{id}/remote/dialogue`: a tree and/or one opened for a player. */
+export const zPanelDialogue = zDialogueBody
+  .extend({ yaml: z.string().trim().min(1).max(200_000).optional(), reason: reason.optional() })
+  .strict()
+  .refine((b) => b.yaml !== undefined || b.open !== undefined, {
+    message: '`yaml`, `open`, or both',
+  })
+  .refine((b) => (b.open === undefined) === (b.player === undefined), {
+    message: '`open` goes with `player`',
+    path: ['player'],
+  });
+export type PanelDialogue = z.infer<typeof zPanelDialogue>;
+
+const grants = z.partialRecord(z.enum(GRANTABLE_SERVICES), z.enum(['read', 'write']));
+
+/** `POST /gateway-tokens`: a label, how many NPCs, vehicles, services. */
+export const zPanelGatewayTokenCreate = zCreateGatewayTokenBody
   .extend({
-    warehouseCode: z.string().trim().min(1).max(64).optional(),
-    scenename: z.string().trim().min(1).max(256).optional(),
+    label: z.string().trim().min(1).max(100),
+    maxNpcs: z.int().gte(1).lte(MAX_TOKEN_NPCS).optional(),
+    services: grants.optional(),
   })
   .strict();
-export type PanelWorkplace = z.infer<typeof zPanelWorkplace>;
+export type PanelGatewayTokenCreate = z.infer<typeof zPanelGatewayTokenCreate>;
+
+/** `PATCH /gateway-tokens/{id}`: one field at least. */
+export const zPanelGatewayTokenPatch = zPatchGatewayTokenBody
+  .extend({ maxNpcs: z.int().gte(1).lte(MAX_TOKEN_NPCS).optional(), services: grants.optional() })
+  .strict()
+  .refine((p) => Object.keys(p).length > 0, { message: 'At least one field is required' });
+export type PanelGatewayTokenPatch = z.infer<typeof zPanelGatewayTokenPatch>;

@@ -37,6 +37,8 @@ describe('BFF app', () => {
         'mission',
         'inventory',
       ],
+      // Public when set (the browser opens it, ADR 0027): unset here.
+      npcStudioUrl: null,
     });
     expect(JSON.stringify(body)).not.toContain('http');
   });

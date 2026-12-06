@@ -3,45 +3,45 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { MonoText } from '@/components/atoms/MonoText';
 import { NpcLiveBadge } from '@/components/molecules/NpcLiveBadge';
+import { StudioLink } from '@/components/molecules/StudioLink';
 import { TypedConfirmDialog } from '@/components/molecules/TypedConfirmDialog';
 import { WriteConfirm } from '@/components/molecules/WriteConfirm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/useCan';
-import {
-  useDeleteNpc,
-  useNpcToggle,
-  useReassignNpc,
-  useResetNpcCredentials,
-} from '@/hooks/useNpcActions';
+import { useDeleteNpc, useResetNpcCredentials } from '@/hooks/useNpcActions';
 import { formatDateTime } from '@/lib/format';
 import { actionName, isManualAction, liveState, writeError, type NpcDetail } from '@/lib/npcs';
 
 interface NpcOverviewProps {
   detail: NpcDetail;
+  /** The client that declared it: its token's label (the cluster client's named so), if known. */
+  client: string | null;
+  /** Its page in the cluster client's studio; null when another client plays it (or no studio). */
+  studioHref: string | null;
   /** After its deletion: back to the roster. */
   onDeleted: () => void;
 }
 
-type Confirming = 'reassign' | 'reset' | 'delete' | null;
+type Confirming = 'reset' | 'delete' | null;
 
 /**
- * An NPC at a glance (ADR 0031): where it is on the servers, its FSM status and current action,
- * its role, village, slot and workplace, its Keycloak account, its dates. `npc.manage` spawns
- * or despawns it, sends it back to the automatic assignment, resets its password (both
- * confirmed) or deletes it (typed confirmation).
+ * An NPC at a glance (ADR 0031, 0033), as the gateway knows it: in game, status, current action
+ * and whether a moderator ordered it, the client that declared it, its planet, Keycloak account
+ * and dates. How it lives (role, routine, tasks, logs) is in its client's studio: the cluster
+ * client's NPCs link there. `npc.manage` resets its password (confirmed) or deletes it (typed
+ * confirmation).
  */
-export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
+export function NpcOverview({ detail, client, studioHref, onDeleted }: NpcOverviewProps) {
   const { t, i18n } = useTranslation();
   const can = useCan();
-  const toggle = useNpcToggle();
-  const reassign = useReassignNpc();
   const reset = useResetNpcCredentials();
   const remove = useDeleteNpc();
   const [confirming, setConfirming] = useState<Confirming>(null);
-  const { npc, workplace, state } = detail;
+  const { npc } = detail;
   const live = liveState(npc.live);
-  const date = (iso: string | null) => (iso ? formatDateTime(iso, i18n.language) : t('npcs.never'));
+  const date = (iso: string | null | undefined) =>
+    iso ? formatDateTime(iso, i18n.language) : t('npcs.never');
   const none = <span className="text-fg-3">{t('npcs.none')}</span>;
 
   const act = async (run: () => Promise<unknown>, done: string) => {
@@ -70,27 +70,23 @@ export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
       t('npcs.fields.live'),
       <NpcLiveBadge key="live" state={live} label={t(`npcs.live.${live}`)} />,
     ],
-    [
-      t('npcs.detail.status'),
-      (npc.live.status ?? state?.state?.status) ? (
-        <MonoText>{npc.live.status ?? state?.state?.status}</MonoText>
-      ) : (
-        none
-      ),
-    ],
+    [t('npcs.detail.status'), npc.live.status ? <MonoText>{npc.live.status}</MonoText> : none],
     [
       t('npcs.fields.currentAction'),
       action ? (
         <span className="flex flex-wrap items-center gap-1.5">
           <MonoText>{actionName(action.name)}</MonoText>
-          <Badge variant={isManualAction(action.name) ? 'default' : 'outline'}>
-            {t(`npcs.detail.sources.${action.source}`)}
+          <Badge
+            variant={
+              action.source === 'moderation'
+                ? 'destructive'
+                : isManualAction(action.name)
+                  ? 'default'
+                  : 'outline'
+            }
+          >
+            {t(`npcs.detail.sources.${isManualAction(action.name) ? 'manual' : action.source}`)}
           </Badge>
-          {action.taskId !== null && (
-            <span className="text-xs text-fg-3">
-              {t('npcs.detail.task', { id: String(action.taskId) })}
-            </span>
-          )}
           <span className="text-xs text-fg-3">
             {t('npcs.detail.since', { date: date(action.startedAt) })}
           </span>
@@ -100,25 +96,10 @@ export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
       ),
     ],
     [
-      t('npcs.fields.role'),
-      <span key="role" className="flex items-center gap-1.5">
-        {t(`npcs.roles.${npc.role}`)}
-        {npc.roleLocked && <Badge variant="outline">{t('npcs.detail.locked')}</Badge>}
-      </span>,
+      t('npcs.detail.client'),
+      client ?? (npc.tokenId ? <MonoText tone="muted">{npc.tokenId}</MonoText> : none),
     ],
-    [t('npcs.fields.village'), npc.villageCode ?? none],
-    [t('npcs.fields.storekeeperSlot'), npc.storekeeperSlot ?? none],
-    [
-      t('npcs.villages.workplace'),
-      workplace ? (
-        <span className="flex items-center gap-1.5">
-          <MonoText>{workplace.warehouseCode ?? workplace.warehouseId}</MonoText>
-          <Badge variant="outline">{t(`npcs.villages.sources.${workplace.source}`)}</Badge>
-        </span>
-      ) : (
-        none
-      ),
-    ],
+    [t('npcs.fields.planet'), npc.planet ?? none],
     [t('npcs.fields.login'), <MonoText key="login">{npc.login}</MonoText>],
     [
       t('npcs.detail.keycloak'),
@@ -132,7 +113,6 @@ export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
     ],
     [t('npcs.detail.runningSince'), date(npc.live.runningSince)],
     [t('npcs.fields.lastSeen'), date(npc.lastSeenAt)],
-    [t('npcs.detail.firstSpawn'), date(npc.firstSpawnAt)],
     [
       t('npcs.detail.created'),
       t('npcs.detail.createdBy', {
@@ -141,47 +121,30 @@ export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
       }),
     ],
     [t('npcs.detail.updated'), date(npc.updatedAt)],
-    [
-      t('npcs.detail.position'),
-      state?.position ? (
-        <MonoText>
-          {[state.position.x, state.position.y, state.position.z]
-            .map((v) => v.toFixed(2))
-            .join(', ')}
-        </MonoText>
-      ) : (
-        none
-      ),
-    ],
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      {can('npc.manage') && (
+      {(studioHref || can('npc.manage')) && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            disabled={toggle.isPending}
-            onClick={() =>
-              void act(
-                () => toggle.mutateAsync({ id: npc.id, action: npc.enabled ? 'despawn' : 'spawn' }),
-                t(npc.enabled ? 'npcs.roster.despawned' : 'npcs.roster.spawned', {
-                  name: npc.displayName,
-                }),
-              )
-            }
-          >
-            {t(npc.enabled ? 'npcs.actions.despawn' : 'npcs.actions.spawn')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setConfirming('reassign')}>
-            {t('npcs.actions.reassign')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setConfirming('reset')}>
-            {t('npcs.actions.resetCredentials')}
-          </Button>
-          <Button size="sm" variant="destructive" onClick={() => setConfirming('delete')}>
-            {t('npcs.actions.delete')}
-          </Button>
+          {studioHref && (
+            <StudioLink
+              href={studioHref}
+              size="sm"
+              label={t('npcs.studio.manage')}
+              newTab={t('npcs.studio.newTab')}
+            />
+          )}
+          {can('npc.manage') && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => setConfirming('reset')}>
+                {t('npcs.actions.resetCredentials')}
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => setConfirming('delete')}>
+                {t('npcs.actions.delete')}
+              </Button>
+            </>
+          )}
         </div>
       )}
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border p-4 md:grid-cols-2 xl:grid-cols-3">
@@ -192,19 +155,6 @@ export function NpcOverview({ detail, onDeleted }: NpcOverviewProps) {
           </div>
         ))}
       </dl>
-      {confirming === 'reassign' && (
-        <WriteConfirm
-          open
-          title={t('npcs.detail.reassignTitle', { name: npc.displayName })}
-          description={<p>{t('npcs.detail.reassignText')}</p>}
-          confirmLabel={t('npcs.actions.reassign')}
-          cancelLabel={t('confirm.cancel')}
-          onConfirm={() =>
-            void act(() => reassign.mutateAsync(npc.id), t('npcs.detail.reassigned'))
-          }
-          onCancel={() => setConfirming(null)}
-        />
-      )}
       {confirming === 'reset' && (
         <WriteConfirm
           open

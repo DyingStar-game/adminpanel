@@ -16,7 +16,8 @@ repository:
 | `social` | Moderation (reports, sanctions, reputation), players, organisations; telling a discoverer the decision on their place name (ADR 0032; needs `svc-admin`) | `SOCIAL_URL` |
 | `economie` | Economy dashboard, wallets and treasuries, settings and taxes, money movements | `ECONOMIE_URL` |
 | `universesimulator` | Simulation of a federation's economy by village: overview and controls, network map, village stocks and warehouses, thresholds, capacities and flows, supply orders and missions, prices, treasury (ADR 0025) | `UNIVERSESIMULATOR_URL` |
-| `npc` | NPCs on the servers: global switch, add / remove (create, spawn, despawn, delete), roster with live status, an NPC's routine, manual tasks, logs, events and configuration, shift patterns and their activity mapping, villages' workplaces (ADR 0031) | `NPC_URL` |
+| `npc` | NPCs, from the NPC gateway: global switch, who they are, live status, events, moderation (silence, move, sanctions, memory, a game master's dialogue), gateway tokens (ADR 0031, 0033) | `NPC_URL` |
+| NPC studio | Not called: the cluster NPC client's studio, where how its NPCs live is managed (adding them, roles, routines, villages, tasks, logs); the NPCs section links to it, the same Keycloak signing the person in (ADR 0033) | `NPC_STUDIO_URL` (public) |
 | `mission` | The mission catalogue, every status, a mission's page and cancelling one (ADR 0026–0028; needs `svc-admin`) | `MISSION_URL` |
 | `inventory` | The names of a mission's places, its POIs (ADR 0026); a discoverer's POI renamed with the approved name (ADR 0032; needs `svc-admin`) | `INVENTORY_URL` |
 | Keycloak | Sign-in and roles; the `svc-admin` service account for the services' internal APIs | `OIDC_*`, `SVC_ADMIN_*` |

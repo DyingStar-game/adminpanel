@@ -16,7 +16,7 @@ const props = {
 };
 
 describe('NpcRoster', () => {
-  it('lists the NPCs with their role, live state and current action', async () => {
+  it('lists the NPCs with their client, live state and current action', async () => {
     useInProcessBff();
     const onOpenNpc = vi.fn();
     renderWithProviders(
@@ -25,29 +25,32 @@ describe('NpcRoster', () => {
 
     const table = await screen.findByRole('table', { name: 'NPC roster' });
     const alain = await within(table).findByRole('row', { name: /Alain Deloin/ });
-    expect(alain).toHaveTextContent('Storekeeper');
-    expect(alain).toHaveTextContent('slot 1');
+    expect(alain).toHaveTextContent('Cluster client');
     expect(alain).toHaveTextContent('Connected');
     expect(alain).toHaveTextContent('depot_store_item');
     const camille = within(table).getByRole('row', { name: /Camille Roux/ });
     expect(camille).toHaveTextContent('take_a_walk');
     expect(camille).toHaveTextContent('Manual');
     expect(within(table).getByRole('row', { name: /Berthe Morel/ })).toHaveTextContent(
-      'Running (off shift)',
+      'Not played',
+    );
+    // A player's NPC: its token's label.
+    expect(within(table).getByRole('row', { name: /Élise Garnier/ })).toHaveTextContent(
+      'player-kira',
     );
     expect(screen.getByText('1–5 of 5')).toBeInTheDocument();
     await userEvent.click(within(alain).getByRole('button', { name: 'Alain Deloin' }));
     expect(onOpenNpc).toHaveBeenCalledWith(ids.alain);
   });
 
-  it('filters by role and selects rows for a bulk action', async () => {
+  it('filters by gateway token and selects rows for a bulk action', async () => {
     useInProcessBff();
     const onFiltersChange = vi.fn();
     const onSelectedChange = vi.fn();
     renderWithProviders(
       <NpcRoster
         {...props}
-        filters={{ enabled: 'false' }}
+        filters={{ online: 'false' }}
         onFiltersChange={onFiltersChange}
         onSelectedChange={onSelectedChange}
       />,
@@ -62,25 +65,16 @@ describe('NpcRoster', () => {
     ]);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select the page' }));
     expect(onSelectedChange).toHaveBeenLastCalledWith([
+      { id: ids.berthe, displayName: 'Berthe Morel' },
       { id: ids.denis, displayName: 'Denis Faure' },
       { id: ids.elise, displayName: 'Élise Garnier' },
     ]);
-    await userEvent.click(screen.getByRole('combobox', { name: 'Role' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Custom' }));
-    expect(onFiltersChange).toHaveBeenCalledWith({ enabled: 'false', role: 'custom' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Gateway token' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'player-kira' }));
+    expect(onFiltersChange).toHaveBeenCalledWith({ online: 'false', token: ids.playerToken });
   });
 
-  it('spawns one NPC from its row', async () => {
-    const bff = useInProcessBff();
-    renderWithProviders(<NpcRoster {...props} filters={{}} onFiltersChange={vi.fn()} />);
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Spawn Denis Faure' }));
-    await vi.waitFor(() =>
-      expect(bff.npc.writes.map((w) => w.call)).toEqual([`POST /npcs/${ids.denis}/spawn`]),
-    );
-  });
-
-  it('offers no row action to a moderator', async () => {
+  it("links the cluster client's NPCs to the studio, never another client's", async () => {
     useInProcessBff();
     renderWithProviders(
       <PermissionsContext.Provider value={['npc.view']}>
@@ -88,7 +82,14 @@ describe('NpcRoster', () => {
       </PermissionsContext.Provider>,
     );
 
-    await screen.findByRole('row', { name: /Denis Faure/ });
-    expect(screen.queryByRole('button', { name: 'Spawn Denis Faure' })).not.toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'NPC roster' });
+    const denis = await within(table).findByRole('row', { name: /Denis Faure/ });
+    expect(
+      await within(denis).findByRole('link', { name: /Open Denis Faure in the studio/ }),
+    ).toHaveAttribute('href', `http://npc-studio.test/#/npcs/${ids.denis}`);
+    const elise = within(table).getByRole('row', { name: /Élise Garnier/ });
+    expect(within(elise).queryByRole('link')).not.toBeInTheDocument();
+    // Pausing is the studio's: no such button here.
+    expect(screen.queryByRole('button', { name: /Pause|Resume/ })).not.toBeInTheDocument();
   });
 });

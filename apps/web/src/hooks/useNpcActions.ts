@@ -1,33 +1,38 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  zBulkNpcsResponse,
-  zCancelNpcTaskResponse,
-  zCreateNpcTaskResponse,
-  zCreateNpcsResponse,
-  zCreatePatternResponse,
-  zImportSchedulesResponse,
+  zBanNpcResponse,
+  zBulkDeleteNpcsResponse,
+  zCreateGatewayTokenResponse,
+  zForgetRemoteMemoryResponse,
+  zGiveRemoteDialogueResponse,
+  zKickNpcResponse,
+  zMoveNpcResponse,
+  zPatchGatewayTokenResponse,
   zPatchNpcResponse,
-  zPutActivityActionsResponse,
   zPutSettingsResponse,
-  zReassignNpcResponse,
-  zSetVillageWorkplaceResponse,
-  zSpawnNpcResponse,
-  zUpdatePatternResponse,
-  type PanelActivityActions,
-  type PanelBulk,
-  type PanelCreateNpcs,
-  type PanelCreatePattern,
-  type PanelImportSchedules,
-  type PanelNewTask,
+  zQuarantineNpcResponse,
+  zQuietNpcResponse,
+  zRotateGatewayTokenResponse,
+  zStopNpcResponse,
+  zUnbanNpcResponse,
+  zUnquarantineNpcResponse,
+  zUnquietNpcResponse,
+  type PanelDialogue,
+  type PanelForget,
+  type PanelGatewayTokenCreate,
+  type PanelGatewayTokenPatch,
+  type PanelMove,
   type PanelNpcPatch,
-  type PanelUpdatePattern,
-  type PanelWorkplace,
+  type PanelQuiet,
+  type PanelReason,
+  type PanelSanction,
 } from '@dyingstar-admin/contracts/npc';
 import { apiSend } from '@/lib/api';
 
 /**
- * Writes of the NPCs section (ADR 0031, `admin` or `supervisor`). Every NPC view is refreshed
- * after a write: the roster, the counts, the routine, the tasks and the events may all change.
+ * Writes of the NPCs section (ADR 0031, 0033): the gateway's — switch, names, deletion,
+ * moderation, tokens — through `/api/npc`. How the NPCs live is changed in their client's
+ * studio. Every NPC view is refreshed after a write.
  */
 function useAfterAction() {
   const queryClient = useQueryClient();
@@ -37,66 +42,29 @@ function useAfterAction() {
 const PATH = '/api/npc';
 const enc = encodeURIComponent;
 
-/** Turns every enabled NPC on or off on the servers. */
-export function useNpcSwitch() {
+/** A mutation that refreshes the NPC views once done. */
+function useNpcMutation<A, R>(fn: (args: A) => Promise<R>) {
   const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (npcsEnabled: boolean) =>
-      apiSend('PUT', `${PATH}/settings`, { body: { npcsEnabled }, schema: zPutSettingsResponse }),
-    onSuccess: afterAction,
-  });
+  return useMutation({ mutationFn: fn, onSuccess: afterAction });
 }
 
-/** Creates NPCs (generated names, Keycloak accounts). */
-export function useCreateNpcs() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (body: PanelCreateNpcs) =>
-      apiSend('POST', `${PATH}/npcs`, { body, schema: zCreateNpcsResponse }),
-    onSuccess: afterAction,
-  });
-}
+/** Lets every NPC play, or none (the gateway's switch). */
+export const useNpcSwitch = () =>
+  useNpcMutation((npcsEnabled: boolean) =>
+    apiSend('PUT', `${PATH}/settings`, { body: { npcsEnabled }, schema: zPutSettingsResponse }),
+  );
 
-/** Spawns, despawns or deletes several NPCs, by ids or by count. */
-export function useBulkNpcs() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (body: PanelBulk) =>
-      apiSend('POST', `${PATH}/npcs/bulk`, { body, schema: zBulkNpcsResponse }),
-    onSuccess: afterAction,
-  });
-}
-
-/** Spawns or despawns one NPC. */
-export function useNpcToggle() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'spawn' | 'despawn' }) =>
-      apiSend('POST', `${PATH}/npcs/${enc(id)}/${action}`, { schema: zSpawnNpcResponse }),
-    onSuccess: afterAction,
-  });
-}
-
-/** Forgets an NPC's role and workplace: the automatic assignment runs again. */
-export function useReassignNpc() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiSend('POST', `${PATH}/npcs/${enc(id)}/reassign`, { schema: zReassignNpcResponse }),
-    onSuccess: afterAction,
-  });
-}
+/** Deletes several NPCs (the gateway: out of game, their Keycloak user, their row). */
+export const useBulkDeleteNpcs = () =>
+  useNpcMutation((ids: string[]) =>
+    apiSend('POST', `${PATH}/npcs/bulk-delete`, { body: { ids }, schema: zBulkDeleteNpcsResponse }),
+  );
 
 /** Sets a new random Keycloak password. */
-export function useResetNpcCredentials() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (id: string) => apiSend('POST', `${PATH}/npcs/${enc(id)}/reset-credentials`),
-    onSuccess: afterAction,
-  });
-}
+export const useResetNpcCredentials = () =>
+  useNpcMutation((id: string) => apiSend('POST', `${PATH}/npcs/${enc(id)}/reset-credentials`));
 
-/** Deletes an NPC: its runtime, its Keycloak user, its row. */
+/** Deletes an NPC: out of game, its Keycloak user, its row. */
 export function useDeleteNpc() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -109,111 +77,89 @@ export function useDeleteNpc() {
   });
 }
 
-/** Edits an NPC (hot-pushed to its runtime). */
-export function usePatchNpc() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: PanelNpcPatch }) =>
-      apiSend('PATCH', `${PATH}/npcs/${enc(id)}`, { body: patch, schema: zPatchNpcResponse }),
-    onSuccess: afterAction,
-  });
-}
+/** Its names, planet or notes (the gateway's). */
+export const usePatchNpc = () =>
+  useNpcMutation(({ id, patch }: { id: string; patch: PanelNpcPatch }) =>
+    apiSend('PATCH', `${PATH}/npcs/${enc(id)}`, { body: patch, schema: zPatchNpcResponse }),
+  );
 
-/** Gives an NPC a task, which pre-empts its schedule. */
-export function useCreateNpcTask() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: ({ id, task }: { id: string; task: PanelNewTask }) =>
-      apiSend('POST', `${PATH}/npcs/${enc(id)}/tasks`, {
-        body: task,
-        schema: zCreateNpcTaskResponse,
-      }),
-    onSuccess: afterAction,
-  });
-}
+// ─── Moderation (the gateway, `npc.moderate`) ────────────────────────────────
 
-/** Cancels an open task (aborted when running). */
-export function useCancelNpcTask() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: ({ id, taskId }: { id: string; taskId: bigint }) =>
-      apiSend('DELETE', `${PATH}/npcs/${enc(id)}/tasks/${taskId}`, {
-        schema: zCancelNpcTaskResponse,
-      }),
-    onSuccess: afterAction,
-  });
-}
+/** One intervention on an NPC in game, by its kind and body. */
+export type Intervention =
+  | { kind: 'quiet'; body: PanelQuiet }
+  | { kind: 'unquiet' }
+  | { kind: 'move'; body: PanelMove }
+  | { kind: 'stop'; body: PanelReason }
+  | { kind: 'kick' | 'quarantine' | 'ban'; body: PanelSanction }
+  | { kind: 'unquarantine' | 'unban' }
+  | { kind: 'forget'; body: PanelForget }
+  | { kind: 'dialogue'; body: PanelDialogue };
 
-/** Creates a shift pattern, or changes one (`name` given). */
-export function useSavePattern() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (
-      input: { create: PanelCreatePattern } | { name: string; update: PanelUpdatePattern },
-    ) =>
-      'create' in input
-        ? apiSend('POST', `${PATH}/schedule/patterns`, {
-            body: input.create,
-            schema: zCreatePatternResponse,
-          })
-        : apiSend('PUT', `${PATH}/schedule/patterns/${enc(input.name)}`, {
-            body: input.update,
-            schema: zUpdatePatternResponse,
-          }),
-    onSuccess: afterAction,
+/** Silence, move, stop, sanctions and their lifting, memory forgotten, a dialogue given. */
+export const useModerateNpc = () =>
+  useNpcMutation(({ id, action }: { id: string; action: Intervention }) => {
+    const at = (rest: string) => `${PATH}/npcs/${enc(id)}${rest}`;
+    switch (action.kind) {
+      case 'quiet':
+        return apiSend('POST', at('/quiet'), { body: action.body, schema: zQuietNpcResponse });
+      case 'unquiet':
+        return apiSend('DELETE', at('/quiet'), { schema: zUnquietNpcResponse });
+      case 'move':
+        return apiSend('POST', at('/move'), { body: action.body, schema: zMoveNpcResponse });
+      case 'stop':
+        return apiSend('POST', at('/stop'), { body: action.body, schema: zStopNpcResponse });
+      case 'kick':
+        return apiSend('POST', at('/kick'), { body: action.body, schema: zKickNpcResponse });
+      case 'quarantine':
+        return apiSend('POST', at('/quarantine'), {
+          body: action.body,
+          schema: zQuarantineNpcResponse,
+        });
+      case 'ban':
+        return apiSend('POST', at('/ban'), { body: action.body, schema: zBanNpcResponse });
+      case 'unquarantine':
+        return apiSend('DELETE', at('/quarantine'), { schema: zUnquarantineNpcResponse });
+      case 'unban':
+        return apiSend('DELETE', at('/ban'), { schema: zUnbanNpcResponse });
+      case 'forget':
+        return apiSend('POST', at('/remote/forget'), {
+          body: action.body,
+          schema: zForgetRemoteMemoryResponse,
+        });
+      case 'dialogue':
+        return apiSend('POST', at('/remote/dialogue'), {
+          body: action.body,
+          schema: zGiveRemoteDialogueResponse,
+        });
+    }
   });
-}
 
-/** Deletes a shift pattern; refused (409) while NPCs use it. */
-export function useDeletePattern() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (name: string) => apiSend('DELETE', `${PATH}/schedule/patterns/${enc(name)}`),
-    onSuccess: afterAction,
-  });
-}
+// ─── Gateway tokens (`npc.manage`) ───────────────────────────────────────────
 
-/** Replaces the actions of the activities given. */
-export function useSaveActivityActions() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (body: PanelActivityActions) =>
-      apiSend('PUT', `${PATH}/schedule/activity-actions`, {
-        body,
-        schema: zPutActivityActionsResponse,
-      }),
-    onSuccess: afterAction,
-  });
-}
+/** A new token; its key is in the answer, this once. */
+export const useCreateGatewayToken = () =>
+  useNpcMutation((body: PanelGatewayTokenCreate) =>
+    apiSend('POST', `${PATH}/gateway-tokens`, { body, schema: zCreateGatewayTokenResponse }),
+  );
 
-/** Imports the service's `schedules.yaml`, or the YAML given. */
-export function useImportSchedules() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (body: PanelImportSchedules) =>
-      apiSend('POST', `${PATH}/schedule/import`, { body, schema: zImportSchedulesResponse }),
-    onSuccess: afterAction,
-  });
-}
+/** Its limit, vehicles or services (its NPCs' channels close when a grant changes). */
+export const usePatchGatewayToken = () =>
+  useNpcMutation(({ id, patch }: { id: string; patch: PanelGatewayTokenPatch }) =>
+    apiSend('PATCH', `${PATH}/gateway-tokens/${enc(id)}`, {
+      body: patch,
+      schema: zPatchGatewayTokenResponse,
+    }),
+  );
 
-/** Sets a village's workplace by hand. */
-export function useSetWorkplace() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: ({ code, body }: { code: string; body: PanelWorkplace }) =>
-      apiSend('PUT', `${PATH}/villages/${enc(code)}/workplace`, {
-        body,
-        schema: zSetVillageWorkplaceResponse,
-      }),
-    onSuccess: afterAction,
-  });
-}
+/** A new key, this once; the old one stops at once. */
+export const useRotateGatewayToken = () =>
+  useNpcMutation((id: string) =>
+    apiSend('POST', `${PATH}/gateway-tokens/${enc(id)}/rotate`, {
+      schema: zRotateGatewayTokenResponse,
+    }),
+  );
 
-/** Forgets a village's workplace: resolved again at the next assignment. */
-export function useDeleteWorkplace() {
-  const afterAction = useAfterAction();
-  return useMutation({
-    mutationFn: (code: string) => apiSend('DELETE', `${PATH}/villages/${enc(code)}/workplace`),
-    onSuccess: afterAction,
-  });
-}
+/** The token and the NPCs its client declared. */
+export const useDeleteGatewayToken = () =>
+  useNpcMutation((id: string) => apiSend('DELETE', `${PATH}/gateway-tokens/${enc(id)}`));

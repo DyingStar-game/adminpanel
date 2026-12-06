@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NpcAddDialog } from '@/components/organisms/NpcAddDialog';
+import { StudioLink } from '@/components/molecules/StudioLink';
+import { NpcDeleteDialog } from '@/components/organisms/NpcDeleteDialog';
 import { NpcEventsFeed } from '@/components/organisms/NpcEventsFeed';
-import { NpcRemoveDialog } from '@/components/organisms/NpcRemoveDialog';
 import { NpcRoster, type SelectedNpc } from '@/components/organisms/NpcRoster';
-import { NpcRoutines } from '@/components/organisms/NpcRoutines';
 import { NpcSwitchPanel } from '@/components/organisms/NpcSwitchPanel';
-import { NpcVillages } from '@/components/organisms/NpcVillages';
+import { NpcTokens } from '@/components/organisms/NpcTokens';
 import { ServicePageLayout } from '@/components/templates/ServicePageLayout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCan } from '@/hooks/useCan';
+import { usePanel } from '@/hooks/usePanel';
+import { studioLink } from '@/lib/npcs';
 import { NPCS_TABS, type NpcsSearch } from '@/lib/npcSearch';
 
 interface NpcsPageProps {
@@ -20,15 +21,19 @@ interface NpcsPageProps {
 }
 
 /**
- * The `npc` service (ADR 0031): the global switch and counts, adding and removing NPCs, then
- * the roster, the shift schedules, the events and the mining villages, each a tab of the URL.
- * Only the tab on screen is mounted, so only its data is polled (ADR 0009).
+ * The NPCs (ADR 0031, 0033), as the NPC gateway knows them: its switch and counts, the roster
+ * (the selected ones deleted for good), the events and the gateway tokens, each a tab of the URL.
+ * How the cluster client's NPCs live — adding them, their routines, villages, tasks — is managed
+ * in its studio, linked from here. Only the tab on screen is mounted, so only its data is polled
+ * (ADR 0009).
  */
 export function NpcsPage({ search, onSearchChange, onOpenNpc }: NpcsPageProps) {
   const { t } = useTranslation();
   const can = useCan();
+  const { data: panel } = usePanel();
+  const studio = studioLink(panel?.npcStudioUrl);
   const [selected, setSelected] = useState<SelectedNpc[]>([]);
-  const [dialog, setDialog] = useState<'add' | 'remove' | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const set = (next: Partial<NpcsSearch>) => onSearchChange({ ...search, ...next });
 
   return (
@@ -36,18 +41,26 @@ export function NpcsPage({ search, onSearchChange, onOpenNpc }: NpcsPageProps) {
       title={t('npcs.title')}
       meta={<p className="text-sm text-fg-3">{t('npcs.lead')}</p>}
       actions={
-        can('npc.manage') && (
-          <>
-            <Button size="sm" onClick={() => setDialog('add')}>
-              {t('npcs.add.open')}
+        <>
+          {studio && (
+            <StudioLink
+              href={studio}
+              size="sm"
+              label={t('npcs.studio.openStudio')}
+              newTab={t('npcs.studio.newTab')}
+            />
+          )}
+          {can('npc.manage') && (
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={!selected.length}
+              onClick={() => setDeleting(true)}
+            >
+              {t('npcs.remove.openSelected', { count: selected.length })}
             </Button>
-            <Button size="sm" variant="destructive" onClick={() => setDialog('remove')}>
-              {selected.length
-                ? t('npcs.remove.openSelected', { count: selected.length })
-                : t('npcs.remove.open')}
-            </Button>
-          </>
-        )
+          )}
+        </>
       }
     >
       <NpcSwitchPanel />
@@ -61,13 +74,7 @@ export function NpcsPage({ search, onSearchChange, onOpenNpc }: NpcsPageProps) {
         </TabsList>
         <TabsContent value="roster" className="pt-4">
           <NpcRoster
-            filters={{
-              q: search.q,
-              village: search.village,
-              role: search.role,
-              enabled: search.enabled,
-              online: search.online,
-            }}
+            filters={{ q: search.q, token: search.token, online: search.online }}
             page={search.page}
             onFiltersChange={(filters) => set({ ...filters, page: 1 })}
             onPageChange={(page) => set({ page })}
@@ -75,9 +82,6 @@ export function NpcsPage({ search, onSearchChange, onOpenNpc }: NpcsPageProps) {
             onSelectedChange={setSelected}
             onOpenNpc={onOpenNpc}
           />
-        </TabsContent>
-        <TabsContent value="routines" className="pt-4">
-          <NpcRoutines pattern={search.pattern} onPatternChange={(pattern) => set({ pattern })} />
         </TabsContent>
         <TabsContent value="activity" className="pt-4">
           <NpcEventsFeed
@@ -87,17 +91,14 @@ export function NpcsPage({ search, onSearchChange, onOpenNpc }: NpcsPageProps) {
             onOpenNpc={onOpenNpc}
           />
         </TabsContent>
-        <TabsContent value="villages" className="pt-4">
-          <NpcVillages
-            onOpenVillage={(village) => onSearchChange({ tab: 'roster', village, page: 1 })}
-          />
+        <TabsContent value="tokens" className="pt-4">
+          <NpcTokens onOpenToken={(token) => onSearchChange({ tab: 'roster', token, page: 1 })} />
         </TabsContent>
       </Tabs>
-      {dialog === 'add' && <NpcAddDialog onClose={() => setDialog(null)} />}
-      {dialog === 'remove' && (
-        <NpcRemoveDialog
+      {deleting && (
+        <NpcDeleteDialog
           selected={selected}
-          onClose={() => setDialog(null)}
+          onClose={() => setDeleting(false)}
           onDone={() => setSelected([])}
         />
       )}

@@ -84,6 +84,11 @@ export interface AppOptions {
    * POI ids and the POI keeps its name.
    */
   inventory?: InventoryClient | undefined;
+  /**
+   * The cluster NPC client's studio, its public address (ADR 0033): how the NPCs it plays live is
+   * managed there; the SPA links to it. Unset: no links.
+   */
+  npcStudioUrl?: string | undefined;
   definitions: DefinitionsService;
   persistenceTimeoutMs?: number;
   readCacheTtlMs?: number;
@@ -105,6 +110,7 @@ export function createApp({
   npc,
   mission,
   inventory,
+  npcStudioUrl,
   definitions,
   persistenceTimeoutMs = 5000,
   readCacheTtlMs = 500,
@@ -156,6 +162,8 @@ export function createApp({
           // Its POIs, read through `svc-admin` too (ADR 0026).
           ...(inventory?.readsPois ? ['inventory'] : []),
         ],
+        // The cluster NPC client's studio, linked from the NPCs section (ADR 0033).
+        npcStudioUrl: npc && npcStudioUrl ? npcStudioUrl.replace(/\/+$/, '') : null,
       }),
     )
     .get('/definitions', async (c) => c.json(await definitions.list()))
@@ -200,7 +208,8 @@ export function createApp({
     api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
   }
   if (npc) {
-    // The user's token on its Admin API (ADR 0031).
+    // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on
+    // its API, behind the same permissions (ADR 0033).
     api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
     api.route('/npc', npcRoutes(npc));
   }

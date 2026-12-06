@@ -42,6 +42,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.economieDashboard,
       Permission.simulationView,
       Permission.npcView,
+      Permission.npcModerate,
     ]);
     expect(permissionsOf(['admin'])).toEqual([
       Permission.socialModerate,
@@ -52,6 +53,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.simulationView,
       Permission.simulationManage,
       Permission.npcView,
+      Permission.npcModerate,
       Permission.npcManage,
     ]);
     expect(permissionsOf(['supervisor'])).toEqual([
@@ -64,6 +66,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.simulationView,
       Permission.simulationManage,
       Permission.npcView,
+      Permission.npcModerate,
       Permission.npcManage,
     ]);
   });
@@ -77,10 +80,14 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
     expect(simulation(['player', 'persistence:write', 'economie:money:issue'])).toEqual([]);
   });
 
-  it("mirrors the npc service's Admin API: reads moderator+, writes admin+ (ADR 0031)", () => {
+  it("mirrors the npc service's Admin API: reads and interventions moderator+, writes admin+ (ADR 0031, 0033)", () => {
     const npc = (roles: string[]) => permissionsOf(roles).filter((p) => p.startsWith('npc.'));
-    expect(npc(['moderator'])).toEqual([Permission.npcView]);
-    expect(npc(['admin'])).toEqual([Permission.npcView, Permission.npcManage]);
+    expect(npc(['moderator'])).toEqual([Permission.npcView, Permission.npcModerate]);
+    expect(npc(['admin'])).toEqual([
+      Permission.npcView,
+      Permission.npcModerate,
+      Permission.npcManage,
+    ]);
     expect(npc(['supervisor'])).toEqual(npc(['admin']));
     expect(npc(['player', 'npc', 'persistence:write'])).toEqual([]);
   });

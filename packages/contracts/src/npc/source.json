@@ -4,5 +4,5 @@
   "path": "npc/openapi.yaml",
   "commit": null,
   "date": null,
-  "note": "Not on GitHub yet: copied from the back team's working copy (branch feature/NPC, sha256 666adac6df89ba6cd6fe04f5dbf26743bac4a8cf5344332a818030e389981891, 2026-10-25, API version 0.2.0). `make contracts-update` records the commit once the file is pushed to develop."
+  "note": "Not on GitHub yet: copied from the services working copy (branch feat/npc-llm-harness, commit dc225ce, sha256 89866f3fc3333d13b634fe661cb68ebd03ea91cb1c08b8ffbcfed3779c08674b, 2026-12-01). `make contracts-update` records the commit once the file is pushed to develop."
 }
