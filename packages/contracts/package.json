@@ -20,7 +20,7 @@
     "simulation:world": "tsx scripts/simulation-world.ts"
   },
   "dependencies": {
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "^0.99.0",

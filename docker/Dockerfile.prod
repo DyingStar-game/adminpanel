@@ -1,7 +1,7 @@
 # Self-contained production image (ADR 0012): builds inside Docker, then ships the bundled BFF
 # serving the built SPA. Build from the repository root:
 #   docker build -f docker/Dockerfile.prod -t dyingstar-admin .
-FROM node:24.21.0-alpine AS build
+FROM node:24.24.0-alpine AS build
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -18,7 +18,14 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
-FROM node:24.21.0-alpine AS runtime
+FROM node:24.24.0-alpine AS runtime
+# Pick up Alpine security fixes released after the base image, and drop the package managers
+# (npm, corepack, yarn): the BFF runs with plain `node` and they carry most of the image's CVEs
+# (bundled tar, undici, ip-address...). busybox stays: the HEALTHCHECK uses its wget.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
