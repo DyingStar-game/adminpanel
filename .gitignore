@@ -35,3 +35,6 @@ Thumbs.db
 
 # Docker (local overrides only)
 docker-compose.override.yml
+
+# graphify (graphe de connaissance local)
+graphify-out/

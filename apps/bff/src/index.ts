@@ -66,6 +66,7 @@ const app = createApp({
   npc,
   mission,
   inventory,
+  npcStudioUrl: env.NPC_STUDIO_URL,
   auth: createAuth({
     provider: createOidcProvider({ issuer, discoveryUrl, clientId, clientSecret }),
     clientId,
@@ -95,6 +96,7 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     `Universesimulator: ${env.UNIVERSESIMULATOR_URL ?? 'not configured (simulation hidden)'}`,
   );
   console.log(`NPC service: ${env.NPC_URL ?? 'not configured (NPCs hidden)'}`);
+  console.log(`NPC studio: ${env.NPC_STUDIO_URL ?? 'not configured (no links to it)'}`);
   console.log(
     `Mission: ${env.MISSION_URL ?? 'not configured'}${mission && !mission.readsCatalogue ? ' (hidden: no SVC_ADMIN_CLIENT_SECRET)' : mission ? '' : ' (missions hidden)'}`,
   );

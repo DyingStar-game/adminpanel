@@ -8,46 +8,63 @@ import { useInProcessBff } from '@/test/bff';
 import { renderWithProviders } from '@/test/render';
 import { NpcOverview } from './NpcOverview';
 
-function Overview({ id, onDeleted = vi.fn() }: { id: string; onDeleted?: () => void }) {
+const STUDIO = `http://npc-studio.test/#/npcs/${ids.alain}`;
+
+function Overview({
+  id,
+  client = 'Cluster client',
+  studioHref = null,
+  onDeleted = vi.fn(),
+}: {
+  id: string;
+  client?: string | null;
+  studioHref?: string | null;
+  onDeleted?: () => void;
+}) {
   const npc = useNpc(id);
-  return npc.data ? <NpcOverview detail={npc.data} onDeleted={onDeleted} /> : null;
+  if (!npc.data) return null;
+  return (
+    <NpcOverview detail={npc.data} client={client} studioHref={studioHref} onDeleted={onDeleted} />
+  );
 }
 
 describe('NpcOverview', () => {
-  it('shows the live state, the current manual action, the role and the workplace', async () => {
+  it("shows the gateway's live state, current action and the client that plays it", async () => {
     useInProcessBff();
-    renderWithProviders(<Overview id={ids.camille} />);
+    renderWithProviders(<Overview id={ids.alain} studioHref={STUDIO} />);
 
     const facts = await screen.findByText('Current action');
     const action = facts.nextElementSibling;
-    expect(action).toHaveTextContent('take_a_walk');
-    expect(action).toHaveTextContent('Manual task');
-    expect(action).toHaveTextContent('task 3');
-    expect(screen.getByText('FSM status').nextElementSibling).toHaveTextContent('walking');
-    expect(screen.getByText('Workplace').nextElementSibling).toHaveTextContent('M0012-D1');
+    expect(action).toHaveTextContent('depot_store_item');
+    expect(action).toHaveTextContent('Its client');
+    expect(screen.getByText('FSM status').nextElementSibling).toHaveTextContent('at_work');
+    expect(screen.getByText('Played by').nextElementSibling).toHaveTextContent('Cluster client');
     expect(screen.getByText('Keycloak account').nextElementSibling).toHaveTextContent('Ready');
+    // How it lives is in the studio.
+    expect(screen.getByRole('link', { name: /Manage in the studio/ })).toHaveAttribute(
+      'href',
+      STUDIO,
+    );
+    expect(screen.queryByText('Role')).not.toBeInTheDocument();
   });
 
-  it("names a Keycloak account's error", async () => {
+  it("names another client's NPC, without a studio link, and its Keycloak account's error", async () => {
     useInProcessBff();
-    renderWithProviders(<Overview id={ids.elise} />);
+    renderWithProviders(<Overview id={ids.elise} client="player-kira" />);
 
     expect(await screen.findByText(/User exists with same username/)).toBeInTheDocument();
+    expect(screen.getByText('Played by').nextElementSibling).toHaveTextContent('player-kira');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('despawns, reassigns after confirmation, then deletes after typing the word', async () => {
+  it('resets its password after confirmation, then deletes it after typing the word', async () => {
     const bff = useInProcessBff();
     const onDeleted = vi.fn();
     renderWithProviders(<Overview id={ids.alain} onDeleted={onDeleted} />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Despawn' }));
-    expect(await screen.findByRole('button', { name: 'Spawn' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Reassign' }));
-    const reassign = screen.getByRole('alertdialog', { name: 'Reassign Alain Deloin?' });
-    await userEvent.click(within(reassign).getByRole('button', { name: 'Reassign' }));
-    await vi.waitFor(() =>
-      expect(bff.npc.data.npcs.find((n) => n.id === ids.alain)?.role).toBe('unassigned'),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset the password' }));
+    const reset = screen.getByRole('alertdialog', { name: 'Reset the password of Alain Deloin?' });
+    await userEvent.click(within(reset).getByRole('button', { name: 'Reset the password' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Delete Alain Deloin for good?' });
     await userEvent.type(within(dialog).getByLabelText('Type "delete" to confirm'), 'delete');
@@ -55,21 +72,21 @@ describe('NpcOverview', () => {
 
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(bff.npc.writes.map((w) => w.call)).toEqual([
-      `POST /npcs/${ids.alain}/despawn`,
-      `POST /npcs/${ids.alain}/reassign`,
+      `POST /npcs/${ids.alain}/reset-credentials`,
       `DELETE /npcs/${ids.alain}`,
     ]);
   });
 
-  it('offers no action to a moderator', async () => {
+  it('offers a moderator the studio link only', async () => {
     useInProcessBff();
     renderWithProviders(
       <PermissionsContext.Provider value={['npc.view']}>
-        <Overview id={ids.alain} />
+        <Overview id={ids.alain} studioHref={STUDIO} />
       </PermissionsContext.Provider>,
     );
 
     await screen.findByText('Current action');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Manage in the studio/ })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 # 0031. NPCs section: the `npc` service in the panel
 
-- **Status:** Proposed
+- **Status:** Proposed — amended by [ADR 0033](./0033-npc-gateway-and-cluster-client.md) (the service became the NPC gateway; how NPCs live is managed in the cluster client's studio, linked from the panel)
 - **Date:** 2026-10-25 (written as 0026; renumbered 0031 on 2026-10-26, 0026 being taken by
   the mission objective schematics)
 - **Deciders:** maintainer, back team (`npc`)

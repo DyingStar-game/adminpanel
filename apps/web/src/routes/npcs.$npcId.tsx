@@ -25,9 +25,6 @@ function NpcRoute() {
           : void navigate({ to: '/npcs', search: ROSTER })
       }
       onDeleted={() => void navigate({ to: '/npcs', search: ROSTER })}
-      onEditPattern={(pattern) =>
-        void navigate({ to: '/npcs', search: { tab: 'routines', page: 1, pattern } })
-      }
     />
   );
 }

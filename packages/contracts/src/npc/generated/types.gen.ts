@@ -4,6 +4,174 @@ export type ClientOptions = {
   baseUrl: 'http://localhost:9400' | (string & {});
 };
 
+export type Reason = {
+  /**
+   * Required for a sanction (kick
+   */
+  reason?: string;
+};
+
+export type QuietBody = {
+  /**
+   * Required for a moderator (at most 3600); absent for an admin: until lifted
+   */
+  durationS?: number;
+  reason?: string;
+};
+
+/**
+ * What the control channel orders; `hold_s` at most 3600
+ */
+export type MoveBody =
+  | {
+      kind: 'go_to_place';
+      /**
+       * A place it sees
+       */
+      place_id: string;
+      hold_s?: number;
+      reason?: string;
+    }
+  | {
+      kind: 'go_to_position';
+      position: Vec3;
+      /**
+       * Object the position is local to
+       */
+      frame?: string | null;
+      hold_s?: number;
+      reason?: string;
+    }
+  | {
+      kind: 'go_home';
+      hold_s?: number;
+      reason?: string;
+    };
+
+export type Vec3 = {
+  x: number;
+  y: number;
+  z: number;
+};
+
+export type DialogueBody = {
+  /**
+   * A dialogue tree (docs/NPC_DIALOGUES.md)
+   */
+  yaml?: string;
+  /**
+   * The id of one of its dialogues to open now
+   */
+  open?: string;
+  player?: Uuid;
+  reason?: string;
+};
+
+export type Outcome = 'done' | 'accepted' | 'failed' | 'refused' | 'non_cooperative';
+
+export type OrderAnswer = {
+  orderId?: string;
+  outcome: Outcome;
+  detail?: string | null;
+};
+
+export type Mute = {
+  /**
+   * Epoch seconds; null = until lifted
+   */
+  until_s?: number | null;
+  by: string;
+  reason?: string | null;
+};
+
+export type RemoteView = {
+  version?: string;
+  capabilities?: Array<string>;
+  /**
+   * Epoch seconds
+   */
+  connectedAt?: number;
+  /**
+   * Epoch seconds
+   */
+  lastSeen?: number;
+  /**
+   * What its client last said: action, status, muted…
+   */
+  state?: {
+    [key: string]: unknown;
+  } | null;
+  reports?: Array<{
+    [key: string]: unknown;
+  }>;
+};
+
+export type ModerationAudit = {
+  id: number;
+  ts: Timestamp;
+  kind: string;
+  moderatorId: Uuid;
+  data: {
+    [key: string]: unknown;
+  };
+};
+
+export type ModerationStatus = {
+  mute: Mute | null;
+  quarantined: boolean;
+  banned: boolean;
+  /**
+   * null = not connected
+   */
+  remote: RemoteView | null;
+  audit: Array<ModerationAudit>;
+};
+
+/**
+ * The game services its NPCs may use: social, economie, inventory, market, mission
+ */
+export type ServiceGrants = {
+  [key: string]: 'read' | 'write';
+};
+
+export type GatewayToken = {
+  id: Uuid;
+  label: string;
+  /**
+   * How many NPCs its client may declare (1 to 500)
+   */
+  maxNpcs: number;
+  /**
+   * Vehicle skills granted
+   */
+  vehicles: boolean;
+  /**
+   * The cluster client's token: its key is set at start
+   */
+  provisioned: boolean;
+  services: ServiceGrants;
+  createdBy: string | null;
+  createdAt: Timestamp;
+};
+
+export type GatewayTokenListed = GatewayToken & {
+  npcs: Array<Uuid>;
+  connected: number;
+};
+
+export type GatewayTokenCreate = {
+  label: string;
+  maxNpcs?: number;
+  vehicles?: boolean;
+  services?: ServiceGrants;
+};
+
+export type GatewayTokenPatch = {
+  maxNpcs?: number;
+  vehicles?: boolean;
+  services?: ServiceGrants;
+};
+
 export type Error = {
   error:
     | 'BAD_REQUEST'
@@ -20,51 +188,27 @@ export type Uuid = string;
 
 export type Timestamp = string;
 
-/**
- * `unassigned`: decided at first spawn (storekeeper of its Mining village for the first five,
- * villager after). `custom`: configured by hand.
- *
- */
-export type Role = 'unassigned' | 'storekeeper' | 'villager' | 'custom';
-
-export type Activity = 'work' | 'transmission' | 'meal' | 'mandatory' | 'off';
-
-export type Vec3 = {
-  x: number;
-  y: number;
-  z: number;
-};
-
-/**
- * A position local to the object `uuid` (a depot, a building…)
- */
-export type Place = {
-  uuid: string;
-  planet?: string | null;
-  position: Vec3;
-};
-
 export type CurrentAction = {
   /**
-   * Action name, or `manual:<kind|action>` for a task
+   * What its client says it does
    */
   name: string;
-  source: 'schedule' | 'manual';
+  source: 'client' | 'moderation';
   taskId: number | null;
   startedAt: Timestamp;
 };
 
 export type LiveStatus = {
   /**
-   * The runtime exists (enabled and global switch on)
+   * A client plays it
    */
   running: boolean;
   /**
-   * Has a Horizon session (false while off-shift)
+   * In game (false while off-shift)
    */
   connected: boolean;
   /**
-   * FSM status while connected (idle, at_home, going_to_work, at_work, walking…)
+   * What its client reports (idle, at_home, going_to_work, at_work, walking…)
    */
   status: string | null;
   currentAction: CurrentAction | null;
@@ -86,35 +230,16 @@ export type Npc = {
    * Shown in game (preferred_username)
    */
   displayName: string;
-  enabled: boolean;
-  role: Role;
   /**
-   * The automatic assignment leaves this NPC alone
+   * The token whose client declared it
    */
-  roleLocked: boolean;
-  villageCode: string | null;
-  storekeeperSlot: number | null;
-  schedulePattern: string | null;
-  actionProfile: Array<string>;
-  placeWhereWork: Place | null;
-  home: Place | null;
-  mealPlace: Place | null;
-  mandatoryPlace: Place | null;
+  tokenId: Uuid | null;
   /**
-   * Action -> {once, cooldown_ms, min_interval_ms, timeout_ms}
+   * Its planet (its clock); null = the service default
    */
-  actionTiming: {
-    [key: string]: unknown;
-  };
-  /**
-   * Per-action config blocks (depot_store_reception_to_temp_area, depot_store_item, take_a_walk, drive_to_factory)
-   */
-  actionConfig: {
-    [key: string]: unknown;
-  };
+  planet: string | null;
   kcState: 'ready' | 'error';
   kcError: string | null;
-  firstSpawnAt: Timestamp | null;
   lastSeenAt: Timestamp | null;
   notes: string | null;
   createdBy: string | null;
@@ -127,136 +252,11 @@ export type NpcEnvelope = {
   npc: Npc;
 };
 
-export type Routine = {
-  pattern: string | null;
-  /**
-   * The pattern is set but unknown
-   */
-  patternMissing: boolean;
-  planet: string;
-  rotationH: number;
-  /**
-   * Rota day (0-based)
-   */
-  day: number;
-  /**
-   * Planetary hour
-   */
-  hour: number;
-  activity: Activity | null;
-  /**
-   * null = no schedule gating
-   */
-  allowedActions: Array<string> | null;
-  days: Array<string> | null;
-};
-
-export type NpcDetail = {
-  npc: Npc;
-  routine: Routine | null;
-  tasks: Array<Task>;
-  /**
-   * Live FSM state and blackboard while connected
-   */
-  state: {
-    state?: {
-      status?: string;
-      board?: {
-        [key: string]: unknown;
-      };
-    };
-    position?: Vec3 | null;
-    parent?: string | null;
-  } | null;
-  workplace: Workplace | null;
-};
-
-export type CreateNpcs = {
-  count?: number;
-  role?: 'unassigned' | 'villager' | 'custom';
-  /**
-   * Spawn right away
-   */
-  enabled?: boolean;
-  schedulePattern?: string;
-  actionProfile?: Array<string>;
-  /**
-   * Imposed name (count must be 1)
-   */
-  firstName?: string;
-  lastName?: string;
-};
-
 export type NpcPatch = {
   firstName?: string;
   lastName?: string;
-  enabled?: boolean;
-  role?: Role;
-  roleLocked?: boolean;
-  villageCode?: string | null;
-  storekeeperSlot?: number | null;
-  schedulePattern?: string | null;
-  actionProfile?: Array<string>;
-  placeWhereWork?: Place | null;
-  home?: Place | null;
-  mealPlace?: Place | null;
-  mandatoryPlace?: Place | null;
-  actionTiming?: {
-    [key: string]: unknown;
-  } | null;
-  actionConfig?: {
-    [key: string]: unknown;
-  } | null;
+  planet?: string | null;
   notes?: string | null;
-};
-
-export type TaskKind = 'go_to_position' | 'run_action' | 'wait';
-
-export type NewTask = {
-  kind: TaskKind;
-  /**
-   * go_to_position: {position: {x,y,z}, uuid?, hold_s? (60), timeout_s? (300)};
-   * run_action: {action, config?, duration_s? (300)}; wait: {seconds}
-   *
-   */
-  params?: {
-    [key: string]: unknown;
-  };
-  /**
-   * Connect the NPC even off-shift
-   */
-  forceOnline?: boolean;
-};
-
-export type Task = {
-  id: number;
-  npcId: Uuid;
-  kind: TaskKind;
-  params: {
-    [key: string]: unknown;
-  };
-  forceOnline: boolean;
-  status: 'pending' | 'running' | 'done' | 'failed' | 'timeout' | 'cancelled';
-  error: string | null;
-  createdBy: string | null;
-  createdAt: Timestamp;
-  startedAt: Timestamp | null;
-  finishedAt: Timestamp | null;
-};
-
-export type TaskEnvelope = {
-  task: Task;
-};
-
-export type LogLine = {
-  seq: number;
-  ts: Timestamp;
-  level: 'ERROR' | 'WARN' | 'INFO' | 'DEBUG' | 'TRACE';
-  target: string;
-  message: string;
-  fields: {
-    [key: string]: unknown;
-  };
 };
 
 export type Event = {
@@ -285,63 +285,6 @@ export type Event = {
 
 export type EventList = {
   items: Array<Event>;
-};
-
-export type Pattern = {
-  name: string;
-  description: string | null;
-  days: Array<string>;
-  source: 'import' | 'panel';
-  updatedAt: Timestamp;
-  updatedBy: string | null;
-};
-
-export type PatternBody = {
-  name?: string;
-  description?: string;
-  days: Array<string>;
-};
-
-export type PatternEnvelope = {
-  pattern: Pattern;
-};
-
-export type ImportReport = {
-  created: Array<string>;
-  updated: Array<string>;
-  skipped: Array<string>;
-  errors: Array<string>;
-};
-
-export type ActivityActions = {
-  items: {
-    [key: string]: Array<string>;
-  };
-};
-
-export type Workplace = {
-  villageCode: string;
-  warehouseId: Uuid;
-  warehouseCode: string | null;
-  scenename: string | null;
-  source: 'usim' | 'world' | 'manual';
-  updatedAt: Timestamp;
-  updatedBy: string | null;
-};
-
-export type MiningVillage = {
-  name: string;
-  lon: number;
-  lat: number;
-  npcs: number;
-  storekeepers: number;
-  storekeeperSlots: number;
-  workplace: Workplace | null;
-  factory: {
-    factory?: string;
-    road_cost_m?: number | null;
-    configured?: boolean;
-  } | null;
 };
 
 export type SettingsResponse = {
@@ -384,6 +327,64 @@ export type HealthzResponses = {
 };
 
 export type HealthzResponse = HealthzResponses[keyof HealthzResponses];
+
+export type DropLegacyData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/gateway/legacy';
+};
+
+export type DropLegacyErrors = {
+  /**
+   * No or unknown key
+   */
+  401: unknown;
+  /**
+   * Not the cluster client's token
+   */
+  403: unknown;
+};
+
+export type DropLegacyResponses = {
+  /**
+   * Dropped
+   */
+  204: void;
+};
+
+export type DropLegacyResponse = DropLegacyResponses[keyof DropLegacyResponses];
+
+export type GetLegacyData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/gateway/legacy';
+};
+
+export type GetLegacyErrors = {
+  /**
+   * No or unknown key
+   */
+  401: unknown;
+  /**
+   * Not the cluster client's token
+   */
+  403: unknown;
+};
+
+export type GetLegacyResponses = {
+  /**
+   * The archive (npcs
+   */
+  200: unknown;
+  /**
+   * Nothing left
+   */
+  204: void;
+};
+
+export type GetLegacyResponse = GetLegacyResponses[keyof GetLegacyResponses];
 
 export type GetSettingsData = {
   body?: never;
@@ -450,13 +451,11 @@ export type ListNpcsData = {
   path?: never;
   query?: {
     /**
-     * Village code (e.g. M0012)
+     * The NPCs of one token
      */
-    village?: string;
-    role?: Role;
-    enabled?: boolean;
+    token?: Uuid;
     /**
-     * Connected to Horizon right now
+     * In game right now
      */
     online?: boolean;
     /**
@@ -490,60 +489,16 @@ export type ListNpcsResponses = {
 
 export type ListNpcsResponse = ListNpcsResponses[keyof ListNpcsResponses];
 
-export type CreateNpcsData = {
-  body: CreateNpcs;
-  path?: never;
-  query?: never;
-  url: '/api/admin/npcs';
-};
-
-export type CreateNpcsErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-  /**
-   * Error
-   */
-  403: Error;
-  /**
-   * Error
-   */
-  409: Error;
-  /**
-   * Error
-   */
-  502: Error;
-};
-
-export type CreateNpcsError = CreateNpcsErrors[keyof CreateNpcsErrors];
-
-export type CreateNpcsResponses = {
-  /**
-   * Created (`errors` lists the NPCs that could not be created)
-   */
-  201: {
-    created: Array<Npc>;
-    errors: Array<string>;
-  };
-};
-
-export type CreateNpcsResponse = CreateNpcsResponses[keyof CreateNpcsResponses];
-
-export type BulkNpcsData = {
+export type BulkDeleteNpcsData = {
   body: {
-    action: 'spawn' | 'despawn' | 'delete';
-    ids?: Array<Uuid>;
-    count?: number;
-    village?: string;
-    role?: Role;
+    ids: Array<Uuid>;
   };
   path?: never;
   query?: never;
-  url: '/api/admin/npcs/bulk';
+  url: '/api/admin/npcs/bulk-delete';
 };
 
-export type BulkNpcsErrors = {
+export type BulkDeleteNpcsErrors = {
   /**
    * Error
    */
@@ -554,19 +509,19 @@ export type BulkNpcsErrors = {
   403: Error;
 };
 
-export type BulkNpcsError = BulkNpcsErrors[keyof BulkNpcsErrors];
+export type BulkDeleteNpcsError = BulkDeleteNpcsErrors[keyof BulkDeleteNpcsErrors];
 
-export type BulkNpcsResponses = {
+export type BulkDeleteNpcsResponses = {
   /**
    * OK
    */
   200: {
-    affected: Array<Uuid>;
+    deleted: Array<Uuid>;
     errors: Array<string>;
   };
 };
 
-export type BulkNpcsResponse = BulkNpcsResponses[keyof BulkNpcsResponses];
+export type BulkDeleteNpcsResponse = BulkDeleteNpcsResponses[keyof BulkDeleteNpcsResponses];
 
 export type DeleteNpcData = {
   body?: never;
@@ -625,7 +580,7 @@ export type GetNpcResponses = {
   /**
    * OK
    */
-  200: NpcDetail;
+  200: NpcEnvelope;
 };
 
 export type GetNpcResponse = GetNpcResponses[keyof GetNpcResponses];
@@ -669,99 +624,6 @@ export type PatchNpcResponses = {
 
 export type PatchNpcResponse = PatchNpcResponses[keyof PatchNpcResponses];
 
-export type SpawnNpcData = {
-  body?: never;
-  path: {
-    id: Uuid;
-  };
-  query?: never;
-  url: '/api/admin/npcs/{id}/spawn';
-};
-
-export type SpawnNpcErrors = {
-  /**
-   * Error
-   */
-  403: Error;
-  /**
-   * Error
-   */
-  404: Error;
-};
-
-export type SpawnNpcError = SpawnNpcErrors[keyof SpawnNpcErrors];
-
-export type SpawnNpcResponses = {
-  /**
-   * OK
-   */
-  200: NpcEnvelope;
-};
-
-export type SpawnNpcResponse = SpawnNpcResponses[keyof SpawnNpcResponses];
-
-export type DespawnNpcData = {
-  body?: never;
-  path: {
-    id: Uuid;
-  };
-  query?: never;
-  url: '/api/admin/npcs/{id}/despawn';
-};
-
-export type DespawnNpcErrors = {
-  /**
-   * Error
-   */
-  403: Error;
-  /**
-   * Error
-   */
-  404: Error;
-};
-
-export type DespawnNpcError = DespawnNpcErrors[keyof DespawnNpcErrors];
-
-export type DespawnNpcResponses = {
-  /**
-   * OK
-   */
-  200: NpcEnvelope;
-};
-
-export type DespawnNpcResponse = DespawnNpcResponses[keyof DespawnNpcResponses];
-
-export type ReassignNpcData = {
-  body?: never;
-  path: {
-    id: Uuid;
-  };
-  query?: never;
-  url: '/api/admin/npcs/{id}/reassign';
-};
-
-export type ReassignNpcErrors = {
-  /**
-   * Error
-   */
-  403: Error;
-  /**
-   * Error
-   */
-  404: Error;
-};
-
-export type ReassignNpcError = ReassignNpcErrors[keyof ReassignNpcErrors];
-
-export type ReassignNpcResponses = {
-  /**
-   * OK
-   */
-  200: NpcEnvelope;
-};
-
-export type ReassignNpcResponse = ReassignNpcResponses[keyof ReassignNpcResponses];
-
 export type ResetNpcCredentialsData = {
   body?: never;
   path: {
@@ -797,45 +659,6 @@ export type ResetNpcCredentialsResponses = {
 
 export type ResetNpcCredentialsResponse =
   ResetNpcCredentialsResponses[keyof ResetNpcCredentialsResponses];
-
-export type GetNpcLogsData = {
-  body?: never;
-  path: {
-    id: Uuid;
-  };
-  query?: {
-    /**
-     * Only lines with a greater `seq` (poll with the last `lastSeq`)
-     */
-    since?: number;
-    /**
-     * Minimum level
-     */
-    level?: 'error' | 'warn' | 'info' | 'debug' | 'trace';
-  };
-  url: '/api/admin/npcs/{id}/logs';
-};
-
-export type GetNpcLogsErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-};
-
-export type GetNpcLogsError = GetNpcLogsErrors[keyof GetNpcLogsErrors];
-
-export type GetNpcLogsResponses = {
-  /**
-   * OK
-   */
-  200: {
-    items: Array<LogLine>;
-    lastSeq: number;
-  };
-};
-
-export type GetNpcLogsResponse = GetNpcLogsResponses[keyof GetNpcLogsResponses];
 
 export type GetNpcEventsData = {
   body?: never;
@@ -885,36 +708,43 @@ export type ListEventsResponses = {
 
 export type ListEventsResponse = ListEventsResponses[keyof ListEventsResponses];
 
-export type ListNpcTasksData = {
+export type GetNpcModerationData = {
   body?: never;
   path: {
     id: Uuid;
   };
   query?: never;
-  url: '/api/admin/npcs/{id}/tasks';
+  url: '/api/admin/npcs/{id}/moderation';
 };
 
-export type ListNpcTasksResponses = {
+export type GetNpcModerationErrors = {
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type GetNpcModerationError = GetNpcModerationErrors[keyof GetNpcModerationErrors];
+
+export type GetNpcModerationResponses = {
   /**
    * OK
    */
-  200: {
-    items: Array<Task>;
-  };
+  200: ModerationStatus;
 };
 
-export type ListNpcTasksResponse = ListNpcTasksResponses[keyof ListNpcTasksResponses];
+export type GetNpcModerationResponse = GetNpcModerationResponses[keyof GetNpcModerationResponses];
 
-export type CreateNpcTaskData = {
-  body: NewTask;
+export type UnquietNpcData = {
+  body?: never;
   path: {
     id: Uuid;
   };
   query?: never;
-  url: '/api/admin/npcs/{id}/tasks';
+  url: '/api/admin/npcs/{id}/quiet';
 };
 
-export type CreateNpcTaskErrors = {
+export type UnquietNpcErrors = {
   /**
    * Error
    */
@@ -929,28 +759,66 @@ export type CreateNpcTaskErrors = {
   404: Error;
 };
 
-export type CreateNpcTaskError = CreateNpcTaskErrors[keyof CreateNpcTaskErrors];
+export type UnquietNpcError = UnquietNpcErrors[keyof UnquietNpcErrors];
 
-export type CreateNpcTaskResponses = {
+export type UnquietNpcResponses = {
   /**
-   * Queued
+   * OK
    */
-  201: TaskEnvelope;
+  200: OrderAnswer;
 };
 
-export type CreateNpcTaskResponse = CreateNpcTaskResponses[keyof CreateNpcTaskResponses];
+export type UnquietNpcResponse = UnquietNpcResponses[keyof UnquietNpcResponses];
 
-export type CancelNpcTaskData = {
-  body?: never;
+export type QuietNpcData = {
+  body: QuietBody;
   path: {
     id: Uuid;
-    taskId: number;
   };
   query?: never;
-  url: '/api/admin/npcs/{id}/tasks/{taskId}';
+  url: '/api/admin/npcs/{id}/quiet';
 };
 
-export type CancelNpcTaskErrors = {
+export type QuietNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type QuietNpcError = QuietNpcErrors[keyof QuietNpcErrors];
+
+export type QuietNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type QuietNpcResponse = QuietNpcResponses[keyof QuietNpcResponses];
+
+export type MoveNpcData = {
+  body: MoveBody;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/move';
+};
+
+export type MoveNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
   /**
    * Error
    */
@@ -965,80 +833,277 @@ export type CancelNpcTaskErrors = {
   409: Error;
 };
 
-export type CancelNpcTaskError = CancelNpcTaskErrors[keyof CancelNpcTaskErrors];
+export type MoveNpcError = MoveNpcErrors[keyof MoveNpcErrors];
 
-export type CancelNpcTaskResponses = {
+export type MoveNpcResponses = {
   /**
-   * Cancelled
+   * OK
    */
-  200: TaskEnvelope;
+  200: OrderAnswer;
 };
 
-export type CancelNpcTaskResponse = CancelNpcTaskResponses[keyof CancelNpcTaskResponses];
+export type MoveNpcResponse = MoveNpcResponses[keyof MoveNpcResponses];
 
-export type GetTaskKindsData = {
-  body?: never;
-  path?: never;
+export type StopNpcData = {
+  body: Reason;
+  path: {
+    id: Uuid;
+  };
   query?: never;
-  url: '/api/admin/task-kinds';
+  url: '/api/admin/npcs/{id}/stop';
 };
 
-export type GetTaskKindsResponses = {
+export type StopNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type StopNpcError = StopNpcErrors[keyof StopNpcErrors];
+
+export type StopNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type StopNpcResponse = StopNpcResponses[keyof StopNpcResponses];
+
+export type KickNpcData = {
+  body: Reason;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/kick';
+};
+
+export type KickNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type KickNpcError = KickNpcErrors[keyof KickNpcErrors];
+
+export type KickNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type KickNpcResponse = KickNpcResponses[keyof KickNpcResponses];
+
+export type UnquarantineNpcData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/quarantine';
+};
+
+export type UnquarantineNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type UnquarantineNpcError = UnquarantineNpcErrors[keyof UnquarantineNpcErrors];
+
+export type UnquarantineNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type UnquarantineNpcResponse = UnquarantineNpcResponses[keyof UnquarantineNpcResponses];
+
+export type QuarantineNpcData = {
+  body: Reason;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/quarantine';
+};
+
+export type QuarantineNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type QuarantineNpcError = QuarantineNpcErrors[keyof QuarantineNpcErrors];
+
+export type QuarantineNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type QuarantineNpcResponse = QuarantineNpcResponses[keyof QuarantineNpcResponses];
+
+export type UnbanNpcData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/ban';
+};
+
+export type UnbanNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type UnbanNpcError = UnbanNpcErrors[keyof UnbanNpcErrors];
+
+export type UnbanNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type UnbanNpcResponse = UnbanNpcResponses[keyof UnbanNpcResponses];
+
+export type BanNpcData = {
+  body: Reason;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/ban';
+};
+
+export type BanNpcErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type BanNpcError = BanNpcErrors[keyof BanNpcErrors];
+
+export type BanNpcResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type BanNpcResponse = BanNpcResponses[keyof BanNpcResponses];
+
+export type GetRemoteMemoriesData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: {
+    filter?: string;
+    page?: string;
+  };
+  url: '/api/admin/npcs/{id}/remote/memories';
+};
+
+export type GetRemoteMemoriesErrors = {
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type GetRemoteMemoriesError = GetRemoteMemoriesErrors[keyof GetRemoteMemoriesErrors];
+
+export type GetRemoteMemoriesResponses = {
   /**
    * OK
    */
   200: {
-    kinds: Array<{
-      kind: TaskKind;
-      /**
-       * Parameter name -> human description
-       */
-      params: {
-        [key: string]: string;
-      };
-    }>;
-    actions: Array<string>;
-    /**
-     * Action -> its config fields (for `run_action.config`)
-     */
-    actionConfigs: {
-      [key: string]: {
-        [key: string]: string;
-      };
-    };
-  };
-};
-
-export type GetTaskKindsResponse = GetTaskKindsResponses[keyof GetTaskKindsResponses];
-
-export type ListPatternsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/patterns';
-};
-
-export type ListPatternsResponses = {
-  /**
-   * OK
-   */
-  200: {
-    items: Array<Pattern>;
-  };
-};
-
-export type ListPatternsResponse = ListPatternsResponses[keyof ListPatternsResponses];
-
-export type CreatePatternData = {
-  body: PatternBody & {
     [key: string]: unknown;
   };
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/patterns';
 };
 
-export type CreatePatternErrors = {
+export type GetRemoteMemoriesResponse =
+  GetRemoteMemoriesResponses[keyof GetRemoteMemoriesResponses];
+
+export type ForgetRemoteMemoryData = {
+  body: {
+    memoryId?: string;
+    reason?: string;
+  };
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/remote/forget';
+};
+
+export type ForgetRemoteMemoryErrors = {
   /**
    * Error
    */
@@ -1050,30 +1115,180 @@ export type CreatePatternErrors = {
   /**
    * Error
    */
-  409: Error;
+  404: Error;
 };
 
-export type CreatePatternError = CreatePatternErrors[keyof CreatePatternErrors];
+export type ForgetRemoteMemoryError = ForgetRemoteMemoryErrors[keyof ForgetRemoteMemoryErrors];
 
-export type CreatePatternResponses = {
+export type ForgetRemoteMemoryResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type ForgetRemoteMemoryResponse =
+  ForgetRemoteMemoryResponses[keyof ForgetRemoteMemoryResponses];
+
+export type GiveRemoteDialogueData = {
+  body: DialogueBody;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/remote/dialogue';
+};
+
+export type GiveRemoteDialogueErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type GiveRemoteDialogueError = GiveRemoteDialogueErrors[keyof GiveRemoteDialogueErrors];
+
+export type GiveRemoteDialogueResponses = {
+  /**
+   * OK
+   */
+  200: OrderAnswer;
+};
+
+export type GiveRemoteDialogueResponse =
+  GiveRemoteDialogueResponses[keyof GiveRemoteDialogueResponses];
+
+export type ListRemoteNpcsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/remote-npcs';
+};
+
+export type ListRemoteNpcsResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<{
+      id: Uuid;
+      client: RemoteView;
+    }>;
+  };
+};
+
+export type ListRemoteNpcsResponse = ListRemoteNpcsResponses[keyof ListRemoteNpcsResponses];
+
+export type GiveDialogueToManyData = {
+  body: {
+    yaml: string;
+    npcs?: Array<Uuid>;
+    reason?: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/remote-npcs/dialogue';
+};
+
+export type GiveDialogueToManyErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+};
+
+export type GiveDialogueToManyError = GiveDialogueToManyErrors[keyof GiveDialogueToManyErrors];
+
+export type GiveDialogueToManyResponses = {
+  /**
+   * OK
+   */
+  200: {
+    sent: Array<{
+      npc?: Uuid;
+      orderId?: string;
+      outcome?: Outcome;
+    }>;
+    absent: Array<Uuid>;
+  };
+};
+
+export type GiveDialogueToManyResponse =
+  GiveDialogueToManyResponses[keyof GiveDialogueToManyResponses];
+
+export type ListGatewayTokensData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/gateway-tokens';
+};
+
+export type ListGatewayTokensResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<GatewayTokenListed>;
+  };
+};
+
+export type ListGatewayTokensResponse =
+  ListGatewayTokensResponses[keyof ListGatewayTokensResponses];
+
+export type CreateGatewayTokenData = {
+  body: GatewayTokenCreate;
+  path?: never;
+  query?: never;
+  url: '/api/admin/gateway-tokens';
+};
+
+export type CreateGatewayTokenErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type CreateGatewayTokenError = CreateGatewayTokenErrors[keyof CreateGatewayTokenErrors];
+
+export type CreateGatewayTokenResponses = {
   /**
    * Created
    */
-  201: PatternEnvelope;
+  201: {
+    token: GatewayToken;
+    /**
+     * npcgw_…, shown once
+     */
+    key: string;
+  };
 };
 
-export type CreatePatternResponse = CreatePatternResponses[keyof CreatePatternResponses];
+export type CreateGatewayTokenResponse =
+  CreateGatewayTokenResponses[keyof CreateGatewayTokenResponses];
 
-export type DeletePatternData = {
+export type DeleteGatewayTokenData = {
   body?: never;
   path: {
-    name: string;
+    id: Uuid;
   };
   query?: never;
-  url: '/api/admin/schedule/patterns/{name}';
+  url: '/api/admin/gateway-tokens/{id}';
 };
 
-export type DeletePatternErrors = {
+export type DeleteGatewayTokenErrors = {
   /**
    * Error
    */
@@ -1082,60 +1297,30 @@ export type DeletePatternErrors = {
    * Error
    */
   404: Error;
-  /**
-   * Used by NPCs
-   */
-  409: Error;
 };
 
-export type DeletePatternError = DeletePatternErrors[keyof DeletePatternErrors];
+export type DeleteGatewayTokenError = DeleteGatewayTokenErrors[keyof DeleteGatewayTokenErrors];
 
-export type DeletePatternResponses = {
+export type DeleteGatewayTokenResponses = {
   /**
    * Deleted
    */
   204: void;
 };
 
-export type DeletePatternResponse = DeletePatternResponses[keyof DeletePatternResponses];
+export type DeleteGatewayTokenResponse =
+  DeleteGatewayTokenResponses[keyof DeleteGatewayTokenResponses];
 
-export type GetPatternData = {
-  body?: never;
+export type PatchGatewayTokenData = {
+  body: GatewayTokenPatch;
   path: {
-    name: string;
+    id: Uuid;
   };
   query?: never;
-  url: '/api/admin/schedule/patterns/{name}';
+  url: '/api/admin/gateway-tokens/{id}';
 };
 
-export type GetPatternErrors = {
-  /**
-   * Error
-   */
-  404: Error;
-};
-
-export type GetPatternError = GetPatternErrors[keyof GetPatternErrors];
-
-export type GetPatternResponses = {
-  /**
-   * OK
-   */
-  200: PatternEnvelope;
-};
-
-export type GetPatternResponse = GetPatternResponses[keyof GetPatternResponses];
-
-export type UpdatePatternData = {
-  body: PatternBody;
-  path: {
-    name: string;
-  };
-  query?: never;
-  url: '/api/admin/schedule/patterns/{name}';
-};
-
-export type UpdatePatternErrors = {
+export type PatchGatewayTokenErrors = {
   /**
    * Error
    */
@@ -1150,173 +1335,30 @@ export type UpdatePatternErrors = {
   404: Error;
 };
 
-export type UpdatePatternError = UpdatePatternErrors[keyof UpdatePatternErrors];
+export type PatchGatewayTokenError = PatchGatewayTokenErrors[keyof PatchGatewayTokenErrors];
 
-export type UpdatePatternResponses = {
-  /**
-   * OK
-   */
-  200: PatternEnvelope;
-};
-
-export type UpdatePatternResponse = UpdatePatternResponses[keyof UpdatePatternResponses];
-
-export type ImportSchedulesData = {
-  body: {
-    /**
-     * `missing` only adds absent patterns and mapping rows; `overwrite` replaces them
-     */
-    mode?: 'missing' | 'overwrite';
-    /**
-     * YAML in the format of config/schedules.yaml; absent = the file shipped with the service
-     */
-    yaml?: string;
-  };
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/import';
-};
-
-export type ImportSchedulesErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-  /**
-   * Error
-   */
-  403: Error;
-};
-
-export type ImportSchedulesError = ImportSchedulesErrors[keyof ImportSchedulesErrors];
-
-export type ImportSchedulesResponses = {
+export type PatchGatewayTokenResponses = {
   /**
    * OK
    */
   200: {
-    report: ImportReport;
+    token: GatewayToken;
   };
 };
 
-export type ImportSchedulesResponse = ImportSchedulesResponses[keyof ImportSchedulesResponses];
+export type PatchGatewayTokenResponse =
+  PatchGatewayTokenResponses[keyof PatchGatewayTokenResponses];
 
-export type GetActivityActionsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/activity-actions';
-};
-
-export type GetActivityActionsResponses = {
-  /**
-   * OK
-   */
-  200: ActivityActions;
-};
-
-export type GetActivityActionsResponse =
-  GetActivityActionsResponses[keyof GetActivityActionsResponses];
-
-export type PutActivityActionsData = {
-  body: {
-    [key: string]: Array<string>;
-  };
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/activity-actions';
-};
-
-export type PutActivityActionsErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-  /**
-   * Error
-   */
-  403: Error;
-};
-
-export type PutActivityActionsError = PutActivityActionsErrors[keyof PutActivityActionsErrors];
-
-export type PutActivityActionsResponses = {
-  /**
-   * OK
-   */
-  200: ActivityActions;
-};
-
-export type PutActivityActionsResponse =
-  PutActivityActionsResponses[keyof PutActivityActionsResponses];
-
-export type GetScheduleLegendData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/admin/schedule/legend';
-};
-
-export type GetScheduleLegendResponses = {
-  /**
-   * OK
-   */
-  200: {
-    hoursPerDay: number;
-    letters: Array<{
-      letter: string;
-      activity: Activity;
-      label: string;
-    }>;
-  };
-};
-
-export type GetScheduleLegendResponse =
-  GetScheduleLegendResponses[keyof GetScheduleLegendResponses];
-
-export type ListVillagesData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/admin/villages';
-};
-
-export type ListVillagesErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-};
-
-export type ListVillagesError = ListVillagesErrors[keyof ListVillagesErrors];
-
-export type ListVillagesResponses = {
-  /**
-   * OK
-   */
-  200: {
-    planet: string;
-    mining: Array<MiningVillage>;
-    factories: Array<{
-      name: string;
-      lon: number;
-      lat: number;
-    }>;
-  };
-};
-
-export type ListVillagesResponse = ListVillagesResponses[keyof ListVillagesResponses];
-
-export type DeleteVillageWorkplaceData = {
+export type RotateGatewayTokenData = {
   body?: never;
   path: {
-    code: string;
+    id: Uuid;
   };
   query?: never;
-  url: '/api/admin/villages/{code}/workplace';
+  url: '/api/admin/gateway-tokens/{id}/rotate';
 };
 
-export type DeleteVillageWorkplaceErrors = {
+export type RotateGatewayTokenErrors = {
   /**
    * Error
    */
@@ -1327,77 +1369,19 @@ export type DeleteVillageWorkplaceErrors = {
   404: Error;
 };
 
-export type DeleteVillageWorkplaceError =
-  DeleteVillageWorkplaceErrors[keyof DeleteVillageWorkplaceErrors];
+export type RotateGatewayTokenError = RotateGatewayTokenErrors[keyof RotateGatewayTokenErrors];
 
-export type DeleteVillageWorkplaceResponses = {
-  /**
-   * Deleted
-   */
-  204: void;
-};
-
-export type DeleteVillageWorkplaceResponse =
-  DeleteVillageWorkplaceResponses[keyof DeleteVillageWorkplaceResponses];
-
-export type SetVillageWorkplaceData = {
-  body: {
-    warehouseId: Uuid;
-    warehouseCode?: string;
-    scenename?: string;
-  };
-  path: {
-    code: string;
-  };
-  query?: never;
-  url: '/api/admin/villages/{code}/workplace';
-};
-
-export type SetVillageWorkplaceErrors = {
-  /**
-   * Error
-   */
-  400: Error;
-  /**
-   * Error
-   */
-  403: Error;
-};
-
-export type SetVillageWorkplaceError = SetVillageWorkplaceErrors[keyof SetVillageWorkplaceErrors];
-
-export type SetVillageWorkplaceResponses = {
+export type RotateGatewayTokenResponses = {
   /**
    * OK
    */
   200: {
-    workplace: Workplace;
+    key: string;
   };
 };
 
-export type SetVillageWorkplaceResponse =
-  SetVillageWorkplaceResponses[keyof SetVillageWorkplaceResponses];
-
-export type DebugWorldData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/admin/debug/world';
-};
-
-export type DebugWorldResponses = {
-  /**
-   * OK
-   */
-  200: {
-    count: number;
-    npcs: Array<{
-      [key: string]: unknown;
-    }>;
-  };
-};
-
-export type DebugWorldResponse = DebugWorldResponses[keyof DebugWorldResponses];
+export type RotateGatewayTokenResponse =
+  RotateGatewayTokenResponses[keyof RotateGatewayTokenResponses];
 
 export type DebugRouteData = {
   body?: never;

@@ -200,43 +200,40 @@ POIs when the person may read persistence.
 
 ## `npc` (NPCs)
 
-Shown when `NPC_URL` is set ([ADR 0031](./adr/0031-npc-section.md)). Every route calls the
-service's Admin API (`/api/admin/*`) **with the person's token**: the service checks the
-moderation role itself (reads `moderator`+, writes `admin` or `supervisor`); the panel mirrors it
-with `npc.view` (the whole section) and `npc.manage` (the writes). Inputs are validated with the
-pinned contract (and `contracts/npc/code.ts`) before any call (400 `VALIDATION_ERROR`); the
-service's own refusals keep their status (403, 404, 409 — a pattern in use, a task no longer open,
-a name taken —, 502 when Keycloak fails; a 400 of its own comes back as `400 UPSTREAM_REJECTED`
-with its message). Task, event and current-action ids are `int64`: sent as numbers.
+Shown when `NPC_URL` is set ([ADR 0031](./adr/0031-npc-section.md), amended by
+[ADR 0033](./adr/0033-npc-gateway-and-cluster-client.md)). One upstream, **the NPC gateway**
+(`NPC_URL`, the `npc` service's Admin API `/api/admin/*`), **with the person's token**: it checks
+the moderation role itself (reads `moderator`+, writes `admin` or `supervisor`, some
+interventions `moderator`). Who the NPCs are, the global switch, events, moderation, gateway
+tokens. How the NPCs live (adding them, roles, routines, villages, tasks, logs) is managed in
+their client's studio, not through the BFF: `GET /api/panel` gives the cluster client's studio
+as `npcStudioUrl` (`NPC_STUDIO_URL`, a public address; `null` unset) and the SPA links to it.
 
-| Method | Route | Permission | Notes |
-|--------|-------|------------|-------|
-| GET | `/api/npc/settings` | `npc.view` | Global switch (`npcsEnabled`, who changed it) and counts: total, enabled, running, connected |
-| PUT | `/api/npc/settings` | `npc.manage` | `{ npcsEnabled }`: connects or disconnects every enabled NPC |
-| GET | `/api/npc/npcs?village&role&enabled&online&q&limit&offset` | `npc.view` | The roster with live status, oldest first; `total` counts the matches before `online` |
-| POST | `/api/npc/npcs` | `npc.manage` | 201; `{ count 1–50, role unassigned·villager·custom, enabled, schedulePattern?, actionProfile?, firstName?/lastName? (count 1) }`; `{ created, errors }` |
-| POST | `/api/npc/npcs/bulk` | `npc.manage` | `{ action spawn·despawn·delete, ids \| count 1–1000, village?, role? }`, ids or count; by count, spawn picks the oldest disabled, despawn and delete the most recent enabled (storekeepers last); `{ affected, errors }` |
-| GET | `/api/npc/npcs/:id` | `npc.view` | The NPC, its routine (pattern grid, planetary day and hour, activity, allowed actions), recent tasks, FSM state, workplace |
-| PATCH | `/api/npc/npcs/:id` | `npc.manage` | The contract's fields only, one at least; `null` clears a nullable field |
-| DELETE | `/api/npc/npcs/:id` | `npc.manage` | 204; its runtime, Keycloak user and row |
-| POST | `/api/npc/npcs/:id/spawn` · `/despawn` · `/reassign` | `npc.manage` | Enable, disable, back to the automatic assignment |
-| POST | `/api/npc/npcs/:id/reset-credentials` | `npc.manage` | 204; a new random Keycloak password |
-| GET | `/api/npc/npcs/:id/logs?since&level` | `npc.view` | Log lines after `since` (in the service's memory), at `level` or above; `lastSeq` to poll on |
-| GET | `/api/npc/npcs/:id/events?kind&before&limit` · `/api/npc/events?…` | `npc.view` | Key events, newest first (an NPC's, or every one's and the service-wide ones); `before` an event id |
-| GET | `/api/npc/npcs/:id/tasks` | `npc.view` | Open tasks first, then the most recent |
-| POST | `/api/npc/npcs/:id/tasks` | `npc.manage` | 201; `go_to_position {position, uuid?, hold_s?, timeout_s?}`, `run_action {action, config?, duration_s?}`, `wait {seconds}` (seconds ≤ 3600), `forceOnline?` |
-| DELETE | `/api/npc/npcs/:id/tasks/:taskId` | `npc.manage` | Cancels an open task; 409 once finished |
-| GET | `/api/npc/task-kinds` | `npc.view` | Task kinds and their parameters, the actions run by hand, their config fields |
-| GET · POST | `/api/npc/schedule/patterns` | `npc.view` / `npc.manage` | Shift patterns; create `{ name [a-z0-9_]{1,64}, description?, days 1–14 of the same width, letters T t r a . l }` (201, 409 when it exists) |
-| GET · PUT · DELETE | `/api/npc/schedule/patterns/:name` | `npc.view` / `npc.manage` | One pattern; PUT `{ description?, days }`; DELETE 204, 409 while NPCs follow it |
-| POST | `/api/npc/schedule/import` | `npc.manage` | `{ mode missing·overwrite, yaml? }` (absent: the service's `config/schedules.yaml`); `{ report: created, updated, skipped, errors }` |
-| GET · PUT | `/api/npc/schedule/activity-actions` | `npc.view` / `npc.manage` | Activity → actions (`work`, `transmission`, `meal`, `mandatory`, `off`, `always`); PUT replaces the activities given |
-| GET | `/api/npc/schedule/legend` | `npc.view` | Hours per day and the meaning of each grid letter |
-| GET | `/api/npc/villages` | `npc.view` | Mining villages (NPCs, storekeepers / slots, workplace, Factory) and Factory villages |
-| PUT · DELETE | `/api/npc/villages/:code/workplace` | `npc.manage` | Set by hand `{ warehouseId, warehouseCode?, scenename? }`; DELETE 204 (resolved again at the next assignment) |
+The panel mirrors the roles with `npc.view` (the whole section), `npc.moderate` (interventions)
+and `npc.manage` (the writes). Inputs are validated with the pinned contract (and
+`contracts/npc/code.ts`) before any call (400 `VALIDATION_ERROR`); the gateway's refusals keep
+their status (403, 404, 409 — not in game —; a 400 of its own comes back as
+`400 UPSTREAM_REJECTED` with its message). Event and audit ids are `int64`: sent as numbers.
 
-The service's debug routes (`/debug/world`, `/debug/routes/…`) and its Keycloak consistency
-report (`/health/keycloak`) are not used by the panel.
+| Method | Route | Permission | Upstream | Notes |
+|--------|-------|------------|----------|-------|
+| GET · PUT | `/api/npc/settings` | `npc.view` / `npc.manage` | gateway | Global switch (`npcsEnabled`) and counts |
+| GET | `/api/npc/npcs?token&online&q&limit&offset` | `npc.view` | gateway | The gateway's page: each NPC, its token and live status |
+| GET · PATCH · DELETE | `/api/npc/npcs/:id` | `npc.view` / `npc.manage` | gateway | The NPC and its live status; PATCH its names, planet, notes; DELETE 204 (Keycloak user and row) |
+| POST | `/api/npc/npcs/bulk-delete` | `npc.manage` | gateway | `{ ids 1–1000 }`; `{ deleted, errors }` |
+| POST | `/api/npc/npcs/:id/reset-credentials` | `npc.manage` | gateway | 204; a new random Keycloak password |
+| GET | `/api/npc/npcs/:id/events?kind&before&limit` · `/api/npc/events?…` | `npc.view` | gateway | Key events, newest first |
+| GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
+| POST · DELETE | `/api/npc/npcs/:id/quiet` | `npc.moderate` | gateway | `{ durationS?, reason? }` (a moderator: 3600 s at most); DELETE lifts it |
+| POST | `/api/npc/npcs/:id/move` · `/stop` | `npc.moderate` | gateway | `{ kind go_home·go_to_place·go_to_position, place_id?, position?, frame?, hold_s?, reason? }`; 409 when not in game |
+| POST · DELETE | `/api/npc/npcs/:id/kick` · `/quarantine` · `/ban` | `npc.moderate` | gateway | `{ reason }` required; DELETE lifts quarantine and ban (an admin's) |
+| GET · POST | `/api/npc/npcs/:id/remote/memories` · `/remote/forget` · `/remote/dialogue` | `npc.moderate` | gateway | Its client's memory (audited); forget one or all; a game master's dialogue (`yaml` and/or `open` + `player`) |
+| POST | `/api/npc/remote-npcs/dialogue` | `npc.moderate` | gateway | One dialogue to many connected NPCs |
+| GET · POST | `/api/npc/gateway-tokens` | `npc.view` / `npc.manage` | gateway | The tokens, their NPCs and connected count; POST `{ label, maxNpcs 1–500, vehicles, services }`, 201 with the `key` (shown once) |
+| PATCH · DELETE | `/api/npc/gateway-tokens/:id` | `npc.manage` | gateway | Limit, vehicles, grants (its NPCs' channels close); DELETE with its NPCs |
+| POST | `/api/npc/gateway-tokens/:id/rotate` | `npc.manage` | gateway | A new key, shown once |
+
+The gateway's debug routes and Keycloak consistency report are not used by the panel.
 
 ## `mission`
 

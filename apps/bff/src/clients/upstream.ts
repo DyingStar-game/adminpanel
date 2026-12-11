@@ -53,7 +53,11 @@ export function createUpstream({ name, baseUrl, timeoutMs, serviceToken }: Upstr
     token: string | undefined,
     path: string,
     schema: T,
-    { query = {}, body }: { query?: Query; body?: unknown } = {},
+    {
+      query = {},
+      body,
+      headers = {},
+    }: { query?: Query; body?: unknown; headers?: Record<string, string> } = {},
   ): Promise<z.infer<T>> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
@@ -67,6 +71,7 @@ export function createUpstream({ name, baseUrl, timeoutMs, serviceToken }: Upstr
           Accept: 'application/json',
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...headers,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(timeoutMs),

@@ -52,7 +52,16 @@ export const Permission = {
   simulationManage: 'simulation.manage',
   /** The `npc` service's views: roster, an NPC's routine, tasks, logs and events (ADR 0031). */
   npcView: 'npc.view',
-  /** Its Admin writes: global switch, create, spawn, edit, tasks, schedules, workplaces. */
+  /**
+   * Interventions on an NPC in game (ADR 0033): silence, move, stop, kick, quarantine, ban, its
+   * memory read, a game master's dialogue; the gateway bounds each by role (a moderator's
+   * silence lasts 1 h at most, a ban is an admin's).
+   */
+  npcModerate: 'npc.moderate',
+  /**
+   * Its Admin writes: switch, names, deletion, gateway tokens. How the NPCs live is changed in
+   * their client's studio (ADR 0033), not in the panel.
+   */
   npcManage: 'npc.manage',
   /** `mission`'s catalogue and a mission's page (its Interne API, as `svc-admin`). */
   missionRead: 'mission.read',
@@ -120,6 +129,7 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   // Mirror of the `npc` service's Admin API (ADR 0031), same model as universesimulator's
   // (`src/auth/mod.rs` › `MODERATION`, `Caller::require_admin`), checked on the person's token.
   [Permission.npcView]: ['moderator', 'admin', 'supervisor'],
+  [Permission.npcModerate]: ['moderator', 'admin', 'supervisor'],
   [Permission.npcManage]: ['admin', 'supervisor'],
   // `mission`, same rule (ADR 0023 › Mission): its README has no Admin section; its Interne API
   // is opened by the capability role of its README held by the person.

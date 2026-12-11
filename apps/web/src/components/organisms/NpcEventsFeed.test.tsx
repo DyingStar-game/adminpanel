@@ -37,7 +37,7 @@ describe('NpcEventsFeed', () => {
     expect(onOpenNpc).toHaveBeenCalledWith(ids.alain);
     await userEvent.click(screen.getByRole('button', { name: 'Load older events' }));
     expect(await within(feed).findByText('NPCs enabled by dev-admin')).toBeInTheDocument();
-    expect(within(feed).getAllByRole('listitem')).toHaveLength(72);
+    expect(within(feed).getAllByRole('listitem')).toHaveLength(67);
     const service = within(feed).getByText('NPCs enabled by dev-admin').closest('li');
     expect(service).toHaveTextContent('Service');
     expect(screen.queryByRole('button', { name: 'Load older events' })).not.toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('NpcEventsFeed', () => {
     );
 
     const feed = await screen.findByRole('list', { name: 'Events' });
-    expect(await within(feed).findByText('connected to Horizon')).toBeInTheDocument();
+    expect(await within(feed).findByText('in game')).toBeInTheDocument();
     expect(within(feed).getAllByRole('listitem')).toHaveLength(1);
     const kind = screen.getByLabelText('Event kind');
     await userEvent.clear(kind);

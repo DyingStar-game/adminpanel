@@ -92,6 +92,8 @@ export function createInProcessBff({
       timeoutMs: 1000,
       serviceToken: () => Promise.resolve('svc-admin-token'),
     }),
+    // The cluster NPC client's studio, which the NPCs section links to (ADR 0033).
+    npcStudioUrl: 'http://npc-studio.test',
     // The record of writes stays out of the test output.
     audit: () => undefined,
   });

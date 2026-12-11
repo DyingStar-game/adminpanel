@@ -1,32 +1,30 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import type { Role } from '@dyingstar-admin/contracts/npc';
 import { MonoText } from '@/components/atoms/MonoText';
 import { DataTable, type Column } from '@/components/molecules/DataTable';
 import { NpcLiveBadge } from '@/components/molecules/NpcLiveBadge';
 import { OptionSelect } from '@/components/molecules/OptionSelect';
 import { Pagination } from '@/components/molecules/Pagination';
 import { ServiceNotice } from '@/components/molecules/ServiceNotice';
+import { StudioLink } from '@/components/molecules/StudioLink';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useCan } from '@/hooks/useCan';
-import { useNpcToggle } from '@/hooks/useNpcActions';
-import { useNpcRoster, type RosterFilters } from '@/hooks/useNpcs';
+import { useGatewayTokens, useNpcRoster, type RosterFilters } from '@/hooks/useNpcs';
+import { usePanel } from '@/hooks/usePanel';
 import { formatDateTime } from '@/lib/format';
 import { NPC_PAGE_SIZE } from '@/lib/npcSearch';
 import {
   actionName,
+  isClusterNpc,
   isManualAction,
   liveState,
   npcErrorKey,
-  writeError,
+  studioLink,
   type Npc,
 } from '@/lib/npcs';
 
 const ALL = 'all';
-const ROLES: Role[] = ['unassigned', 'storekeeper', 'villager', 'custom'];
 
 export interface SelectedNpc {
   id: string;
@@ -45,10 +43,10 @@ interface NpcRosterProps {
 }
 
 /**
- * The roster of NPCs (ADR 0031), filtered by name or login, village, role, enabled and
- * connected, a page at a time: role (and storekeeper slot), village, live state, current action
- * (a manual task marked), last seen. Rows can be selected for a bulk spawn, despawn or
- * deletion; `npc.manage` spawns or despawns one from its row.
+ * The roster of NPCs (ADR 0031, 0033), filtered by name or login, the gateway token whose client
+ * declared them, and in game, a page at a time: what the gateway knows of each (its token, live
+ * state, current action and its source, last seen). The cluster client's NPCs link to their page
+ * in its studio, where how they live is managed. Rows can be selected for a bulk deletion.
  */
 export function NpcRoster({
   filters,
@@ -60,9 +58,9 @@ export function NpcRoster({
   onOpenNpc,
 }: NpcRosterProps) {
   const { t, i18n } = useTranslation();
-  const can = useCan();
   const roster = useNpcRoster(filters, page);
-  const toggle = useNpcToggle();
+  const tokens = useGatewayTokens();
+  const { data: panel } = usePanel();
   // Typed text, sent once the user pauses; the URL changed elsewhere: show its value.
   const [text, setText] = useState(filters.q ?? '');
   const [shown, setShown] = useState(filters.q ?? '');
@@ -85,17 +83,8 @@ export function NpcRoster({
     );
   const allOnPage = rows.length > 0 && rows.every((n) => isSelected(n.id));
 
-  const quick = async (npc: Npc, action: 'spawn' | 'despawn') => {
-    try {
-      await toggle.mutateAsync({ id: npc.id, action });
-      toast.success(t(`npcs.roster.${action}ed`, { name: npc.displayName }));
-    } catch (error) {
-      toast.error(writeError(error, t('npcs.unavailable')));
-    }
-  };
-
   const select = (
-    key: 'role' | 'enabled' | 'online',
+    key: 'token' | 'online',
     label: string,
     any: string,
     options: { value: string; label: string }[],
@@ -147,30 +136,17 @@ export function NpcRoster({
       cell: (npc) => <MonoText tone="muted">{npc.login}</MonoText>,
     },
     {
-      key: 'role',
-      header: t('npcs.fields.role'),
-      cell: (npc) => (
-        <span className="flex items-center gap-1.5">
-          <Badge variant={npc.role === 'storekeeper' ? 'default' : 'secondary'}>
-            {t(`npcs.roles.${npc.role}`)}
+      key: 'token',
+      header: t('npcs.fields.token'),
+      cell: (npc) => {
+        const token = tokens.data?.items.find((tk) => tk.id === npc.tokenId);
+        if (!token) return <span className="text-fg-3">{t('npcs.none')}</span>;
+        return (
+          <Badge variant={token.provisioned ? 'secondary' : 'outline'}>
+            {token.provisioned ? t('npcs.roster.clusterClient') : token.label}
           </Badge>
-          {npc.storekeeperSlot !== null && (
-            <span className="text-xs text-fg-3">
-              {t('npcs.roster.slot', { slot: npc.storekeeperSlot })}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      key: 'village',
-      header: t('npcs.fields.village'),
-      cell: (npc) => npc.villageCode ?? <span className="text-fg-3">{t('npcs.none')}</span>,
-    },
-    {
-      key: 'enabled',
-      header: t('npcs.fields.enabled'),
-      cell: (npc) => t(npc.enabled ? 'npcs.yes' : 'npcs.no'),
+        );
+      },
     },
     {
       key: 'live',
@@ -192,6 +168,9 @@ export function NpcRoster({
             {isManualAction(action.name) && (
               <Badge variant="outline">{t('npcs.roster.manual')}</Badge>
             )}
+            {action.source === 'moderation' && (
+              <Badge variant="destructive">{t('npcs.roster.moderation')}</Badge>
+            )}
           </span>
         );
       },
@@ -206,28 +185,24 @@ export function NpcRoster({
           <span className="text-fg-3">{t('npcs.never')}</span>
         ),
     },
-    ...(can('npc.manage')
-      ? [
-          {
-            key: 'actions',
-            header: '',
-            className: 'text-right',
-            cell: (npc: Npc) => (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={toggle.isPending}
-                aria-label={t(npc.enabled ? 'npcs.roster.despawnOne' : 'npcs.roster.spawnOne', {
-                  name: npc.displayName,
-                })}
-                onClick={() => void quick(npc, npc.enabled ? 'despawn' : 'spawn')}
-              >
-                {t(npc.enabled ? 'npcs.actions.despawn' : 'npcs.actions.spawn')}
-              </Button>
-            ),
-          },
-        ]
-      : []),
+    {
+      key: 'studio',
+      header: '',
+      className: 'text-right',
+      cell: (npc) => {
+        const href = isClusterNpc(npc, tokens.data?.items)
+          ? studioLink(panel?.npcStudioUrl, npc.id)
+          : null;
+        return href ? (
+          <StudioLink
+            href={href}
+            label={t('npcs.studio.open')}
+            ariaLabel={t('npcs.studio.openNpc', { name: npc.displayName })}
+            newTab={t('npcs.studio.newTab')}
+          />
+        ) : null;
+      },
+    },
   ];
 
   return (
@@ -240,35 +215,11 @@ export function NpcRoster({
           onChange={(event) => setText(event.target.value)}
           className="h-7 w-60 text-xs"
         />
-        <Input
-          aria-label={t('npcs.fields.village')}
-          placeholder={t('npcs.roster.villagePlaceholder')}
-          defaultValue={filters.village ?? ''}
-          key={filters.village ?? ''}
-          onBlur={(event) =>
-            onFiltersChange({ ...filters, village: event.target.value.trim() || undefined })
-          }
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              onFiltersChange({
-                ...filters,
-                village: event.currentTarget.value.trim() || undefined,
-              });
-            }
-          }}
-          className="h-7 w-28 text-xs"
-        />
         {select(
-          'role',
-          t('npcs.fields.role'),
-          t('npcs.roster.anyRole'),
-          ROLES.map((r) => ({ value: r, label: t(`npcs.roles.${r}`) })),
-        )}
-        {select(
-          'enabled',
-          t('npcs.fields.enabled'),
-          t('npcs.roster.anyEnabled'),
-          yesNo(t('npcs.roster.enabledOnly'), t('npcs.roster.disabledOnly')),
+          'token',
+          t('npcs.fields.token'),
+          t('npcs.roster.anyToken'),
+          (tokens.data?.items ?? []).map((tk) => ({ value: tk.id, label: tk.label })),
         )}
         {select(
           'online',

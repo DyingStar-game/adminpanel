@@ -12,6 +12,11 @@ export const PanelResponseSchema = z.object({
   gameServerName: z.string(),
   /** Game services this panel manages, e.g. `persistence`, `social`. */
   services: z.array(z.string()),
+  /**
+   * The cluster NPC client's studio (ADR 0033), a public address the browser opens: how the NPCs
+   * it plays live is managed there. Null without one (or without the `npc` service).
+   */
+  npcStudioUrl: z.string().nullable().optional(),
 });
 export type PanelResponse = z.infer<typeof PanelResponseSchema>;
 

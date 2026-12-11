@@ -11,20 +11,18 @@ describe('NpcSwitchPanel', () => {
     const bff = useInProcessBff();
     renderWithProviders(<NpcSwitchPanel />);
 
-    const toggle = await screen.findByRole('switch', { name: 'NPCs on the servers: on' });
+    const toggle = await screen.findByRole('switch', { name: 'NPCs in game: allowed' });
     expect(screen.getByText('Connected').nextSibling).toHaveTextContent('2');
     expect(screen.getByText('Total').nextSibling).toHaveTextContent('5');
     await userEvent.click(toggle);
-    const dialog = screen.getByRole('alertdialog', { name: 'Turn the NPCs off?' });
-    expect(dialog).toHaveTextContent('3 enabled NPCs');
+    const dialog = screen.getByRole('alertdialog', { name: 'Stop every NPC?' });
+    expect(dialog).toHaveTextContent('5 declared NPCs');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
 
     await vi.waitFor(() =>
       expect(bff.npc.writes).toEqual([{ call: 'PUT /settings', body: { npcsEnabled: false } }]),
     );
-    expect(
-      await screen.findByRole('switch', { name: 'NPCs on the servers: off' }),
-    ).not.toBeChecked();
+    expect(await screen.findByRole('switch', { name: 'NPCs in game: stopped' })).not.toBeChecked();
   });
 
   it('shows the switch to a moderator without letting them use it', async () => {

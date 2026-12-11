@@ -4,19 +4,19 @@ import { ArrowLeftIcon } from 'lucide-react';
 import { MonoText } from '@/components/atoms/MonoText';
 import { NpcLiveBadge } from '@/components/molecules/NpcLiveBadge';
 import { ServiceNotice } from '@/components/molecules/ServiceNotice';
-import { NpcConfigForm } from '@/components/organisms/NpcConfigForm';
+import { StudioLink } from '@/components/molecules/StudioLink';
 import { NpcEventsFeed } from '@/components/organisms/NpcEventsFeed';
-import { NpcLogs } from '@/components/organisms/NpcLogs';
+import { NpcIdentityForm } from '@/components/organisms/NpcIdentityForm';
+import { NpcModeration } from '@/components/organisms/NpcModeration';
 import { NpcOverview } from '@/components/organisms/NpcOverview';
-import { NpcRoutineCard } from '@/components/organisms/NpcRoutineCard';
-import { NpcTasks } from '@/components/organisms/NpcTasks';
 import { ServicePageLayout } from '@/components/templates/ServicePageLayout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useNpc } from '@/hooks/useNpcs';
+import { usePanel } from '@/hooks/usePanel';
+import { useGatewayTokens, useNpc } from '@/hooks/useNpcs';
 import { ApiError } from '@/lib/api';
-import { liveState, npcErrorKey } from '@/lib/npcs';
+import { isClusterNpc, liveState, npcErrorKey, studioLink } from '@/lib/npcs';
 import { NPC_TABS, type NpcSearch } from '@/lib/npcSearch';
 
 interface NpcPageProps {
@@ -26,24 +26,19 @@ interface NpcPageProps {
   onBack: () => void;
   /** After its deletion: back to the roster. */
   onDeleted: () => void;
-  /** Opens a pattern in the routines editor. */
-  onEditPattern: (name: string) => void;
 }
 
 /**
- * An NPC (ADR 0031): its overview and actions, routine, manual tasks, log lines, events and
- * configuration, each a tab of the URL; polled every 3 s while on screen (ADR 0009).
+ * An NPC (ADR 0031, 0033), as the gateway knows it: its overview, moderation, events and
+ * identity, each a tab of the URL; polled every 3 s while on screen (ADR 0009). How it lives
+ * (role, routine, tasks, logs) is in its client's studio: the cluster client's NPCs link to
+ * their page there; another client's are only moderated here.
  */
-export function NpcPage({
-  npcId,
-  search,
-  onSearchChange,
-  onBack,
-  onDeleted,
-  onEditPattern,
-}: NpcPageProps) {
+export function NpcPage({ npcId, search, onSearchChange, onBack, onDeleted }: NpcPageProps) {
   const { t } = useTranslation();
   const npc = useNpc(npcId);
+  const tokens = useGatewayTokens();
+  const { data: panel } = usePanel();
   const [kind, setKind] = useState<string | undefined>(undefined);
   const detail = npc.data;
   const back = (
@@ -70,6 +65,10 @@ export function NpcPage({
     );
   }
   const live = liveState(detail.npc.live);
+  const token = tokens.data?.items.find((tk) => tk.id === detail.npc.tokenId);
+  const ours = isClusterNpc(detail.npc, tokens.data?.items);
+  const studio = ours ? studioLink(panel?.npcStudioUrl, npcId) : null;
+  const client = token ? (token.provisioned ? t('npcs.roster.clusterClient') : token.label) : null;
 
   return (
     <ServicePageLayout
@@ -78,11 +77,19 @@ export function NpcPage({
       meta={
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <MonoText tone="muted">{detail.npc.login}</MonoText>
-          <Badge variant="secondary">{t(`npcs.roles.${detail.npc.role}`)}</Badge>
-          {detail.npc.villageCode && <Badge variant="outline">{detail.npc.villageCode}</Badge>}
+          {client && <Badge variant={ours ? 'secondary' : 'outline'}>{client}</Badge>}
           <NpcLiveBadge state={live} label={t(`npcs.live.${live}`)} />
-          {!detail.npc.enabled && <Badge variant="outline">{t('npcs.detail.disabled')}</Badge>}
         </span>
+      }
+      actions={
+        studio && (
+          <StudioLink
+            href={studio}
+            size="sm"
+            label={t('npcs.studio.manage')}
+            newTab={t('npcs.studio.newTab')}
+          />
+        )
       }
     >
       <Tabs
@@ -97,23 +104,17 @@ export function NpcPage({
           ))}
         </TabsList>
         <TabsContent value="overview" className="pt-4">
-          <NpcOverview detail={detail} onDeleted={onDeleted} />
+          <NpcOverview detail={detail} client={client} studioHref={studio} onDeleted={onDeleted} />
         </TabsContent>
-        <TabsContent value="routine" className="pt-4">
-          <NpcRoutineCard detail={detail} onEditPattern={onEditPattern} />
-        </TabsContent>
-        <TabsContent value="tasks" className="pt-4">
-          <NpcTasks npc={detail.npc} />
-        </TabsContent>
-        <TabsContent value="logs" className="pt-4">
-          <NpcLogs npcId={npcId} />
+        <TabsContent value="moderation" className="pt-4">
+          <NpcModeration npc={detail.npc} />
         </TabsContent>
         <TabsContent value="events" className="pt-4">
           <NpcEventsFeed npcId={npcId} kind={kind} onKindChange={setKind} />
         </TabsContent>
-        <TabsContent value="config" className="pt-4">
+        <TabsContent value="identity" className="pt-4">
           {/* Started from the NPC as read; a save resets it to the values saved. */}
-          <NpcConfigForm key={npcId} npc={detail.npc} />
+          <NpcIdentityForm key={npcId} npc={detail.npc} />
         </TabsContent>
       </Tabs>
     </ServicePageLayout>

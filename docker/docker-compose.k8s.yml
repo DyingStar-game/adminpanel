@@ -29,6 +29,9 @@ services:
       # the cluster): give a reachable address, e.g. a `kubectl port-forward`, as NPC_URL when
       # running `make up K8S=1`; unset, the NPCs section is hidden.
       NPC_URL: ${NPC_URL:-}
+      # The cluster NPC client's studio (ADR 0033), a public address the browser opens
+      # (http://npc-studio.dyingstar.local in k3d); unset, the NPCs section has no links to it.
+      NPC_STUDIO_URL: ${NPC_STUDIO_URL:-}
       # Their `mission`, likewise (its catalogue needs svc-admin).
       MISSION_URL: http://services.dyingstar.local:${TRAEFIK_NODE_PORT:-31085}/mission
       # Their `inventory`, likewise: the POIs of a mission's objectives (ADR 0026).

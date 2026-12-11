@@ -1,25 +1,13 @@
-import { useState } from 'react';
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { z } from 'zod';
 import {
-  zGetActivityActionsResponse,
-  zGetNpcLogsResponse,
+  zGetNpcEventsResponse,
+  zGetNpcModerationResponse,
   zGetNpcResponse,
-  zGetScheduleLegendResponse,
   zGetSettingsResponse,
-  zGetTaskKindsResponse,
   zListEventsResponse,
-  zListNpcTasksResponse,
+  zListGatewayTokensResponse,
   zListNpcsResponse,
-  zListPatternsResponse,
-  zListVillagesResponse,
-  type LogLine,
-  type Role,
 } from '@dyingstar-admin/contracts/npc';
 import { apiGet } from '@/lib/api';
 import type { LiveKind } from '@/lib/live';
@@ -27,10 +15,10 @@ import { NPC_PAGE_SIZE } from '@/lib/npcSearch';
 import { useLiveInterval } from './useLive';
 
 /**
- * Reads of the NPCs section (ADR 0031), through `/api/npc`. What the runtime changes (the
- * switch's counts, the roster, an NPC, its tasks, its logs, the events) is polled (ADR 0009,
- * paused with the live switch): lists every 5 s, the NPC on screen and its logs every 3 s; the
- * catalogue (task kinds, legend) is read once, the schedules and villages when opened.
+ * Reads of the NPCs section (ADR 0031, 0033), through `/api/npc`: the gateway's — who the NPCs
+ * are, the switch, events, moderation, tokens. How they live is their client's studio. What
+ * changes in game (counts, roster, an NPC, its moderation, events) is polled (ADR 0009, paused
+ * with the live switch): lists every 5 s, the NPC on screen every 3 s.
  */
 
 const PATH = '/api/npc';
@@ -64,14 +52,13 @@ function useLive<S extends z.ZodType>(
 export const useNpcSettings = () => useLive(['settings'], `${PATH}/settings`, zGetSettingsResponse);
 
 export interface RosterFilters {
-  village?: string | undefined;
-  role?: Role | undefined;
-  enabled?: 'true' | 'false' | undefined;
+  /** The gateway token whose client declared them. */
+  token?: string | undefined;
   online?: 'true' | 'false' | undefined;
   q?: string | undefined;
 }
 
-/** A page of the roster with its live status. */
+/** A page of the roster: the gateway's NPCs, with their live status. */
 export const useNpcRoster = (filters: RosterFilters, page: number) =>
   useLive(
     ['npcs', filters, page],
@@ -79,58 +66,24 @@ export const useNpcRoster = (filters: RosterFilters, page: number) =>
     zListNpcsResponse,
   );
 
-/** One NPC: configuration, live status, routine, recent tasks, FSM state, workplace. */
+/** One NPC as the gateway knows it, with its live status. */
 export const useNpc = (id: string) =>
   useLive(['npc', id], `${PATH}/npcs/${enc(id)}`, zGetNpcResponse, { kind: 'npc' });
 
-/** An NPC's tasks: open first, then the most recent finished. */
-export const useNpcTasks = (id: string) =>
-  useLive(['npc', id, 'tasks'], `${PATH}/npcs/${enc(id)}/tasks`, zListNpcTasksResponse);
-
-export type LogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
-
-/**
- * An NPC's log lines, appended as they come: every 3 s the lines after the last one seen
- * (`since`), at `level` or above. Changing the level reads them again from the start; `clear`
- * empties the view and keeps going from the last line.
- */
-export function useNpcLogs(id: string, level: LogLevel | undefined) {
-  const queryClient = useQueryClient();
-  const [lines, setLines] = useState<LogLine[]>([]);
-  // A new level (or NPC) starts over: the service filters by level.
-  const key = `${id}|${level ?? ''}`;
-  const [shownKey, setShownKey] = useState(key);
-  if (key !== shownKey) {
-    setShownKey(key);
-    setLines([]);
-  }
-  const refetchInterval = useLiveInterval('npc');
-  const query = useQuery({
-    queryKey: ['npc', 'npc', id, 'logs', level ?? ''],
-    // After the last line this query read (its own previous page); a level left is forgotten
-    // at once (`gcTime: 0`), so coming back to it reads from the start.
-    queryFn: ({ queryKey }) => {
-      const previous = queryClient.getQueryData<z.infer<typeof zGetNpcLogsResponse>>(queryKey);
-      return apiGet(
-        `${PATH}/npcs/${enc(id)}/logs${qs({ since: previous?.lastSeq ?? 0, level })}`,
-        zGetNpcLogsResponse,
-      );
+/** Its silence, sanctions, client connection and the last interventions (the gateway's). */
+export const useNpcModeration = (id: string) =>
+  useLive(
+    ['npc', id, 'moderation'],
+    `${PATH}/npcs/${enc(id)}/moderation`,
+    zGetNpcModerationResponse,
+    {
+      kind: 'npc',
     },
-    refetchInterval,
-    gcTime: 0,
-  });
-  // A new page appends its lines (React's "adjust state while rendering" pattern).
-  const page = query.data;
-  const [appended, setAppended] = useState<typeof page>(undefined);
-  if (page !== appended) {
-    setAppended(page);
-    if (page?.items.length) {
-      const last = lines[lines.length - 1]?.seq ?? -1;
-      setLines([...lines, ...page.items.filter((line) => line.seq > last)]);
-    }
-  }
-  return { lines, error: query.error, isError: query.isError, clear: () => setLines([]) };
-}
+  );
+
+/** The gateway tokens, the NPC clients' keys. */
+export const useGatewayTokens = () =>
+  useLive(['tokens'], `${PATH}/gateway-tokens`, zListGatewayTokensResponse);
 
 const EVENTS_PAGE = 50;
 
@@ -144,7 +97,10 @@ export function useNpcEvents(npcId: string | null, kind: string | undefined) {
   return useInfiniteQuery({
     queryKey: ['npc', 'events', npcId ?? '', kind ?? ''],
     queryFn: ({ pageParam }) =>
-      apiGet(`${base}${qs({ kind, before: pageParam, limit: EVENTS_PAGE })}`, zListEventsResponse),
+      apiGet(
+        `${base}${qs({ kind, before: pageParam, limit: EVENTS_PAGE })}`,
+        npcId ? zGetNpcEventsResponse : zListEventsResponse,
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) =>
       last.items.length === EVENTS_PAGE
@@ -153,37 +109,3 @@ export function useNpcEvents(npcId: string | null, kind: string | undefined) {
     refetchInterval,
   });
 }
-
-/** Task kinds, their parameters, the actions run by hand and their config fields (catalogue). */
-export const useTaskKinds = () =>
-  useQuery({
-    queryKey: ['npc', 'task-kinds'],
-    queryFn: () => apiGet(`${PATH}/task-kinds`, zGetTaskKindsResponse),
-    staleTime: 5 * 60_000,
-  });
-
-/** What each grid letter means (catalogue). */
-export const useScheduleLegend = () =>
-  useQuery({
-    queryKey: ['npc', 'legend'],
-    queryFn: () => apiGet(`${PATH}/schedule/legend`, zGetScheduleLegendResponse),
-    staleTime: 5 * 60_000,
-  });
-
-/** Shift patterns. */
-export const usePatterns = () =>
-  useQuery({
-    queryKey: ['npc', 'patterns'],
-    queryFn: () => apiGet(`${PATH}/schedule/patterns`, zListPatternsResponse),
-  });
-
-/** The activity → actions mapping (`always`: in every activity). */
-export const useActivityActions = () =>
-  useQuery({
-    queryKey: ['npc', 'activity-actions'],
-    queryFn: () => apiGet(`${PATH}/schedule/activity-actions`, zGetActivityActionsResponse),
-  });
-
-/** Mining villages with their NPCs, storekeepers and workplace; Factory villages. */
-export const useNpcVillages = () =>
-  useLive(['villages'], `${PATH}/villages`, zListVillagesResponse);
