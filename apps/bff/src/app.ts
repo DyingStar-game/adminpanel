@@ -1,0 +1,233 @@
+import { Hono } from 'hono';
+import { serveStatic } from '@hono/node-server/serve-static';
+import {
+  ALL_PERMISSIONS,
+  ErrorCode,
+  type HealthResponse,
+  type MeResponse,
+  type PanelResponse,
+} from '@dyingstar-admin/schemas';
+import {
+  requirePermission,
+  requirePersistencePermission,
+  type Auth,
+  type SessionContext,
+} from './auth/auth';
+import type { EconomieClient } from './clients/economie';
+import type { InventoryClient } from './clients/inventory';
+import type { MissionClient } from './clients/mission';
+import type { SocialClient } from './clients/social';
+import type { NpcClient } from './clients/npc';
+import type { UniversesimulatorClient } from './clients/universesimulator';
+import { createPersistenceClient } from './clients/persistence';
+import { ApiError } from './lib/errors';
+import { withPersistence } from './middleware/persistence';
+import { bodiesRoutes } from './routes/bodies';
+import { auditWrites, type AuditEntry } from './lib/audit';
+import { economieRoutes } from './routes/economie';
+import { explorationRoutes } from './routes/exploration';
+import { itemsRoutes } from './routes/items';
+import { npcRoutes } from './routes/npc';
+import { missionRoutes } from './routes/mission';
+import { socialRoutes } from './routes/social';
+import { universesimulatorRoutes } from './routes/universesimulator';
+import type { DefinitionsService } from './services/definitions';
+import { createItemsService } from './services/items';
+
+export const VERSION = '0.1.0';
+
+/** `/api/me` when the BFF runs without authentication. */
+const NO_AUTH_ME: MeResponse = {
+  user: null,
+  roles: [],
+  permissions: ALL_PERMISSIONS,
+  access: true,
+};
+
+export interface AppOptions {
+  /**
+   * Keycloak sign-in (ADR 0023). `false` runs without authentication: tests only, `index.ts`
+   * always passes one.
+   */
+  auth: Auth | false;
+  /** Environment this panel serves, with its Keycloak and its game server (ADR 0023). */
+  environment?: string;
+  /** The game server of this environment, shown in the top bar. */
+  gameServerName?: string;
+  /**
+   * Persistence of this game server (ADR 0024); unset, the item routes answer 404 and the SPA
+   * hides persistence.
+   */
+  persistenceUrl?: string | undefined;
+  /** `social` of this environment (ADR 0024); unset, its routes answer 404 and the SPA hides it. */
+  social?: SocialClient | undefined;
+  /** `economie` of this environment (ADR 0024); unset, its routes answer 404 and the SPA hides it. */
+  economie?: EconomieClient | undefined;
+  /**
+   * `universesimulator` of this environment (ADR 0025); unset, its routes answer 404 and the SPA
+   * hides the simulation.
+   */
+  universesimulator?: UniversesimulatorClient | undefined;
+  /**
+   * The `npc` service of this environment (ADR 0031); unset, its routes answer 404 and the SPA
+   * hides the NPCs.
+   */
+  npc?: NpcClient | undefined;
+  /**
+   * `mission` of this environment (ADR 0024); without it or without `svc-admin`, its routes
+   * answer 404 and the SPA hides it.
+   */
+  mission?: MissionClient | undefined;
+  /**
+   * `inventory` of this environment (ADR 0026): the POIs named on a mission's page, a
+   * discoverer's POI renamed (ADR 0032); without it or without `svc-admin`, the objectives show
+   * POI ids and the POI keeps its name.
+   */
+  inventory?: InventoryClient | undefined;
+  /**
+   * The cluster NPC client's studio, its public address (ADR 0033): how the NPCs it plays live is
+   * managed there; the SPA links to it. Unset: no links.
+   */
+  npcStudioUrl?: string | undefined;
+  definitions: DefinitionsService;
+  persistenceTimeoutMs?: number;
+  readCacheTtlMs?: number;
+  /** When set, the built SPA is served from this directory with an `index.html` fallback. */
+  staticDir?: string | undefined;
+  /** Where the record of writes to the game services goes (tests); stdout by default. */
+  audit?: ((entry: AuditEntry) => void) | undefined;
+}
+
+/** Builds the BFF application. Kept separate from the server so tests can call `app.request()`. */
+export function createApp({
+  auth,
+  environment = 'testing',
+  gameServerName = 'Game server',
+  persistenceUrl,
+  social,
+  economie,
+  universesimulator,
+  npc,
+  mission,
+  inventory,
+  npcStudioUrl,
+  definitions,
+  persistenceTimeoutMs = 5000,
+  readCacheTtlMs = 500,
+  staticDir,
+  audit,
+}: AppOptions) {
+  const items =
+    persistenceUrl &&
+    createItemsService({
+      client: createPersistenceClient({ baseUrl: persistenceUrl, timeoutMs: persistenceTimeoutMs }),
+      definitions,
+      readCacheTtlMs,
+    });
+
+  const app = new Hono();
+
+  app.onError((error, c) => {
+    if (error instanceof ApiError) return c.json(error.toBody(), error.status);
+    console.error(error);
+    return c.json({ error: ErrorCode.internal, message: 'Unexpected error' }, 500);
+  });
+
+  app.get('/health', (c) => c.json<HealthResponse>({ status: 'ok', version: VERSION }));
+
+  if (auth) {
+    app.route('/auth', auth.routes);
+    app.use('/api/*', auth.guard);
+  }
+
+  const api = new Hono<SessionContext>()
+    .get('/me', (c) => c.json<MeResponse>(auth ? auth.me(c.var.session) : NO_AUTH_ME))
+    .get('/panel', (c) =>
+      c.json<PanelResponse>({
+        environment,
+        gameServerName,
+        // Game services this panel manages (ADR 0024): the SPA shows their modules.
+        services: [
+          ...(items ? ['persistence'] : []),
+          ...(social ? ['social'] : []),
+          // Organisation management, through `svc-admin` (ADR 0023 › Social — management).
+          ...(social?.manages ? ['social-management'] : []),
+          ...(economie ? ['economie'] : []),
+          // Wallets, through `svc-admin` (ADR 0023 › Economie).
+          ...(economie?.readsWallets ? ['economie-wallets'] : []),
+          ...(universesimulator ? ['universesimulator'] : []),
+          ...(npc ? ['npc'] : []),
+          // Its catalogue is its internal API only: nothing to show without `svc-admin`.
+          ...(mission?.readsCatalogue ? ['mission'] : []),
+          // Its POIs, read through `svc-admin` too (ADR 0026).
+          ...(inventory?.readsPois ? ['inventory'] : []),
+        ],
+        // The cluster NPC client's studio, linked from the NPCs section (ADR 0033).
+        npcStudioUrl: npc && npcStudioUrl ? npcStudioUrl.replace(/\/+$/, '') : null,
+      }),
+    )
+    .get('/definitions', async (c) => c.json(await definitions.list()))
+    .get('/definitions/:type', async (c) => {
+      const definition = await definitions.get(c.req.param('type'));
+      if (!definition) {
+        throw new ApiError(404, ErrorCode.notFound, `Unknown object type ${c.req.param('type')}`);
+      }
+      return c.json(definition);
+    });
+  if (items) {
+    const persistence = withPersistence(items, definitions);
+    api.use('/items/*', requirePersistencePermission, persistence);
+    api.use('/items', requirePersistencePermission, persistence);
+    api.route('/items', itemsRoutes);
+    api.use('/bodies/*', requirePersistencePermission, persistence);
+    api.route('/bodies', bodiesRoutes);
+    // Names of discovered places (ADR 0032): persistence's `discovery` items, the discoverer told
+    // through `social` and their POI renamed in `inventory` when those are set.
+    api.use(
+      '/exploration/*',
+      auditWrites('persistence', audit),
+      requirePermission('persistence.read'),
+    );
+    api.route('/exploration', explorationRoutes(items, { social, inventory }));
+  }
+  if (social) {
+    api.use('/social/*', auditWrites('social', audit), requirePermission('social.moderate'));
+    api.route('/social', socialRoutes(social));
+  }
+  if (economie) {
+    api.use('/economie/*', auditWrites('economie', audit));
+    api.route('/economie', economieRoutes(economie));
+  }
+  if (universesimulator) {
+    // The user's token on its Admin API; persistence (when set) places the warehouses on the map.
+    api.use(
+      '/simulation/*',
+      auditWrites('universesimulator', audit),
+      requirePermission('simulation.view'),
+    );
+    api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
+  }
+  if (npc) {
+    // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on
+    // its API, behind the same permissions (ADR 0033).
+    api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
+    api.route('/npc', npcRoutes(npc));
+  }
+  if (mission?.readsCatalogue) {
+    api.use('/mission/*', auditWrites('mission', audit));
+    api.route('/mission', missionRoutes(mission, inventory));
+  }
+  app.route('/api', api);
+  // Registered after the API routes and before the SPA fallback, so unknown API paths never
+  // return index.html.
+  app.all('/api/*', (c) =>
+    c.json({ error: ErrorCode.notFound, message: 'Unknown API route' }, 404),
+  );
+
+  if (staticDir) {
+    app.use('/*', serveStatic({ root: staticDir }));
+    app.get('/*', serveStatic({ root: staticDir, path: 'index.html' }));
+  }
+
+  return app;
+}
