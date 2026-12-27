@@ -3502,7 +3502,7 @@ components:
         recruitment: { $ref: '#/components/schemas/CorporationRecruitmentMode' }
         parentId: { type: [string, 'null'], format: uuid, description: "Holding company this corporation is a subsidiary of" }
         politicalEntityId: { type: [string, 'null'], format: uuid, description: "Political entity (fiscal home) this corporation is attached to" }
-        ceoId: { type: string, format: uuid }
+        ceoId: { type: [string, 'null'], format: uuid, description: "Null = vacant (a company of the world nobody leads yet)" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
