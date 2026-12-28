@@ -6,6 +6,7 @@ import { createServiceTokenSource } from './auth/serviceToken';
 import { createEconomieClient } from './clients/economie';
 import { createNpcClient } from './clients/npc';
 import { createInventoryClient } from './clients/inventory';
+import { createLawClient } from './clients/law';
 import { createMissionClient } from './clients/mission';
 import { createSocialClient, registerStaffInSocial } from './clients/social';
 import { createUniversesimulatorClient } from './clients/universesimulator';
@@ -42,6 +43,9 @@ const universesimulator = env.UNIVERSESIMULATOR_URL
 const npc = env.NPC_URL
   ? createNpcClient({ baseUrl: env.NPC_URL, timeoutMs: env.SERVICE_TIMEOUT_MS })
   : undefined;
+const law = env.LAW_URL
+  ? createLawClient({ baseUrl: env.LAW_URL, timeoutMs: env.SERVICE_TIMEOUT_MS })
+  : undefined;
 const mission = env.MISSION_URL
   ? createMissionClient({
       baseUrl: env.MISSION_URL,
@@ -64,6 +68,7 @@ const app = createApp({
   economie,
   universesimulator,
   npc,
+  law,
   mission,
   inventory,
   npcStudioUrl: env.NPC_STUDIO_URL,
@@ -96,6 +101,7 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     `Universesimulator: ${env.UNIVERSESIMULATOR_URL ?? 'not configured (simulation hidden)'}`,
   );
   console.log(`NPC service: ${env.NPC_URL ?? 'not configured (NPCs hidden)'}`);
+  console.log(`Law: ${env.LAW_URL ?? 'not configured (laws hidden)'}`);
   console.log(`NPC studio: ${env.NPC_STUDIO_URL ?? 'not configured (no links to it)'}`);
   console.log(
     `Mission: ${env.MISSION_URL ?? 'not configured'}${mission && !mission.readsCatalogue ? ' (hidden: no SVC_ADMIN_CLIENT_SECRET)' : mission ? '' : ' (missions hidden)'}`,

@@ -40,7 +40,8 @@ export function OptionSelect<T extends string>({
   return (
     <Select
       value={value ?? ''}
-      onValueChange={(v) => onChange(v as T)}
+      // Inside a form, Radix may report an empty value while its options mount: never a choice.
+      onValueChange={(v) => v && onChange(v as T)}
       disabled={options.length === 0}
     >
       <SelectTrigger

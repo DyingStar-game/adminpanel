@@ -15,6 +15,9 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as EconomyIndexRouteImport } from './routes/economy.index'
 import { Route as ExplorationNamesRouteImport } from './routes/exploration.names'
 import { Route as ItemsUuidRouteImport } from './routes/items.$uuid'
+import { Route as LawsIndexRouteImport } from './routes/laws.index'
+import { Route as LawsImportRouteImport } from './routes/laws.import'
+import { Route as LawsNewRouteImport } from './routes/laws.new'
 import { Route as MapUuidRouteImport } from './routes/map.$uuid'
 import { Route as MissionsIndexRouteImport } from './routes/missions.index'
 import { Route as MissionsMissionIdRouteImport } from './routes/missions.$missionId'
@@ -26,6 +29,8 @@ import { Route as OrganisationsIndexRouteImport } from './routes/organisations.i
 import { Route as PlayersIndexRouteImport } from './routes/players.index'
 import { Route as PlayersPlayerIdRouteImport } from './routes/players.$playerId'
 import { Route as SimulationIndexRouteImport } from './routes/simulation.index'
+import { Route as LawsLawIdIndexRouteImport } from './routes/laws.$lawId.index'
+import { Route as LawsLawIdEditRouteImport } from './routes/laws.$lawId.edit'
 import { Route as OrganisationsCorporationsCorporationIdRouteImport } from './routes/organisations.corporations.$corporationId'
 import { Route as OrganisationsPoliticsEntityIdRouteImport } from './routes/organisations.politics.$entityId'
 
@@ -57,6 +62,21 @@ const ExplorationNamesRoute = ExplorationNamesRouteImport.update({
 const ItemsUuidRoute = ItemsUuidRouteImport.update({
   id: '/items/$uuid',
   path: '/items/$uuid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LawsIndexRoute = LawsIndexRouteImport.update({
+  id: '/laws/',
+  path: '/laws/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LawsImportRoute = LawsImportRouteImport.update({
+  id: '/laws/import',
+  path: '/laws/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LawsNewRoute = LawsNewRouteImport.update({
+  id: '/laws/new',
+  path: '/laws/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MapUuidRoute = MapUuidRouteImport.update({
@@ -114,6 +134,16 @@ const SimulationIndexRoute = SimulationIndexRouteImport.update({
   path: '/simulation/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LawsLawIdIndexRoute = LawsLawIdIndexRouteImport.update({
+  id: '/laws/$lawId/',
+  path: '/laws/$lawId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LawsLawIdEditRoute = LawsLawIdEditRouteImport.update({
+  id: '/laws/$lawId/edit',
+  path: '/laws/$lawId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrganisationsCorporationsCorporationIdRoute =
   OrganisationsCorporationsCorporationIdRouteImport.update({
     id: '/organisations/corporations/$corporationId',
@@ -133,20 +163,25 @@ export interface FileRoutesByFullPath {
   '/import': typeof ImportRoute
   '/exploration/names': typeof ExplorationNamesRoute
   '/items/$uuid': typeof ItemsUuidRoute
+  '/laws/import': typeof LawsImportRoute
+  '/laws/new': typeof LawsNewRoute
   '/map/$uuid': typeof MapUuidRoute
   '/missions/$missionId': typeof MissionsMissionIdRoute
   '/npcs/$npcId': typeof NpcsNpcIdRoute
   '/orbit/$uuid': typeof OrbitUuidRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/economy/': typeof EconomyIndexRoute
+  '/laws/': typeof LawsIndexRoute
   '/missions/': typeof MissionsIndexRoute
   '/moderation/': typeof ModerationIndexRoute
   '/npcs/': typeof NpcsIndexRoute
   '/organisations/': typeof OrganisationsIndexRoute
   '/players/': typeof PlayersIndexRoute
   '/simulation/': typeof SimulationIndexRoute
+  '/laws/$lawId/edit': typeof LawsLawIdEditRoute
   '/organisations/corporations/$corporationId': typeof OrganisationsCorporationsCorporationIdRoute
   '/organisations/politics/$entityId': typeof OrganisationsPoliticsEntityIdRoute
+  '/laws/$lawId/': typeof LawsLawIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -154,20 +189,25 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/exploration/names': typeof ExplorationNamesRoute
   '/items/$uuid': typeof ItemsUuidRoute
+  '/laws/import': typeof LawsImportRoute
+  '/laws/new': typeof LawsNewRoute
   '/map/$uuid': typeof MapUuidRoute
   '/missions/$missionId': typeof MissionsMissionIdRoute
   '/npcs/$npcId': typeof NpcsNpcIdRoute
   '/orbit/$uuid': typeof OrbitUuidRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/economy': typeof EconomyIndexRoute
+  '/laws': typeof LawsIndexRoute
   '/missions': typeof MissionsIndexRoute
   '/moderation': typeof ModerationIndexRoute
   '/npcs': typeof NpcsIndexRoute
   '/organisations': typeof OrganisationsIndexRoute
   '/players': typeof PlayersIndexRoute
   '/simulation': typeof SimulationIndexRoute
+  '/laws/$lawId/edit': typeof LawsLawIdEditRoute
   '/organisations/corporations/$corporationId': typeof OrganisationsCorporationsCorporationIdRoute
   '/organisations/politics/$entityId': typeof OrganisationsPoliticsEntityIdRoute
+  '/laws/$lawId': typeof LawsLawIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -176,20 +216,25 @@ export interface FileRoutesById {
   '/import': typeof ImportRoute
   '/exploration/names': typeof ExplorationNamesRoute
   '/items/$uuid': typeof ItemsUuidRoute
+  '/laws/import': typeof LawsImportRoute
+  '/laws/new': typeof LawsNewRoute
   '/map/$uuid': typeof MapUuidRoute
   '/missions/$missionId': typeof MissionsMissionIdRoute
   '/npcs/$npcId': typeof NpcsNpcIdRoute
   '/orbit/$uuid': typeof OrbitUuidRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/economy/': typeof EconomyIndexRoute
+  '/laws/': typeof LawsIndexRoute
   '/missions/': typeof MissionsIndexRoute
   '/moderation/': typeof ModerationIndexRoute
   '/npcs/': typeof NpcsIndexRoute
   '/organisations/': typeof OrganisationsIndexRoute
   '/players/': typeof PlayersIndexRoute
   '/simulation/': typeof SimulationIndexRoute
+  '/laws/$lawId/edit': typeof LawsLawIdEditRoute
   '/organisations/corporations/$corporationId': typeof OrganisationsCorporationsCorporationIdRoute
   '/organisations/politics/$entityId': typeof OrganisationsPoliticsEntityIdRoute
+  '/laws/$lawId/': typeof LawsLawIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -199,20 +244,25 @@ export interface FileRouteTypes {
     | '/import'
     | '/exploration/names'
     | '/items/$uuid'
+    | '/laws/import'
+    | '/laws/new'
     | '/map/$uuid'
     | '/missions/$missionId'
     | '/npcs/$npcId'
     | '/orbit/$uuid'
     | '/players/$playerId'
     | '/economy/'
+    | '/laws/'
     | '/missions/'
     | '/moderation/'
     | '/npcs/'
     | '/organisations/'
     | '/players/'
     | '/simulation/'
+    | '/laws/$lawId/edit'
     | '/organisations/corporations/$corporationId'
     | '/organisations/politics/$entityId'
+    | '/laws/$lawId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -220,20 +270,25 @@ export interface FileRouteTypes {
     | '/import'
     | '/exploration/names'
     | '/items/$uuid'
+    | '/laws/import'
+    | '/laws/new'
     | '/map/$uuid'
     | '/missions/$missionId'
     | '/npcs/$npcId'
     | '/orbit/$uuid'
     | '/players/$playerId'
     | '/economy'
+    | '/laws'
     | '/missions'
     | '/moderation'
     | '/npcs'
     | '/organisations'
     | '/players'
     | '/simulation'
+    | '/laws/$lawId/edit'
     | '/organisations/corporations/$corporationId'
     | '/organisations/politics/$entityId'
+    | '/laws/$lawId'
   id:
     | '__root__'
     | '/'
@@ -241,20 +296,25 @@ export interface FileRouteTypes {
     | '/import'
     | '/exploration/names'
     | '/items/$uuid'
+    | '/laws/import'
+    | '/laws/new'
     | '/map/$uuid'
     | '/missions/$missionId'
     | '/npcs/$npcId'
     | '/orbit/$uuid'
     | '/players/$playerId'
     | '/economy/'
+    | '/laws/'
     | '/missions/'
     | '/moderation/'
     | '/npcs/'
     | '/organisations/'
     | '/players/'
     | '/simulation/'
+    | '/laws/$lawId/edit'
     | '/organisations/corporations/$corporationId'
     | '/organisations/politics/$entityId'
+    | '/laws/$lawId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -263,20 +323,25 @@ export interface RootRouteChildren {
   ImportRoute: typeof ImportRoute
   ExplorationNamesRoute: typeof ExplorationNamesRoute
   ItemsUuidRoute: typeof ItemsUuidRoute
+  LawsImportRoute: typeof LawsImportRoute
+  LawsNewRoute: typeof LawsNewRoute
   MapUuidRoute: typeof MapUuidRoute
   MissionsMissionIdRoute: typeof MissionsMissionIdRoute
   NpcsNpcIdRoute: typeof NpcsNpcIdRoute
   OrbitUuidRoute: typeof OrbitUuidRoute
   PlayersPlayerIdRoute: typeof PlayersPlayerIdRoute
   EconomyIndexRoute: typeof EconomyIndexRoute
+  LawsIndexRoute: typeof LawsIndexRoute
   MissionsIndexRoute: typeof MissionsIndexRoute
   ModerationIndexRoute: typeof ModerationIndexRoute
   NpcsIndexRoute: typeof NpcsIndexRoute
   OrganisationsIndexRoute: typeof OrganisationsIndexRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
   SimulationIndexRoute: typeof SimulationIndexRoute
+  LawsLawIdEditRoute: typeof LawsLawIdEditRoute
   OrganisationsCorporationsCorporationIdRoute: typeof OrganisationsCorporationsCorporationIdRoute
   OrganisationsPoliticsEntityIdRoute: typeof OrganisationsPoliticsEntityIdRoute
+  LawsLawIdIndexRoute: typeof LawsLawIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -321,6 +386,27 @@ declare module '@tanstack/react-router' {
       path: '/items/$uuid'
       fullPath: '/items/$uuid'
       preLoaderRoute: typeof ItemsUuidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/laws/': {
+      id: '/laws/'
+      path: '/laws'
+      fullPath: '/laws/'
+      preLoaderRoute: typeof LawsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/laws/import': {
+      id: '/laws/import'
+      path: '/laws/import'
+      fullPath: '/laws/import'
+      preLoaderRoute: typeof LawsImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/laws/new': {
+      id: '/laws/new'
+      path: '/laws/new'
+      fullPath: '/laws/new'
+      preLoaderRoute: typeof LawsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/map/$uuid': {
@@ -400,6 +486,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SimulationIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/laws/$lawId/': {
+      id: '/laws/$lawId/'
+      path: '/laws/$lawId'
+      fullPath: '/laws/$lawId/'
+      preLoaderRoute: typeof LawsLawIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/laws/$lawId/edit': {
+      id: '/laws/$lawId/edit'
+      path: '/laws/$lawId/edit'
+      fullPath: '/laws/$lawId/edit'
+      preLoaderRoute: typeof LawsLawIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/organisations/corporations/$corporationId': {
       id: '/organisations/corporations/$corporationId'
       path: '/organisations/corporations/$corporationId'
@@ -423,21 +523,26 @@ const rootRouteChildren: RootRouteChildren = {
   ImportRoute: ImportRoute,
   ExplorationNamesRoute: ExplorationNamesRoute,
   ItemsUuidRoute: ItemsUuidRoute,
+  LawsImportRoute: LawsImportRoute,
+  LawsNewRoute: LawsNewRoute,
   MapUuidRoute: MapUuidRoute,
   MissionsMissionIdRoute: MissionsMissionIdRoute,
   NpcsNpcIdRoute: NpcsNpcIdRoute,
   OrbitUuidRoute: OrbitUuidRoute,
   PlayersPlayerIdRoute: PlayersPlayerIdRoute,
   EconomyIndexRoute: EconomyIndexRoute,
+  LawsIndexRoute: LawsIndexRoute,
   MissionsIndexRoute: MissionsIndexRoute,
   ModerationIndexRoute: ModerationIndexRoute,
   NpcsIndexRoute: NpcsIndexRoute,
   OrganisationsIndexRoute: OrganisationsIndexRoute,
   PlayersIndexRoute: PlayersIndexRoute,
   SimulationIndexRoute: SimulationIndexRoute,
+  LawsLawIdEditRoute: LawsLawIdEditRoute,
   OrganisationsCorporationsCorporationIdRoute:
     OrganisationsCorporationsCorporationIdRoute,
   OrganisationsPoliticsEntityIdRoute: OrganisationsPoliticsEntityIdRoute,
+  LawsLawIdIndexRoute: LawsLawIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

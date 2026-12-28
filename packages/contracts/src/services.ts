@@ -6,6 +6,7 @@ export const SERVICES = [
   'npc',
   'mission',
   'inventory',
+  'law',
 ] as const;
 export type Service = (typeof SERVICES)[number];
 
@@ -23,6 +24,7 @@ export const SOURCE_REFS: Record<Service, string> = {
   npc: 'develop',
   mission: 'develop',
   inventory: 'develop',
+  law: 'develop',
 };
 
 /** Where a pinned contract comes from (`src/<service>/source.json`). */
@@ -32,7 +34,7 @@ export interface ContractSource {
   path: string;
   /**
    * Commit of the pinned copy; `null` while the file is not on GitHub yet (pinned from the back
-   * team's working copy: `universesimulator` on 2026-10-11, `npc` on 2026-10-25): the sync test then skips it until
+   * team's working copy: `universesimulator` on 2026-10-11, `npc` on 2026-10-25, `law` on 2026-12-27): the sync test then skips it until
    * it appears there.
    */
   commit: string | null;

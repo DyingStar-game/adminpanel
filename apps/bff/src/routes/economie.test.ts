@@ -21,6 +21,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
         'economie-wallets',
         'universesimulator',
         'npc',
+        'law',
         'mission',
         'inventory',
       ],
@@ -28,6 +29,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
     const without = await buildApp({
       economie: undefined,
       universesimulator: undefined,
+      law: undefined,
       npc: undefined,
       mission: undefined,
       inventory: undefined,

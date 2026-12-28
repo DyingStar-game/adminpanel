@@ -11,6 +11,7 @@ import {
   createPersistenceMock,
   createEconomieMock,
   createInventoryMock,
+  createLawMock,
   createMissionMock,
   createSocialMock,
   createUniversesimulatorMock,
@@ -18,6 +19,7 @@ import {
   ECONOMIE_URL,
   NPC_URL,
   INVENTORY_URL,
+  LAW_URL,
   MISSION_URL,
   PERSISTENCE_URL,
   SOCIAL_URL,
@@ -29,6 +31,7 @@ import { createEconomieClient } from './clients/economie';
 import { createNpcClient } from './clients/npc';
 import { createUniversesimulatorClient } from './clients/universesimulator';
 import { createInventoryClient } from './clients/inventory';
+import { createLawClient } from './clients/law';
 import { createMissionClient } from './clients/mission';
 import { createSocialClient } from './clients/social';
 import fallback from './definitions/fallback.json';
@@ -58,6 +61,7 @@ export function createInProcessBff({
   const economie = createEconomieMock();
   const universesimulator = createUniversesimulatorMock();
   const npc = createNpcMock();
+  const law = createLawMock();
   const mission = createMissionMock();
   const inventory = createInventoryMock();
   const app = createApp({
@@ -82,6 +86,7 @@ export function createInProcessBff({
       timeoutMs: 1000,
     }),
     npc: createNpcClient({ baseUrl: NPC_URL, timeoutMs: 1000 }),
+    law: createLawClient({ baseUrl: LAW_URL, timeoutMs: 1000 }),
     mission: createMissionClient({
       baseUrl: MISSION_URL,
       timeoutMs: 1000,
@@ -108,6 +113,7 @@ export function createInProcessBff({
     economie,
     universesimulator,
     npc,
+    law,
     mission,
     inventory,
     handlers: [
@@ -116,6 +122,7 @@ export function createInProcessBff({
       ...economie.handlers,
       ...universesimulator.handlers,
       ...npc.handlers,
+      ...law.handlers,
       ...mission.handlers,
       ...inventory.handlers,
       http.all('*/api/*', forward),

@@ -16,14 +16,14 @@ are in `apps/bff/src/app.ts` and `apps/bff/src/routes/`.
 - **Origin**: writes coming from another origin than the panel's (`PUBLIC_URL`, else the
   request's own) are refused: `403 FORBIDDEN_ORIGIN`.
 - **A service not configured** (`PERSISTENCE_URL`, `SOCIAL_URL`, `ECONOMIE_URL`,
-  `UNIVERSESIMULATOR_URL`, `NPC_URL`, `MISSION_URL` unset) has no
+  `UNIVERSESIMULATOR_URL`, `NPC_URL`, `LAW_URL`, `MISSION_URL` unset) has no
   routes: they answer `404 NOT_FOUND`, like any unknown `/api/*` path.
 - **Errors** are `{ error, message, details? }`, `error` among `ErrorCode`
   (`packages/schemas/src/common.ts`): `VALIDATION_ERROR` (400, with the Zod issues),
   `NOT_FOUND`, `ALREADY_EXISTS`, `EDIT_CONFLICT`, `UNKNOWN_OBJECT_TYPE`, `UPSTREAM_REJECTED`
   (the service refused: its status and message are passed on), `UPSTREAM_ERROR`,
   `UPSTREAM_TIMEOUT`, `UPSTREAM_UNREACHABLE`, `SIMULATION_MISSION`, `DISCOVERY_NOT_PENDING`…
-- **Writes to the game services** (`social`, `economie`, `universesimulator`, `npc`, `mission`,
+- **Writes to the game services** (`social`, `economie`, `universesimulator`, `npc`, `law`, `mission`,
   and the Exploration's decisions, recorded as `persistence`) are each recorded as a JSON line on
   stdout, refused ones included: who, route, status (`lib/audit.ts`).
 
@@ -234,6 +234,31 @@ their status (403, 404, 409 — not in game —; a 400 of its own comes back as
 | POST | `/api/npc/gateway-tokens/:id/rotate` | `npc.manage` | gateway | A new key, shown once |
 
 The gateway's debug routes and Keycloak consistency report are not used by the panel.
+
+## `law`
+
+Shown when `LAW_URL` is set ([ADR 0034](./adr/0034-laws-section.md)). `law`'s Admin API
+(`/api/admin/*`) **with the person's token**: it checks itself who writes laws (`narrator`) and who
+puts them in force (`narration_lead`); `admin` and `supervisor` may do both. Its 422 (rules that do
+not hold together) is passed on as `400 UPSTREAM_REJECTED`, with its message.
+
+| Method | Route | Permission | Notes |
+|--------|-------|------------|-------|
+| GET | `/api/law/catalogue` | `law.write` | What a law can be made of: acts, what the game measures of each, detections, standing domains, highest fine. The form is drawn from it |
+| GET | `/api/law/jurisdictions` | `law.write` | The governed places and their powers |
+| GET · POST | `/api/law/laws?authorityId&lineId&limit&offset` | `law.write` | The laws in their last version, or every version of one (`lineId`); POST writes one, on trial or (leads) in force |
+| GET | `/api/law/powers` | `law.write` | The powers of every level (commune, country, federation...), and how many places their laws reach |
+| GET · POST | `/api/law/zones` | `law.write` | The zones laws can name, in metres from the middle of their village, and where one can be drawn; POST draws one (a public POI of the power) |
+| PATCH · DELETE | `/api/law/zones/:id` | `law.write` | Moves or removes one drawn here; 403 when a law in force names it, without `narration_lead`; 409 on one of the game, or still named |
+| GET | `/api/law/laws/findings` | `law.write` | What does not hold together among the laws that stand, by law |
+| POST | `/api/law/laws/review` | `law.write` | The same for a law being written, beside those of every level; nothing is recorded |
+| POST | `/api/law/laws/preview` | `law.write` | What rules come to for an example; nothing is recorded by `law` |
+| GET · PATCH | `/api/law/laws/:id` | `law.write` | A version and the figures of its law; PATCH amends → the new version (new id). 403 on a law in force, or put in force, without `narration_lead`; 409 on a version already replaced |
+| POST | `/api/law/laws/:id/repeal` | `law.write` | Ends it now; 403 on a law in force, likewise |
+| GET | `/api/law/offences?playerId&authorityId&lineId&placeId&status&limit&offset` | `law.write` | The offences, newest first |
+| POST | `/api/law/offences/:id/pardon` | `law.enforce` | Gives back the fine and the standing; 409 when nothing can be given back |
+| GET · POST | `/api/law/authorizations?authorityId&code&holderId` | `law.write` / `law.enforce` | The authorizations; POST gives one to a person, a corporation, the citizens of a power, the holders of an office or every simulated citizen |
+| POST | `/api/law/authorizations/:id/revoke` | `law.enforce` | Ends it now |
 
 ## `mission`
 

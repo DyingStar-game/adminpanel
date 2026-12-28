@@ -34,6 +34,7 @@ describe('BFF app', () => {
         'economie-wallets',
         'universesimulator',
         'npc',
+        'law',
         'mission',
         'inventory',
       ],

@@ -1,0 +1,8 @@
+{
+  "repo": "DyingStar-game/services",
+  "ref": "develop",
+  "path": "law/openapi.yaml",
+  "commit": null,
+  "date": null,
+  "note": "Pinned from the working copy of the branch feat/law-service, before its PR."
+}

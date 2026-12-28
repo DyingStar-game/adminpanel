@@ -28,4 +28,9 @@ export default defineConfig([
     output: { path: './src/mission/generated', postProcess: ['prettier'] },
     plugins: ['@hey-api/typescript', 'zod'],
   },
+  {
+    input: './src/law/openapi.yaml',
+    output: { path: './src/law/generated', postProcess: ['prettier'] },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
 ]);

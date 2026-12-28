@@ -9,6 +9,14 @@
       {
         "name": "supervisor",
         "description": "Moderation (social): above admin. Not in the back team's realms yet"
+      },
+      {
+        "name": "narrator",
+        "description": "Writes laws on trial (law, ADR 0034)"
+      },
+      {
+        "name": "narration_lead",
+        "description": "Puts laws in force, pardons, gives authorizations (law, ADR 0034)"
       }
     ],
     "client": {
