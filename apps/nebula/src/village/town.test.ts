@@ -48,4 +48,16 @@ describe('buildTown', () => {
     expect(count(town)).toBe(0);
     expect(town.streets).toHaveLength(0);
   });
+
+  it('draws a rock with what it holds, and lets it be picked', () => {
+    const scene = 'scenes/_universe/environment/terrain/rocks/rock_mining_sm.tscn';
+    const rock = { color: '#d64398', mineral: 'gold' };
+    const town = buildTown('v', [1, 0, 0], [standing({ scene, x: 60, rock })]);
+    // The stone, then its vein.
+    expect(town.solids.rock).toHaveLength(2 * SOLID_FLOATS);
+    expect(town.rocks).toMatchObject([{ id: 'x', mineral: 'gold' }]);
+    expect(town.rocks[0]?.at[2]).toBeCloseTo(-60 / 6e6);
+    const barren = standing({ scene, rock: { ...rock, mineral: null } });
+    expect(buildTown('v', [1, 0, 0], [barren]).solids.rock).toHaveLength(SOLID_FLOATS);
+  });
 });

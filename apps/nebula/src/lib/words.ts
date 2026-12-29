@@ -17,6 +17,20 @@ export function statusText(n: NebulaText, status: string | null | undefined): st
   return known ? n(`npc.status.${known}`) : (status ?? '').replaceAll('_', ' ');
 }
 
+const KNOWN_MINERALS = ['gold', 'iron', 'cryptonite'] as const;
+
+/** A mineral of the game in the viewer's language; a new one is shown by the game's own word. */
+export function mineralText(n: NebulaText, mineral: string): string {
+  const known = KNOWN_MINERALS.find((m) => m === mineral);
+  return known ? n(`minerals.${known}`) : readable(mineral);
+}
+
+/** A word of the game as one reads it: `scenes/…/mini_truck.tscn` or `mini_truck`, "Mini truck". */
+export function readable(id: string): string {
+  const word = (id.split('/').at(-1) ?? id).replace(/\.tscn$/, '').replaceAll('_', ' ');
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
 /** A weight one reads at a glance: kilograms, then tonnes. */
 export const formatMass = (kilos: number, locale: string) =>
   kilos >= 1000

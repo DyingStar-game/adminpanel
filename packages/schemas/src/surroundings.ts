@@ -30,6 +30,8 @@ export const StandingSchema = z.object({
   layout: z.string().optional(),
   /** Of a block of homes: rows, columns and floors. */
   homes: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  /** Of a rock to mine: its colour (`#rrggbb`), taken from its ground, and what it holds. */
+  rock: z.object({ color: z.string().nullable(), mineral: z.string().nullable() }).optional(),
 });
 export type Standing = z.infer<typeof StandingSchema>;
 

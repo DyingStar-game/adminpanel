@@ -22,6 +22,7 @@ export const MARK_KINDS = [
   'herd',
   'storm',
   'station',
+  'rock',
   'object',
 ] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
@@ -37,6 +38,10 @@ export interface Mark {
   /** An NPC someone plays now, and whether it is on the move. */
   live?: boolean;
   walking?: boolean;
+  /** Placed by the building it is in: not seen from outside. */
+  inside?: boolean;
+  /** Metres above the floor of that building. */
+  up?: number;
 }
 
 const KIND_OF_TYPE: Record<string, MarkKind> = {
@@ -50,6 +55,7 @@ const KIND_OF_TYPE: Record<string, MarkKind> = {
   fauna_group: 'herd',
   dust_devil: 'storm',
   station: 'station',
+  miningrock: 'rock',
 };
 
 /** The worse first: what a list or a map shows before anything else. */
@@ -101,6 +107,7 @@ export function buildMarks(
       objectType: point.object_type,
       name: village?.name ?? point.name,
       at: directionOf(point.lat, point.lon),
+      ...(point.via ? { inside: true, up: point.up ?? 0 } : {}),
       ...(village ? { health: villageHealth(village, resource) } : {}),
       ...(kind === 'npc'
         ? {

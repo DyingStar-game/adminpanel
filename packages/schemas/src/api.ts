@@ -152,6 +152,8 @@ export const MapPointSchema = z.object({
   y: z.number(),
   /** A character no player plays (`is_npc`); left out otherwise. */
   npc: z.literal(true).optional(),
+  /** Of an item placed by its parent: metres above that parent's floor. */
+  up: z.number().optional(),
 });
 export type MapPoint = z.infer<typeof MapPointSchema>;
 

@@ -44,6 +44,46 @@ function raised(outline: readonly (readonly [number, number])[], top: number): n
   return out;
 }
 
+/** Rings of a round thing from its foot up: height, then how wide. */
+const ROCK = [
+  [-0.5, 0.42],
+  [-0.12, 0.5],
+  [0.26, 0.36],
+  [0.5, 0.14],
+] as const;
+/** A pawn: shoulders, a neck, a head. */
+const PERSON = [
+  [-0.5, 0.3],
+  [0.08, 0.5],
+  [0.2, 0.2],
+  [0.34, 0.33],
+  [0.5, 0.1],
+] as const;
+
+/** A round thing from its rings; `uneven` says how far a corner leaves its ring. */
+function turned(rings: readonly (readonly [number, number])[], sides: number, uneven = 0) {
+  const out: number[] = [];
+  const corner = (ring: number, side: number): P => {
+    const [y, wide] = rings[ring] as readonly [number, number];
+    const angle = (-side / sides) * Math.PI * 2;
+    const reach = wide * (1 - uneven * (0.5 + 0.5 * Math.sin((side % sides) * 2.4 + ring * 1.9)));
+    return [Math.cos(angle) * reach, y, Math.sin(angle) * reach];
+  };
+  const around = Array.from({ length: sides }, (_, side) => side);
+  for (let ring = 0; ring + 1 < rings.length; ring++)
+    for (const side of around) {
+      const [a, b] = [corner(ring, side), corner(ring, side + 1)];
+      const [c, d] = [corner(ring + 1, side + 1), corner(ring + 1, side)];
+      face(out, [a, b, c]);
+      face(out, [a, c, d]);
+    }
+  face(
+    out,
+    around.map((side) => corner(rings.length - 1, side)),
+  );
+  return new Float32Array(out);
+}
+
 /** Seen from above, nothing has a floor. Outlines turn so that faces look outwards. */
 export function cornersOf(shape: Shape): Float32Array {
   const circle = Array.from({ length: SIDES }, (_, i) => {
@@ -56,6 +96,8 @@ export function cornersOf(shape: Shape): Float32Array {
     [0.5, -0.5],
     [-0.5, -0.5],
   ] as const;
+  if (shape === 'rock') return turned(ROCK, 7, 0.3);
+  if (shape === 'person') return turned(PERSON, 8);
   if (shape === 'box') return new Float32Array(raised(square, 1));
   if (shape === 'cylinder') return new Float32Array(raised(circle, 1));
   if (shape === 'cone') return new Float32Array(raised(circle, 0));

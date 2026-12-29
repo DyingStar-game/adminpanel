@@ -52,7 +52,7 @@ export function buildBodyMap(
   frame?: BodyFrame,
   parentPool: Item[] = children,
 ): Omit<BodyMapResponse, 'counts' | 'omitted'> & { frame: BodyFrame | null } {
-  const located: { item: Item; via: string | null; world: V }[] = [];
+  const located: { item: Item; via: string | null; world: V; up?: number }[] = [];
   const parents = new Map<string, { world: V; item: Item }>();
   for (const child of children) {
     const world = positionOf(child);
@@ -73,7 +73,7 @@ export function buildBodyMap(
       parent.world,
       rotation.success ? rotation.data : { x: 0, y: 0, z: 0 },
     );
-    located.push({ item, via: parent.item.object_uuid, world });
+    located.push({ item, via: parent.item.object_uuid, world, up: local[1] });
   }
 
   // Ground level from every child of the body, drawn or not (all hidden, it would be 0).
@@ -109,6 +109,7 @@ export function buildBodyMap(
       x: round(x, 2),
       y: round(y, 2),
       ...(e.item.object_data.is_npc === true ? { npc: true as const } : {}),
+      ...(e.up === undefined ? {} : { up: round(e.up, 1) }),
     };
   };
   const centerLatLon = latLonOf(center);

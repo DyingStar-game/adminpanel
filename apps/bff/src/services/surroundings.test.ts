@@ -58,4 +58,12 @@ describe('surroundings', () => {
     expect(items).toHaveLength(MAX_SURROUNDINGS);
     expect(items[0]).toMatchObject({ object_uuid: 'block', homes: [2, 6, 3] });
   });
+
+  it('says what a rock is made of and holds, and nothing of the kind elsewhere', () => {
+    const rock = { ground_color: 'D64398', mineral_id: 'gold' };
+    const rocksOf = (data: object) => surroundings([item('r', 0, 0, data)], here).items[0]?.rock;
+    expect(rocksOf(rock)).toEqual({ color: '#d64398', mineral: 'gold' });
+    expect(rocksOf({ ...rock, ground_color: 'pink' })).toEqual({ color: null, mineral: 'gold' });
+    expect(rocksOf({})).toBeUndefined();
+  });
 });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Town } from './town';
-import { peopleOf } from './people';
+import { named, peopleOf } from './people';
 import { SOLID_FLOATS } from './town';
 
 const none = new Float32Array();
@@ -8,7 +8,9 @@ const town: Town = {
   id: 'v',
   at: [1, 0, 0],
   streets: none,
-  solids: { box: none, cylinder: none, cone: none, gable: none },
+  rocks: [],
+  inside: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
+  solids: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
   walks: [
     {
       width: 10,
@@ -45,4 +47,14 @@ it('keeps people beside the streets, and walking', () => {
 
 it('has nobody where there is no street', () => {
   expect(peopleOf({ ...town, walks: [] }, 250, 0, 1)).toHaveLength(0);
+});
+
+it('puts someone the game has there where it has them, in the colour of their sign', () => {
+  const north = 100 / 6e6;
+  const here = named(town, 6e6, [{ at: [1, north, 0], color: '#ff0000' }], 0.2);
+  expect(here[9]).toBeCloseTo(0);
+  expect(here[11]).toBeCloseTo(-100, 0);
+  expect([...here.slice(12, 16)]).toEqual([1, 0, 0, 1]);
+  const elsewhere = { at: [0, 1, 0] as [number, number, number], color: '#ff0000' };
+  expect(named(town, 6e6, [elsewhere], 0.2)).toHaveLength(0);
 });

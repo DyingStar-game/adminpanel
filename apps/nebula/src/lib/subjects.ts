@@ -160,7 +160,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'economy',
     icon: ChartCandlestickIcon,
     ...simulation,
-    marks: ['village', 'depot', 'mine', 'vehicle'],
+    marks: ['village', 'depot', 'mine', 'vehicle', 'rock'],
     routes: 'strong',
     layers: [
       { ...simulation, id: 'shortage', label: 'heat.shortage', icon: PackageXIcon },
@@ -331,7 +331,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'objects',
     icon: BoxesIcon,
     ...persistence,
-    marks: ['object', 'station', 'vehicle', 'depot', 'mine'],
+    marks: ['object', 'station', 'vehicle', 'depot', 'mine', 'rock'],
     routes: null,
     tools: [
       {

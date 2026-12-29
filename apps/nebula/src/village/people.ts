@@ -1,5 +1,6 @@
 import { passersBy, steady } from '~/lib/traffic';
-import { SOLID_FLOATS, type Town } from './town';
+import { dot, type V } from '@dyingstar-admin/schemas';
+import { frameAt, SOLID_FLOATS, type Town } from './town';
 
 /** Metres walked in a second. */
 const PACE = 1.4;
@@ -67,4 +68,37 @@ export function peopleOf(
     );
   }
   return out;
+}
+
+/** Someone the game has there, by name: an NPC, a player. */
+export interface Someone {
+  at: V;
+  /** `#rrggbb`. */
+  color: string;
+  /** Metres above the ground: the floor they are on. */
+  up?: number;
+}
+/** Further than this from a town, they are not of it (metres). */
+const REACH = 3_000;
+/** A person's least size on the screen, twice a passer-by's: one looks for them. */
+const NAMED_PIXELS = 4.5;
+
+/** Those the game has in a town, where it has them, each in the colour of their sign. */
+export function named(
+  { at }: Town,
+  radius: number,
+  someones: readonly Someone[],
+  metresPerPixel: number,
+): Float32Array {
+  const { east, south } = frameAt(at);
+  const width = Math.max(SIZE.width, NAMED_PIXELS * metresPerPixel);
+  const height = Math.max(SIZE.height, 2.2 * width);
+  return new Float32Array(
+    someones.flatMap(({ at: place, color, up = 0 }) => {
+      const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
+      if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
+      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
+      return [width, 0, 0, 0, height, 0, 0, 0, width, x, up + height / 2, z, ...coat, 1];
+    }),
+  );
 }

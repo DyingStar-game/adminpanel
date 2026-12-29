@@ -11,8 +11,16 @@ import { game, keep } from './game.mjs';
 const STRUCTURES = 'scenes/_universe/structures';
 const FOLDERS = ['buildings', 'industrial', 'megastructures'].map((d) => `${STRUCTURES}/${d}`);
 const LAYOUTS = ['villages', 'cities'].map((d) => `${STRUCTURES}/urban/${d}`);
+/** What stands in the streets: smaller, so drawn finer. */
+const PROPS = [
+  'scenes/_universe/vehicles/ground',
+  'scenes/_universe/props/containers',
+  'scenes/_universe/props/handling',
+];
 /** Smaller than this in every direction (metres): not seen from above. */
-const SMALLEST = 1.2;
+const SMALLEST = { building: 1.2, prop: 0.3, furniture: 0.35 };
+/** What the game puts in each home, seen with its roof off. */
+const FURNITURE = `${STRUCTURES}/buildings/apartment_interior.tscn`;
 /** Parts kept of one modelled building, the largest first. */
 const MOST_PARTS = 28;
 const MAX_DEPTH = 5;
@@ -187,7 +195,8 @@ function primitive(scene, { props }, matrix) {
 
 const models = new Map();
 /** A model is cut in slices this high (metres), each drawn by its box: its outline from afar. */
-const SLICE = 2.5;
+const SLICES = { building: 2.5, prop: 0.6, furniture: 0.4 };
+let SLICE = SLICES.building;
 const READERS = {
   5121: ['readUInt8', 1],
   5123: ['readUInt16LE', 2],
@@ -197,10 +206,11 @@ const READERS = {
 
 /** The outline of a glb: stacked boxes, neighbours of the same size joined. */
 function model(path) {
-  const known = models.get(path);
+  const key = `${path}/${SLICE}`;
+  const known = models.get(key);
   if (known) return known;
   const parts = [];
-  models.set(path, parts);
+  models.set(key, parts);
   if (!existsSync(join(game, path))) return parts;
   const bytes = readFileSync(join(game, path));
   const jsonLength = bytes.readUInt32LE(12);
@@ -248,6 +258,9 @@ function model(path) {
   };
   for (const root of json.scenes?.[json.scene ?? 0]?.nodes ?? []) visit(root, ONE);
 
+  // The first and last slices stop where the model does.
+  const heights = [...slices.values()].flatMap((s) => [s.low, s.high]);
+  const [floor, roof] = [Math.min(...heights), Math.max(...heights)];
   let last = null;
   for (const [level, { min, max, tones: areas }] of [...slices].sort((a, b) => a[0] - b[0])) {
     const tone = [...areas].sort((a, b) => b[1] - a[1])[0][0];
@@ -256,8 +269,8 @@ function model(path) {
       x1: max[0],
       z0: min[1],
       z1: max[1],
-      y0: level * SLICE,
-      y1: (level + 1) * SLICE,
+      y0: Math.max(floor, level * SLICE),
+      y1: Math.min(roof, (level + 1) * SLICE),
       tone,
     };
     const same =
@@ -268,7 +281,7 @@ function model(path) {
     else parts.push((last = box));
   }
   models.set(
-    path,
+    key,
     parts.map(({ x0, x1, y0, y1, z0, z1, tone }) =>
       solid(
         'box',
@@ -281,7 +294,7 @@ function model(path) {
       ),
     ),
   );
-  return models.get(path);
+  return models.get(key);
 }
 
 /** Adds a triangle to the slices it goes through. */
@@ -298,8 +311,12 @@ function slice(slices, triangle, tone) {
       min: [Infinity, Infinity],
       max: [-Infinity, -Infinity],
       tones: new Map(),
+      low: Infinity,
+      high: -Infinity,
     };
     slices.set(level, known);
+    known.low = Math.min(known.low, ...heights);
+    known.high = Math.max(known.high, ...heights);
     known.tones.set(tone, (known.tones.get(tone) ?? 0) + area);
     const reach = ([x, , z]) => {
       known.min = [Math.min(known.min[0], x), Math.min(known.min[1], z)];
@@ -369,11 +386,19 @@ const files = (folder, found = []) => {
 const HOMES = `${STRUCTURES}/buildings/spawn_building.tscn`;
 
 const buildings = {};
-for (const path of FOLDERS.flatMap((f) => files(f))) {
+const kinds = [
+  ...FOLDERS.flatMap((f) => files(f)).map((path) => [
+    path,
+    path === FURNITURE ? 'furniture' : 'building',
+  ]),
+  ...PROPS.flatMap((f) => files(f)).map((path) => [path, 'prop']),
+];
+for (const [path, kind] of kinds) {
   if (path === HOMES) continue;
+  SLICE = SLICES[kind];
   const { solids, pad } = shapeOf(path);
   const kept = solids
-    .filter((s) => largest(s) >= SMALLEST)
+    .filter((s) => largest(s) >= SMALLEST[kind])
     .sort((a, b) => volume(b) - volume(a))
     .slice(0, MOST_PARTS);
   if (kept.length === 0) continue;

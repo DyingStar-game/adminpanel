@@ -1,8 +1,8 @@
-import { cross, dot, normalize, type V } from '@dyingstar-admin/schemas';
+import { dot, type V } from '@dyingstar-admin/schemas';
 import type { Projection, Viewport } from '~/lib/camera';
-import { SHAPES } from './kit';
+import { SHAPES, type Shape } from './kit';
 import { CORNER_FLOATS, cornersOf } from './shapes';
-import { SOLID_FLOATS, STREET_FLOATS, type Town } from './town';
+import { frameAt, SOLID_FLOATS, STREET_FLOATS, type Town } from './town';
 
 /**
  * The frame of a town on the screen: `x`, `y` and `z` are what a metre east, up and south add to
@@ -23,12 +23,15 @@ layout(location = 5) in vec3 middle;
 layout(location = 6) in vec4 tone;
 uniform vec3 sun;
 uniform bool shadow;
+uniform float least;
 out vec3 at, normal, spot;
 flat out vec3 size;
 out vec4 color;
 ${VIEW}
 void main() {
-  at = middle + baseX * corner.x + baseY * corner.y + baseZ * corner.z;
+  // From far, a rock keeps a size one can see.
+  float grown = max(1.0, least / length(baseX));
+  at = middle + (baseX * corner.x + baseY * corner.y + baseZ * corner.z) * grown;
   normal = normalize(baseX * facing.x / dot(baseX, baseX) + baseY * facing.y / dot(baseY, baseY)
     + baseZ * facing.z / dot(baseZ, baseZ));
   color = tone;
@@ -48,18 +51,26 @@ flat in vec3 size;
 in vec4 color;
 uniform vec3 sun;
 uniform bool shadow;
-uniform float day, windows;
+uniform float day, windows, glow, cut;
+uniform vec3 eye;
 out vec4 pixel;
 float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
+  if (!shadow && at.y > cut) discard;
   if (shadow) { pixel = vec4(0.0, 0.0, 0.0, 0.42 * day * color.a); return; }
   vec3 n = normalize(normal);
+  // The far wall of an open building, seen from within.
+  bool within = dot(n, eye) < 0.0;
+  if (within) n = -n;
   float lamp = max(dot(n, normalize(vec3(-0.45, 0.8, 0.4))), 0.0);
   float light = 0.34 + 0.24 * lamp + day * (0.12 + 0.6 * max(dot(n, sun), 0.0));
   light *= 0.72 + 0.28 * smoothstep(0.0, 4.0, at.y);
   vec3 paint = pow(color.rgb, vec3(1.15)) * vec3(1.05, 1.0, 0.93);
-  vec3 seen = paint * light;
-  bool building = min(min(size.x, size.z), size.y) > 2.4;
+  // What one looks for stays bright at night.
+  vec3 seen = paint * mix(light, 1.0, glow);
+  // The walls end in a bright line where they are cut.
+  if (cut - at.y < 0.12) seen *= 1.8;
+  bool building = !within && min(min(size.x, size.z), size.y) > 2.4;
   if (building && n.y > 0.95) {
     // The edge of a flat roof catches the light, its inside less.
     vec2 rim = size.xz * 0.5 - abs(spot.xz);
@@ -102,7 +113,8 @@ interface Program {
   at: Uniforms;
 }
 interface Drawn {
-  solids: { array: WebGLVertexArrayObject; corners: number; count: number }[];
+  solids: { shape: Shape; array: WebGLVertexArrayObject; corners: number; count: number }[];
+  inside: Drawn['solids'];
   streets: { array: WebGLVertexArrayObject; count: number };
   buffers: WebGLBuffer[];
 }
@@ -121,23 +133,49 @@ const INSTANCE = [
   [5, 3, 9],
   [6, 4, 12],
 ] as const;
+/** How bright it is indoors, day and night. */
+const LAMPS = 0.45;
+/** Small things among large ones: their least size on the screen, how bright they stay. */
+const STANDS_OUT: Partial<Record<Shape, { pixels: number; glow: number }>> = {
+  rock: { pixels: 9, glow: 0.8 },
+  person: { pixels: 0, glow: 0.75 },
+};
 /** Closer than this, walls have windows (metres per pixel). */
 const WINDOWS_FROM = 0.9;
+/** Closer than this, roofs then floors go as one comes nearer (metres per pixel). */
+const OPEN_FROM = 0.28;
+/** At the closest the walls of a ground floor are left, a little lower than who stands there. */
+const LOWEST_CUT = { height: 1.5, at: 0.05, perScale: 110 };
+/** People stand taller than the walls left of their floor. */
+const OVER_CUT = 0.8;
+
+/** Height above which nothing is drawn (metres), at a scale of the map; none from afar. */
+export const cutAt = (metresPerPixel: number) =>
+  metresPerPixel > OPEN_FROM
+    ? Infinity
+    : LOWEST_CUT.height + Math.max(0, metresPerPixel - LOWEST_CUT.at) * LOWEST_CUT.perScale;
+
 /** Half the depth drawn around a town's middle (metres): its size, and its highest mast. */
-const DEPTH = 8_000;
+const DEPTH = 16_000;
 /** Towns kept on the graphics card. */
 const KEPT = 8;
 
 /** Where a town lies for the graphics card: what `VIEW` asks for. */
-export function townFrame(at: V, projection: Projection, view: Viewport) {
+export function townFrame(
+  at: V,
+  projection: Projection,
+  view: Viewport,
+  radius = 0,
+  reference = at,
+) {
   const { east, north, center, globe, toScreen } = projection;
-  const placeEast = normalize(cross([0, 1, 0], at)) ?? ([1, 0, 0] as V);
-  const placeNorth = cross(at, placeEast);
-  const south: V = [-placeNorth[0], -placeNorth[1], -placeNorth[2]];
+  const place = frameAt(at);
   const middle = toScreen(at);
+  // Towns hide each other as they stand, on the same scale of depth.
+  const away = radius * (dot(reference, center) - dot(at, center));
   return {
-    axes: { x: placeEast, y: at, z: south },
-    origin: [(2 * middle.x) / view.width - 1, 1 - (2 * middle.y) / view.height, 0] as V,
+    axes: { x: place.east, y: at, z: place.south },
+    origin: [(2 * middle.x) / view.width - 1, 1 - (2 * middle.y) / view.height, away / DEPTH] as V,
     /** What a metre along `axis` adds, `metresPerPixel` being the map's. */
     along: (axis: V, metresPerPixel: number): V => [
       (2 * dot(axis, east)) / metresPerPixel / view.width,
@@ -173,8 +211,8 @@ export class TownPainter {
     sun: V | null,
     towns: readonly Town[],
     ratio: number,
-    /** Who walks in a town now, as boxes. */
-    people?: (town: Town) => Float32Array,
+    /** Who is in a town now, as solids. */
+    people?: (town: Town) => readonly Float32Array[],
   ): HTMLCanvasElement | null {
     if (this.card === undefined) this.card = this.prepare();
     if (!this.card || this.card.gl.isContextLost()) return null;
@@ -191,7 +229,13 @@ export class TownPainter {
     for (const town of towns) {
       const still = this.sent(gl, town);
       const drawn = people ? this.crowded(gl, still, people(town)) : still;
-      const frame = townFrame(town.at, projection, view);
+      const frame = townFrame(
+        town.at,
+        projection,
+        view,
+        projection.globe * metresPerPixel,
+        towns[0]?.at,
+      );
       const { x, y, z } = frame.axes;
       // Straight above when the body has no sun: short shadows, full day.
       const lamp: V = sun ? [dot(sun, x), dot(sun, y), dot(sun, z)] : [0, 1, 0];
@@ -212,6 +256,8 @@ export class TownPainter {
       gl.drawArrays(gl.TRIANGLES, 0, drawn.streets.count);
 
       gl.useProgram(solid.program);
+      const { center } = projection;
+      gl.uniform3fv(solid.at('eye'), [dot(center, x), dot(center, y), dot(center, z)]);
       gl.uniform3fv(solid.at('sun'), lamp);
       gl.uniform1f(
         solid.at('windows'),
@@ -222,34 +268,56 @@ export class TownPainter {
         gl.enable(gl.STENCIL_TEST);
         gl.stencilFunc(gl.EQUAL, 0, 255);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-        this.solids(gl, solid.at, drawn, true);
+        this.solids(gl, solid.at, drawn, true, metresPerPixel);
         gl.disable(gl.STENCIL_TEST);
       }
       gl.enable(gl.DEPTH_TEST);
-      this.solids(gl, solid.at, drawn, false);
+      this.solids(gl, solid.at, drawn, false, metresPerPixel);
+      if (metresPerPixel <= OPEN_FROM)
+        this.solids(gl, solid.at, { solids: drawn.inside }, false, metresPerPixel, LAMPS);
     }
     gl.bindVertexArray(null);
     this.forget(gl);
     return this.canvas;
   }
 
-  private solids(gl: WebGL2RenderingContext, at: Uniforms, { solids }: Drawn, shadow: boolean) {
+  private solids(
+    gl: WebGL2RenderingContext,
+    at: Uniforms,
+    { solids }: Pick<Drawn, 'solids'>,
+    shadow: boolean,
+    metresPerPixel: number,
+    lamps = 0,
+  ) {
+    const cut = Math.min(1e6, cutAt(metresPerPixel));
     gl.uniform1i(at('shadow'), shadow ? 1 : 0);
-    for (const { array, corners, count } of solids) {
+    for (const { shape, array, corners, count } of solids) {
+      const { pixels = 0, glow = lamps } = STANDS_OUT[shape] ?? {};
+      gl.uniform1f(at('least'), pixels * metresPerPixel);
+      gl.uniform1f(at('glow'), glow);
+      gl.uniform1f(at('cut'), shape === 'person' ? cut + OVER_CUT : cut);
       gl.bindVertexArray(array);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, count);
     }
   }
 
   /** The town with people in it: one buffer, filled again for each image. */
-  private crowded(gl: WebGL2RenderingContext, drawn: Drawn, people: Float32Array): Drawn {
-    const box = this.card?.shapes[SHAPES.indexOf('box')];
-    if (!box || people.length === 0) return drawn;
+  private crowded(
+    gl: WebGL2RenderingContext,
+    drawn: Drawn,
+    people: readonly Float32Array[],
+  ): Drawn {
+    const person = this.card?.shapes[SHAPES.indexOf('person')];
+    const length = people.reduce((sum, some) => sum + some.length, 0);
+    if (!person || length === 0) return drawn;
+    const all = new Float32Array(length);
+    people.reduce((from, some) => (all.set(some, from), from + some.length), 0);
     this.crowd ??= { array: gl.createVertexArray(), buffer: gl.createBuffer() };
     const { array, buffer } = this.crowd;
     gl.bindVertexArray(array);
-    this.instances(gl, box.buffer, buffer, people, gl.DYNAMIC_DRAW);
-    const walkers = { array, corners: box.corners, count: people.length / SOLID_FLOATS };
+    this.instances(gl, person.buffer, buffer, all, gl.DYNAMIC_DRAW);
+    const count = length / SOLID_FLOATS;
+    const walkers = { shape: 'person' as const, array, corners: person.corners, count };
     return { ...drawn, solids: [...drawn.solids, walkers] };
   }
 
@@ -285,15 +353,18 @@ export class TownPainter {
       buffers.push(made);
       return made;
     };
-    const solids = SHAPES.flatMap((shape, i) => {
-      const data = town.solids[shape];
-      const model = this.card?.shapes[i];
-      if (data.length === 0 || !model) return [];
-      const array = gl.createVertexArray();
-      gl.bindVertexArray(array);
-      this.instances(gl, model.buffer, buffer(), data, gl.STATIC_DRAW);
-      return [{ array, corners: model.corners, count: data.length / SOLID_FLOATS }];
-    });
+    const sent = (from: Town['solids']) =>
+      SHAPES.flatMap((shape, i) => {
+        const data = from[shape];
+        const model = this.card?.shapes[i];
+        if (data.length === 0 || !model) return [];
+        const array = gl.createVertexArray();
+        gl.bindVertexArray(array);
+        this.instances(gl, model.buffer, buffer(), data, gl.STATIC_DRAW);
+        return [{ shape, array, corners: model.corners, count: data.length / SOLID_FLOATS }];
+      });
+    const solids = sent(town.solids);
+    const inside = sent(town.inside);
     const array = gl.createVertexArray();
     gl.bindVertexArray(array);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
@@ -301,6 +372,7 @@ export class TownPainter {
     attribute(gl, 0, 3, STREET_FLOATS, 0);
     const drawn = {
       solids,
+      inside,
       streets: { array, count: town.streets.length / STREET_FLOATS },
       buffers,
     };
@@ -309,9 +381,9 @@ export class TownPainter {
   }
 
   private forget(gl: WebGL2RenderingContext) {
-    for (const [town, { solids, streets, buffers }] of this.towns) {
+    for (const [town, { solids, inside, streets, buffers }] of this.towns) {
       if (this.towns.size <= KEPT) return;
-      for (const { array } of [...solids, streets]) gl.deleteVertexArray(array);
+      for (const { array } of [...solids, ...inside, streets]) gl.deleteVertexArray(array);
       for (const buffer of buffers) gl.deleteBuffer(buffer);
       this.towns.delete(town);
     }

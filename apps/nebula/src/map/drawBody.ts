@@ -1,5 +1,11 @@
 import { directionOf, dot, type V } from '@dyingstar-admin/schemas';
-import { createProjection, type Camera, type Projection, type Viewport } from '~/lib/camera';
+import {
+  createProjection,
+  leanAt,
+  type Camera,
+  type Projection,
+  type Viewport,
+} from '~/lib/camera';
 import { compareHealth, type Mark, type MarkKind, type Network } from '~/lib/marks';
 import { passersBy, strollAt, tripAt, type Trip } from '~/lib/traffic';
 import type { Territory } from '~/lib/territories';
@@ -7,7 +13,7 @@ import type { Selection } from '~/stores/view';
 import { cluster, createLabelSpace, type Cluster, type Placed } from './cluster';
 import { DAY, NIGHT, TWILIGHT } from './groundPainter';
 import type { BodyGround } from './ground';
-import { peopleOf } from '~/village/people';
+import { named, peopleOf, type Someone } from '~/village/people';
 import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
@@ -37,6 +43,10 @@ export interface BodyScene {
   trips: readonly Trip[];
   /** People in the streets of the villages one is close to. */
   crowd: boolean;
+  /** NPCs and players, where the game has them; indoors they show with the roofs off. */
+  someones: readonly Someone[];
+  /** Fields of rocks to mine. */
+  fields: { id: string; at: V }[];
   /** Inhabitants of each simulated village, and how far its streets go. */
   streets: { id: string; at: V; population: number; radius: number }[];
   selection: Selection | null;
@@ -55,6 +65,14 @@ const MAX_LABELS = 60;
 /** Mines and depots belong to a village: from further, they would only hide it. */
 const PLACES_METRES_PER_PIXEL = 60;
 const OF_A_VILLAGE: ReadonlySet<MarkKind> = new Set(['mine', 'depot']);
+/** Closer than this, rocks are seen themselves: a sign would hide them (metres per pixel). */
+const ROCKS_METRES_PER_PIXEL = 3;
+/** Closer than this, who and what moves is told by a pin above it, seen over the roofs too. */
+const PINS_METRES_PER_PIXEL = 1.5;
+const PINNED: ReadonlySet<MarkKind> = new Set(['npc', 'player', 'vehicle']);
+const PIN_PIXELS = 24;
+/** A pin stands on the head of whom it tells (metres). */
+const PIN_FOOT = 1.9;
 const WAKE_SECONDS = 0.9;
 /** Closer than this, one sees the buildings of a village. */
 export const TOWNS_METRES_PER_PIXEL = 9;
@@ -79,21 +97,25 @@ export const networkLines = (network: Network | undefined, marks: readonly Mark[
 /** At most this many villages are seen at once, the closest to the middle first. */
 const MOST_TOWNS = 4;
 
-/** The villages in view, once one is close enough to see what they are made of. */
-export function villagesNear(
-  { streets, radius }: Pick<BodyScene, 'streets' | 'radius'>,
+/** The villages and fields in view, once one is close enough to see what they are made of. */
+export function placesNear(
+  { streets, fields, radius }: Pick<BodyScene, 'streets' | 'fields' | 'radius'>,
   camera: Camera,
   view: Viewport,
-): { id: string; at: V }[] {
+): { id: string; at: V; field: boolean }[] {
   if (camera.metresPerPixel > TOWNS_METRES_PER_PIXEL) return [];
   const { toScreen } = createProjection(camera, view, radius);
-  return streets
-    .map(({ id, at }) => ({ id, at, ...toScreen(at) }))
+  const places = [
+    ...streets.map(({ id, at }) => ({ id, at, field: false })),
+    ...fields.map(({ id, at }) => ({ id, at, field: true })),
+  ];
+  return places
+    .map((place) => ({ ...place, ...toScreen(place.at) }))
     .filter((v) => v.front && inView(v.x, v.y, view, TOWN_REACH_METRES / camera.metresPerPixel))
     .map((v) => ({ ...v, away: Math.hypot(v.x - view.width / 2, v.y - view.height / 2) }))
     .sort((a, b) => a.away - b.away)
     .slice(0, MOST_TOWNS)
-    .map(({ id, at }) => ({ id, at }));
+    .map(({ id, at, field }) => ({ id, at, field }));
 }
 
 let painter: HeatPainter | undefined;
@@ -128,17 +150,11 @@ export function drawBody(
     const population = new Map(scene.streets.map((v) => [v.id, v.population]));
     const { metresPerPixel } = camera;
     const walks = scene.crowd && metresPerPixel < STREETS_METRES_PER_PIXEL;
-    const people = (town: Town) =>
-      peopleOf(town, population.get(town.id) ?? 0, seconds, metresPerPixel);
-    const image = townPainter.paint(
-      view,
-      metresPerPixel,
-      projection,
-      sun,
-      towns,
-      ratio,
-      walks ? people : undefined,
-    );
+    const people = (town: Town) => [
+      ...(walks ? [peopleOf(town, population.get(town.id) ?? 0, seconds, metresPerPixel)] : []),
+      named(town, scene.radius, scene.someones, metresPerPixel),
+    ];
+    const image = townPainter.paint(view, metresPerPixel, projection, sun, towns, ratio, people);
     if (image) {
       ctx.globalAlpha = Math.min(1, 3 * (1 - camera.metresPerPixel / TOWNS_METRES_PER_PIXEL));
       ctx.drawImage(image, 0, 0, view.width, view.height);
@@ -488,6 +504,7 @@ const SIZE: Record<MarkKind, number> = {
   herd: 6,
   storm: 6,
   station: 6,
+  rock: 3,
   object: 3,
 };
 
@@ -592,8 +609,24 @@ function drawMarks(
       (heat ? 0.5 : forward ? 1 : 0.6);
     const color = colorOf(c.mark);
     ctx.globalAlpha = forward ? 1 : 0.45;
-    const style = sign(ctx, c.mark.kind, c.x, c.y, r);
-    if (style === 'line') {
+    const itself = c.mark.kind === 'rock' && camera.metresPerPixel < ROCKS_METRES_PER_PIXEL;
+    const pinned = PINNED.has(c.mark.kind) && camera.metresPerPixel < PINS_METRES_PER_PIXEL;
+    if (pinned) {
+      const height = (c.mark.up ?? 0) + PIN_FOOT;
+      c.y -= (height * Math.sin(leanAt(camera.metresPerPixel))) / camera.metresPerPixel;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.x, c.y - PIN_PIXELS);
+      ctx.stroke();
+    }
+    // Everything about it, its name included, is then at the head of the pin.
+    if (pinned) c.y -= PIN_PIXELS;
+    const style = itself ? null : sign(ctx, c.mark.kind, c.x, c.y, r);
+    if (!style) {
+      // Nothing over it: the thing itself is there.
+    } else if (style === 'line') {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.4;
       ctx.stroke();
@@ -634,6 +667,8 @@ function drawMarks(
     const urgent = !political && !heat && (c.mark.health === 'empty' || c.mark.health === 'below');
     if (!forward && camera.metresPerPixel > 60) continue;
     if (alone && !c.mark.name) continue;
+    // Rocks seen as they are count themselves.
+    if (c.mark.kind === 'rock' && camera.metresPerPixel < ROCKS_METRES_PER_PIXEL) continue;
     if (alone && c.mark.kind === 'object' && camera.metresPerPixel > 4 && !picked) continue;
     const text = alone
       ? (c.mark.name ?? '')

@@ -23,8 +23,8 @@ export interface ScreenPoint {
 
 const POLE: V = [0, 1, 0];
 
-/** The closest a viewer comes: a doorstep. */
-export const MIN_METRES_PER_PIXEL = 0.12;
+/** The closest a viewer comes: a room. */
+export const MIN_METRES_PER_PIXEL = 0.03;
 /** A map from afar, a model town from close: the camera leans between these two scales. */
 const LEANS = { from: 12, to: 1.2, radians: (50 * Math.PI) / 180 };
 

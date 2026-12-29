@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { directionOf } from '@dyingstar-admin/schemas';
 import { mark } from '~/test/fixtures';
 import { cluster, createLabelSpace } from './cluster';
-import { hitAt, shares, villagesNear, type Hit } from './drawBody';
+import { hitAt, shares, placesNear, type Hit } from './drawBody';
 
 describe('cluster', () => {
   it('joins neighbours of a family under the first one, and leaves the others apart', () => {
@@ -47,7 +47,7 @@ it('gives each power its share of a sign that stands for villages of several', (
   ]);
 });
 
-describe('villagesNear', () => {
+describe('placesNear', () => {
   const streets = Array.from({ length: 40 }, (_, i) => ({
     id: `${i}`,
     at: directionOf(0, i * 0.002),
@@ -55,8 +55,8 @@ describe('villagesNear', () => {
     radius: 500,
   }));
   const near = (metresPerPixel: number) =>
-    villagesNear(
-      { streets, radius: 6_000_000 },
+    placesNear(
+      { streets, fields: [], radius: 6_000_000 },
       { lat: 0, lon: 0, metresPerPixel },
       { width: 1000, height: 600 },
     ).map((v) => v.id);

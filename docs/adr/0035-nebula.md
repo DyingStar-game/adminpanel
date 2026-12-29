@@ -110,3 +110,16 @@ that signs and names stay in front. Every new thing drawn follows that look.
   `lib/subjects.ts`; the dock, the store and the legends know none of them by name.
 - Services read without a token go through `lib/openService.ts` in the BFF, and what everybody
   shares for a while through `lib/kept.ts`.
+
+### Who and what is there, and inside buildings (2026-12-29)
+
+- **Places, not only villages**: a mining field is read and drawn as a town is (`useTowns`,
+  `placesNear`), many being far from any village. A field draws its rocks, a village all the rest.
+- **People are of two kinds.** Passers-by are a drawing of the population. NPCs and players stand
+  where the game last saved them, in the colour of their sign, under a pin seen over the roofs.
+- **Buildings open as one comes closer** (`cutAt`): the graphics card skips what is above a height
+  that goes down with the zoom, so roofs go first, then floors. Homes show the game's own
+  furniture; other buildings show their walls and a floor, the kit having nothing more of them.
+- **One sheet for any object**: `lib/facts.ts` reads what the game saved of it. One more type is one
+  more entry there.
+- The game's save is about a minute old: nothing here is live to the second.

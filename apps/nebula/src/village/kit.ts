@@ -14,8 +14,8 @@ export interface Layout {
 }
 export const KIT: Kit = kit;
 
-/** Unit shapes, a metre each way around their middle. */
-export const SHAPES = ['box', 'cylinder', 'cone', 'gable'] as const;
+/** Unit shapes, a metre each way around their middle; the kit's own come first, in its order. */
+export const SHAPES = ['box', 'cylinder', 'cone', 'gable', 'rock', 'person'] as const;
 export type Shape = (typeof SHAPES)[number];
 
 /** A solid in its scene: the columns of its basis, scaled, then its middle. */
@@ -70,6 +70,62 @@ function homes([rows = 1, columns = 1, floors = 1]: readonly number[]): Solid[] 
     }
   }
   return rooms;
+}
+
+/** In every home of a block, by the game. */
+const FURNITURE = 'scenes/_universe/structures/buildings/apartment_interior.tscn';
+const FLOOR_TONE = '#b9ab98';
+/** A solid one can be in: at least this in every direction (metres). */
+const LIVED_IN = 2.4;
+
+const floorOf = (
+  x: number,
+  y: number,
+  z: number,
+  width: number,
+  depth: number,
+  turn = 0,
+): Solid => ({
+  shape: 'box',
+  tone: FLOOR_TONE,
+  matrix: upright([x, y, z], [width, 0.1, depth], turn),
+});
+
+/** What is seen once the roof is off: the floors, and the furniture the game puts in homes. */
+export function insideOf(scene: string | null, rooms?: readonly number[]): readonly Solid[] {
+  if (!rooms) {
+    return solidsOf(scene).flatMap(({ shape, matrix: m }) => {
+      const [width, height, depth] = [0, 3, 6].map((i) => Math.hypot(...m.slice(i, i + 3)));
+      if (shape !== 'box' || !width || !height || !depth) return [];
+      const base = (m[10] ?? 0) - height / 2;
+      if (Math.min(width, height, depth) < LIVED_IN || base > 1) return [];
+      const turn = Math.atan2(-(m[2] ?? 0), m[0] ?? 1);
+      return [floorOf(m[9] ?? 0, 0.06, m[11] ?? 0, width, depth, turn)];
+    });
+  }
+  const furniture = solidsOf(FURNITURE);
+  const [, columns = 1] = rooms;
+  return homes(rooms).flatMap(({ matrix: room }, i) => {
+    const [x = 0, y = 0, z = 0] = room.slice(9);
+    const base = y - ROOM.height / 2;
+    // The second row turns its back on the first (`spawn_building.gd`).
+    const back = Math.floor(i / columns) % (rooms[0] ?? 1) === 1;
+    const way = back ? -1 : 1;
+    const corner = { x: x + (way * ROOM.width) / 2, z: z - (way * ROOM.depth) / 2 };
+    return [
+      floorOf(x, base + 0.06, z, ROOM.width - 0.1, ROOM.depth - 0.1),
+      ...furniture.map(({ shape, tone, matrix: m }) => ({
+        shape,
+        tone,
+        matrix: [
+          ...m.slice(0, 9).map((v, k) => (k % 3 === 1 ? v : way * v)),
+          corner.x + way * (m[9] ?? 0),
+          base + (m[10] ?? 0),
+          corner.z + way * (m[11] ?? 0),
+        ],
+      })),
+    ];
+  });
 }
 
 const known = new Map<string, readonly Solid[]>();

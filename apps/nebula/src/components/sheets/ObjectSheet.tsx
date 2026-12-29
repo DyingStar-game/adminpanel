@@ -1,22 +1,34 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
+import { useItem } from '@/hooks/queries';
 import { useCan } from '@/hooks/useCan';
 import { useItemActions } from '@/stores/itemActions';
 import { useNebulaText } from '~/i18n';
 import type { Body } from '~/lib/bodies';
+import { factsOf } from '~/lib/facts';
 import type { Mark } from '~/lib/marks';
+import { mineralText, readable } from '~/lib/words';
 import { Sheet } from './Sheet';
 
 /** Anything else the game saves there: its page, and what may be done to it. */
 export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; body: Body }) {
-  const { n } = useNebulaText();
+  const { n, locale } = useNebulaText();
+  const { data: item } = useItem(mark.id, { live: true });
+  const { figures, mineral, sentence } = factsOf(mark.objectType, item?.object_data, locale);
+  const holds = mineral && mineralText(n, mineral);
   const can = useCan();
   const { edit, duplicate, remove } = useItemActions();
+  const scene = item?.object_data.scenename;
   return (
     <Sheet
       kind={n(`kinds.${mark.kind}`)}
-      title={mark.name ?? mark.objectType}
-      sentence={n('object.sentence', { type: mark.objectType })}
+      title={mark.name ?? holds ?? readable(typeof scene === 'string' ? scene : mark.objectType)}
+      sentence={
+        holds
+          ? n('object.holds', { mineral: holds })
+          : n(sentence ?? 'object.sentence', { type: readable(mark.objectType) })
+      }
+      figures={figures.map(({ label, value }) => ({ label: n(label), value }))}
       footer={where}
       actions={
         <>

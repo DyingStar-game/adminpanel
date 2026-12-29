@@ -2,6 +2,7 @@ import { directionOf } from '@dyingstar-admin/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistance } from '@/lib/format';
 import { useGround } from '~/hooks/useGround';
+import { usePicked } from '~/hooks/usePicked';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
 import { useHeat } from '~/hooks/useHeat';
 import { useLayer } from '~/hooks/useLayer';
@@ -20,7 +21,7 @@ import {
   zoomAt,
   type Camera,
 } from '~/lib/camera';
-import type { Mark } from '~/lib/marks';
+import type { Mark, MarkKind } from '~/lib/marks';
 import { subjectOf } from '~/lib/subjects';
 import { levelAtZoom } from '~/lib/powers';
 import { buildTerritories, villagesUnder } from '~/lib/territories';
@@ -28,13 +29,14 @@ import { SKIES } from '~/lib/weather';
 import { buildTrips } from '~/lib/traffic';
 import {
   drawBody,
-  villagesNear,
+  placesNear,
   hitAt,
   networkLines,
   type BodyScene,
   type Hit,
 } from '~/map/drawBody';
 import { drawSystem, type BodySpot } from '~/map/drawSystem';
+import { markColor } from '~/map/palette';
 import { useView } from '~/stores/view';
 
 interface UniverseCanvasProps {
@@ -51,6 +53,16 @@ interface UniverseCanvasProps {
 
 /** Closest view a journey ends at, when one goes to a thing. */
 const ARRIVAL_METRES_PER_PIXEL = 40;
+/** What is smaller than a village is gone to closer, until one sees it as it is. */
+const CLOSER: Partial<Record<MarkKind, number>> = {
+  npc: 0.35,
+  player: 0.35,
+  vehicle: 0.35,
+  rock: 0.35,
+  object: 0.6,
+  mine: 1.2,
+  depot: 1.2,
+};
 const JOURNEY_MS = 900;
 /** Radians the view turns for a pixel of the right button. */
 const TURN_PER_PIXEL = 0.006;
@@ -81,6 +93,7 @@ export function UniverseCanvas({
   const [near, setNear] = useState<readonly Nearby[]>([]);
   const subject = subjectOf(subjectId);
   const { marks, network, hierarchy, communes } = world;
+  const picked = usePicked(selection, world);
   // Looked at by a resource, only its goods move.
   const followed = useView((s) => (s.subject === 'economy' ? s.resource : undefined));
   const chosenLevel = useView((s) => s.level);
@@ -123,11 +136,25 @@ export function UniverseCanvas({
   const scene = useMemo<BodyScene | null>(() => {
     if (!body) return null;
     const at = new Map(marks.map((m) => [m.id, m.at]));
+    // Read with the place one stands over; the subject of objects has them all already.
+    const rocks = towns.flatMap((town) =>
+      town.rocks.flatMap((rock): Mark[] =>
+        at.has(rock.id)
+          ? []
+          : [{ id: rock.id, kind: 'rock', objectType: 'miningrock', name: null, at: rock.at }],
+      ),
+    );
     return {
       radius: body.radius,
       color: body.color,
       sun: sunDirection(body, new Map(bodies.map((b) => [b.id, b]))),
-      marks,
+      marks: rocks.length ? [...marks, ...rocks] : marks,
+      someones: marks.flatMap((m) =>
+        m.kind === 'npc' || m.kind === 'player'
+          ? [{ at: m.at, color: markColor(m), up: m.up ?? 0 }]
+          : [],
+      ),
+      fields: marks.filter((m) => m.objectType === 'miningzone'),
       shown: new Set(subject.marks),
       territories,
       heat,
@@ -226,14 +253,16 @@ export function UniverseCanvas({
           ? villagesUnder(hierarchy, communes, power.id)
           : [id],
     );
-    const places = marks
-      .filter((m) => (all ? subject.marks.includes(m.kind) : ids.has(m.id)))
-      .map((m) => m.at);
+    const known = marks.filter((m) => (all ? subject.marks.includes(m.kind) : ids.has(m.id)));
+    const wanted = known.length === 0 && picked?.id === id && picked ? [picked] : known;
+    const places = wanted.map((m) => m.at);
     if (places.length === 0) return;
     const to = fit(places, s.size, body.radius);
     if (to) {
       const several = all || route || power;
-      const close = several ? to.metresPerPixel : ARRIVAL_METRES_PER_PIXEL;
+      const close = several
+        ? to.metresPerPixel
+        : ((wanted[0] && CLOSER[wanted[0].kind]) ?? ARRIVAL_METRES_PER_PIXEL);
       s.journey = {
         from: s.camera,
         to: {
@@ -244,7 +273,7 @@ export function UniverseCanvas({
       };
     }
     arrived();
-  }, [target, body, marks, network, hierarchy, communes, subject, arrived]);
+  }, [target, body, marks, picked, network, hierarchy, communes, subject, arrived]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -284,7 +313,7 @@ export function UniverseCanvas({
       }
       if (scene && s.camera) {
         s.spots = [];
-        const close = villagesNear(scene, s.camera, s.size);
+        const close = placesNear(scene, s.camera, s.size);
         if (close.map((v) => v.id).join() !== nearIds) {
           nearIds = close.map((v) => v.id).join();
           setNear(close);

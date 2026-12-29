@@ -1,5 +1,15 @@
-import type { Standing, V } from '@dyingstar-admin/schemas';
-import { KIT, SHAPES, solidsOf, upright, type Layout, type Shape, type Solid } from './kit';
+import { cross, normalize, type Standing, type V } from '@dyingstar-admin/schemas';
+import rocks from '~/lib/rocks.json';
+import {
+  insideOf,
+  KIT,
+  SHAPES,
+  solidsOf,
+  upright,
+  type Layout,
+  type Shape,
+  type Solid,
+} from './kit';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -13,10 +23,14 @@ export interface Town {
   at: V;
   /** Solids of each shape, `SOLID_FLOATS` each. */
   solids: Record<Shape, Float32Array>;
+  /** What shows with the roofs off: floors, furniture. */
+  inside: Record<Shape, Float32Array>;
   /** Its streets as lines (east, south, by turns), with their width: where people walk. */
   walks: { points: readonly [number, number][]; width: number }[];
   /** Triangles of its streets, `STREET_FLOATS` a corner. */
   streets: Float32Array;
+  /** What may be picked in it one by one, and is no mark of the map. */
+  rocks: { id: string; mineral: string | null; at: V }[];
 }
 
 /** What the game has not placed yet (no player ever came near) is drawn paler, from its plan. */
@@ -35,6 +49,15 @@ const USES: readonly (readonly [string, string])[] = [
   ['/metallurgy/', '#a3796c'],
 ];
 const toneFor = (scene: string | null) => USES.find(([part]) => scene?.includes(part))?.[1] ?? BARE;
+/** The ground's own colour is not told: a plain stone. */
+const STONE = '#9a8f86';
+/** What a rock holds shows at its top, this large beside it. */
+const VEIN = { size: 0.42, raise: 0.34 };
+const SMALL_ROCK = [1.6, 0.9, 1];
+const ROCK_SIZES: Record<string, number[] | undefined> = rocks.sizes;
+const ORES: Record<string, string | undefined> = rocks.minerals;
+/** Furniture the game left bare. */
+const WOOD = '#86684e';
 const FENCE_WIDTH = 0.15;
 const FENCE_TONE = '#6c6f73';
 const TONES = { road: 0, path: 1 } as const;
@@ -48,8 +71,53 @@ const around = (x: number, z: number, turn: number) => {
   ];
 };
 
+type Lists = Record<Shape, number[]>;
+const emptyLists = () =>
+  Object.fromEntries(SHAPES.map((shape) => [shape, [] as number[]])) as unknown as Lists;
+const packed = (lists: Lists) =>
+  Object.fromEntries(
+    SHAPES.map((shape) => [shape, new Float32Array(lists[shape])]),
+  ) as unknown as Record<Shape, Float32Array>;
+
+/** Directions of a place's east and south, on its body. */
+export function frameAt(at: V): { east: V; south: V } {
+  const east = normalize(cross([0, 1, 0], at)) ?? ([1, 0, 0] as V);
+  const [x, y, z] = cross(at, east);
+  return { east, south: [-x, -y, -z] };
+}
+
+/** Of the ground's own colour, a rock would not be seen on it. */
+const lighter = (hex: string) =>
+  `#${rgb(hex)
+    .map((v) =>
+      Math.round((v + (1 - v) * 0.35) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
+/** A rock of its ground's colour, what it holds breaking its surface. */
+function rockOf(scene: string | null, { color, mineral }: NonNullable<Standing['rock']>): Solid[] {
+  const [width = 1, height = 1, depth = 1] = ROCK_SIZES[scene ?? ''] ?? SMALL_ROCK;
+  const stone: Solid = {
+    shape: 'rock',
+    tone: lighter(color ?? STONE),
+    matrix: upright([0, height * 0.4, 0], [width, height, depth]),
+  };
+  const ore = mineral ? ORES[mineral] : undefined;
+  if (!ore) return [stone];
+  const { size, raise } = VEIN;
+  const vein = upright(
+    [width * 0.12, height * (0.4 + raise), depth * 0.08],
+    [width * size, height * size, depth * size],
+    1,
+  );
+  return [stone, { shape: 'rock', tone: ore, matrix: vein }];
+}
+
 export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
-  const lists: Record<Shape, number[]> = { box: [], cylinder: [], cone: [], gable: [] };
+  const lists = emptyLists();
+  const inside = emptyLists();
   const add = (
     solids: readonly Solid[],
     x: number,
@@ -57,12 +125,13 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
     turn: number,
     there: number,
     use = BARE,
+    into = lists,
   ) => {
     const place = around(x, z, turn);
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     for (const { shape, tone, matrix: m } of solids) {
       const paint = rgb(tone === BARE ? use : tone);
-      const list = lists[shape];
+      const list = into[shape];
       for (const i of [0, 3, 6]) {
         const [a = 0, b = 0, c = 0] = m.slice(i, i + 3);
         list.push(a * cos + c * sin, b, -a * sin + c * cos);
@@ -74,10 +143,20 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
 
   // The ground is drawn flat: everything stands on it, whatever its height in the game.
   let built = 0;
+  const { east, south } = frameAt(at);
+  const picked: Town['rocks'] = [];
   for (const item of items) {
+    if (item.rock) {
+      add(rockOf(item.scene, item.rock), item.x, item.z, item.turn, 1);
+      const [e, s] = [item.x / item.distance, item.z / item.distance];
+      const to = at.map((v, i) => v + (east[i] ?? 0) * e + (south[i] ?? 0) * s) as V;
+      picked.push({ id: item.object_uuid, mineral: item.rock.mineral, at: normalize(to) ?? at });
+      continue;
+    }
     const solids = solidsOf(item.scene, item.homes);
     if (solids.length > 0) built++;
     add(solids, item.x, item.z, item.turn, 1, toneFor(item.scene));
+    add(insideOf(item.scene, item.homes), item.x, item.z, item.turn, 1, WOOD, inside);
   }
 
   const streets: number[] = [];
@@ -110,9 +189,9 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
     id,
     at,
     walks,
-    solids: Object.fromEntries(
-      SHAPES.map((shape) => [shape, new Float32Array(lists[shape])]),
-    ) as Record<Shape, Float32Array>,
+    rocks: picked,
+    solids: packed(lists),
+    inside: packed(inside),
     streets: new Float32Array(streets),
   };
 }

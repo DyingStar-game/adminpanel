@@ -1,5 +1,6 @@
 import { latLonOf, type V } from '@dyingstar-admin/schemas';
 import { formatDistance } from '@/lib/format';
+import { usePicked } from '~/hooks/usePicked';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { isDay, type Body } from '~/lib/bodies';
@@ -24,6 +25,7 @@ interface ThingSheetProps {
 export function ThingSheet({ body, world, sun }: ThingSheetProps) {
   const { n, locale } = useNebulaText();
   const selection = useView((s) => s.selection);
+  const mark = usePicked(selection, world);
   if (!selection) return null;
   if (selection.kind === 'route') {
     const route = world.network?.routes.find((r) => r.id === selection.id);
@@ -36,7 +38,6 @@ export function ThingSheet({ body, world, sun }: ThingSheetProps) {
   if (selection.kind === 'resource') {
     return <ChainSheet key={selection.id} id={selection.id} world={world} />;
   }
-  const mark = world.marks.find((m) => m.id === selection.id);
   if (!mark) return null;
   return <Of mark={mark} where={whereIs(mark)} body={body} world={world} />;
 
@@ -60,6 +61,7 @@ export function ThingSheet({ body, world, sun }: ThingSheetProps) {
             }),
           ]
         : []),
+      ...(of.inside ? [n('sheet.inside')] : []),
       n(isDay(of.at, sun) ? 'sheet.day' : 'sheet.night'),
       n('sheet.coordinates', { lat: degrees(lat), lon: degrees(lon) }),
     ].join(' · ');
