@@ -124,6 +124,10 @@ contracts-update: ## Pin the game services' OpenAPI from GitHub and regenerate t
 	@$(PNPM) --filter @dyingstar-admin/contracts contracts:update $(SERVICE)
 	@$(PNPM) --filter @dyingstar-admin/contracts generate
 
+.PHONY: game-sync
+game-sync: ## Bring back what Nebula takes from the game's files (GAME=../DyingStar; CHECK=1 only says what changed) (ADR 0035)
+	@$(PNPM) $(if $(CHECK),game:check,game:sync) $(GAME)
+
 .PHONY: seed-social
 seed-social: ## Fill minikube's social (players, organisations, reports, sanctions), economie (wallets) and mission (missions) (after `make up K8S=1`; safe to rerun)
 	@echo "$(CYAN)🌱 Seeding minikube's social...$(RESET)"

@@ -1,0 +1,21 @@
+{
+  "colors": {
+    "corundum_black": ["#082567", "#111111"],
+    "corundum_blue": ["#82c8e5", "#0f52ba"],
+    "corundum_chameleon": ["#b4c4d9", "#3a325e"],
+    "corundum_green": ["#a2b997", "#2e4732"],
+    "corundum_grey_blue": ["#7393b3", "#263855"],
+    "corundum_milky": ["#e7e0d1", "#d0ad69"],
+    "corundum_orange": ["#f4a460", "#c04000"],
+    "corundum_pink": ["#ffc0cb", "#c71585"],
+    "corundum_red": ["#b84a39", "#4a1512"],
+    "corundum_white": ["#fafafa", "#d9d9d9"],
+    "corundum_yellow": ["#fce698", "#d4af37"],
+    "emery": ["#654321", "#2b1b17"],
+    "hercynite_oxidised": ["#233d2e", "#0e1a13"]
+  },
+  "bodies": {
+    "tarsis_3": "corundum_milky",
+    "tarsis_8": "corundum_red"
+  }
+}

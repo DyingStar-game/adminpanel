@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
+    "paths": {
+      "@/*": ["../web/src/*"],
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "../web/src/i18n/i18next.d.ts"]
+}

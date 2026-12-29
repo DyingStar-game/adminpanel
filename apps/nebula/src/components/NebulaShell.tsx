@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Outlet, useNavigate, useRouterState, type NavigateOptions } from '@tanstack/react-router';
+import type { Item } from '@dyingstar-admin/schemas';
+import { useTranslation } from 'react-i18next';
+import { ServiceNotice } from '@/components/molecules/ServiceNotice';
+import { ItemActionsHost } from '@/components/organisms/ItemActionsHost';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { useCan } from '@/hooks/useCan';
+import { useItemNavigation } from '@/hooks/useItemNavigation';
+import { useSimulationState } from '@/hooks/useSimulation';
+import { SECTION_ACCESS, sectionOf } from '@/lib/sections';
+import { useAttention } from '~/hooks/useAttention';
+import { useAccess } from '~/hooks/useAccess';
+import { useBodies, useSimulatedBody, useWorld } from '~/hooks/useWorld';
+import { useNebulaText } from '~/i18n';
+import { sunDirection } from '~/lib/bodies';
+import type { Mark } from '~/lib/marks';
+import { toHash, useView } from '~/stores/view';
+import { EnginePill } from './EnginePill';
+import { LifeLegend } from './LifeLegend';
+import { ScreenDrawer } from './ScreenDrawer';
+import { SendNpc } from './SendNpc';
+import { SubjectDock } from './SubjectDock';
+import { SubjectPanel } from './SubjectPanel';
+import { ThingSheet } from './sheets/ThingSheet';
+import { TopBar } from './TopBar';
+import { UniverseCanvas } from './UniverseCanvas';
+
+/**
+ * Nebula's one page (ADR 0035): the map is the screen, everything else is over it and comes on
+ * demand — what to look at below, its list on the left, the thing picked on the right, a screen
+ * of the panel in the drawer.
+ */
+export function NebulaShell() {
+  const { n } = useNebulaText();
+  const navigate = useNavigate();
+  const access = useAccess();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { bodyId, subject, selection, sending, goTo, select } = useView();
+  const { t } = useTranslation();
+  const can = useCan();
+  const { bodies, ready, failed } = useBodies();
+  const body = bodies.find((b) => b.id === bodyId);
+  const world = useWorld(bodyId);
+  const { attention, total } = useAttention(world.network);
+  const simulation = useSimulationState(
+    access({ service: 'universesimulator', permission: 'simulation.view' }),
+  );
+  const running = !simulation.data?.state.paused;
+  const [destination, setDestination] = useState<Mark | null>(null);
+
+  // The address of the view, to share or to come back to. Written by the router: writing it
+  // beside would undo a change of screen that is under way.
+  const hash = toHash({ bodyId, subject, selection });
+  useEffect(
+    () =>
+      void navigate({
+        to: '.',
+        search: true,
+        hash,
+        replace: true,
+        hashScrollIntoView: false,
+      } as NavigateOptions),
+    [navigate, hash, pathname],
+  );
+
+  // The world the simulation runs is where things wait: its federation says which one.
+  const home = useSimulatedBody();
+  const alerts = useMemo(() => new Map(home && total ? [[home, total]] : []), [home, total]);
+  const sun = useMemo(
+    () => (body ? sunDirection(body, new Map(bodies.map((b) => [b.id, b]))) : null),
+    [body, bodies],
+  );
+
+  const toMap = () => void navigate({ to: '/' });
+  const onScreen = pathname !== '/';
+  const { permission, deniedKey } = SECTION_ACCESS[sectionOf(pathname)];
+  // On a screen, as in the panel; on the map, the new thing is picked and a deleted one let go.
+  const { afterCreate, afterDelete } = useItemNavigation();
+  const created = (item: Item) =>
+    onScreen ? afterCreate(item) : goTo({ kind: 'object', id: item.object_uuid });
+  const deleted = (item: Item) => (onScreen ? afterDelete(item) : select(null));
+
+  return (
+    <TooltipProvider>
+      <div className="relative h-dvh overflow-hidden bg-background text-foreground">
+        <UniverseCanvas
+          bodies={bodies}
+          body={body}
+          world={world}
+          alerts={alerts}
+          running={running}
+          onDestination={setDestination}
+        />
+        <TopBar
+          body={body}
+          bodies={bodies}
+          world={world}
+          attention={attention}
+          total={total}
+          home={home}
+        />
+        {!body && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-x-0 bottom-8 text-center text-sm text-fg-2"
+          >
+            {n(failed ? 'system.unavailable' : ready ? 'system.hint' : 'system.loading')}
+          </p>
+        )}
+        {body && (
+          <>
+            <SubjectPanel world={world} />
+            <SubjectDock bodyId={body.id} />
+            <LifeLegend running={running} />
+            {selection && <ThingSheet body={body} world={world} sun={sun} />}
+            {sending && (
+              <SendNpc
+                npc={sending}
+                destination={destination}
+                onDone={() => setDestination(null)}
+              />
+            )}
+          </>
+        )}
+        <EnginePill />
+        {onScreen && (
+          <ScreenDrawer onClose={toMap}>
+            {can(permission) ? <Outlet /> : <ServiceNotice message={t(deniedKey)} />}
+          </ScreenDrawer>
+        )}
+      </div>
+      <ItemActionsHost onCreated={created} onDeleted={deleted} />
+      <Toaster theme="dark" />
+    </TooltipProvider>
+  );
+}

@@ -132,5 +132,25 @@ export default tseslint.config(
     files: ['apps/web/src/routes/**/*.tsx', 'apps/web/src/components/ui/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
+  {
+    // Nebula (ADR 0035): its own components, over the panel's (`@`), never the other way round.
+    files: ['apps/nebula/src/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
+    plugins: { 'react-hooks': reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['~/*', '**/nebula/**'], message: 'The panel knows nothing of Nebula.' },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 );

@@ -1,0 +1,96 @@
+import { create } from 'zustand';
+import type { MarkKind } from '~/lib/marks';
+import type { PoliticalLevel } from '~/lib/powers';
+import { SUBJECT_IDS, type LayerId, type SubjectId } from '~/lib/subjects';
+
+/** What is picked on the map: a thing drawn on the ground, a route, or a body. */
+export type Selection = { kind: MarkKind | 'route' | 'body' | 'power' | 'resource'; id: string };
+
+interface ViewState {
+  /** The body looked at; null on the system's view. */
+  bodyId: string | null;
+  subject: SubjectId;
+  selection: Selection | null;
+  /** The resource villages and shortages are looked at by; every one of them by default. */
+  resource: string | undefined;
+  /** What each subject lays over its map; one not listed keeps the layer it opens with. */
+  layers: Partial<Record<SubjectId, LayerId | null>>;
+  /** The political level painted; null follows the zoom. */
+  level: PoliticalLevel | null;
+  /** Dots moving on the map (`lib/traffic.ts`). */
+  life: boolean;
+  /** An NPC waiting for the place to be sent to: the next place picked is it. */
+  sending: { id: string; name: string } | null;
+  /** Where the camera should go; taken by the map once. */
+  target: { markId: string } | 'everything' | null;
+  enterBody: (id: string) => void;
+  leaveBody: () => void;
+  setSubject: (subject: SubjectId) => void;
+  select: (selection: Selection | null) => void;
+  /** Selects a thing and brings the camera to it. */
+  goTo: (selection: Selection, subject?: SubjectId) => void;
+  /** Steps back until everything the subject shows is in view. */
+  seeAll: () => void;
+  setResource: (resource: string | undefined) => void;
+  /** Opens a resource's chain, from the ground to who uses it, over its villages. */
+  follow: (resource: string) => void;
+  /** Lays one over the subject at hand; null clears it. */
+  setLayer: (layer: LayerId | null) => void;
+  setLevel: (level: PoliticalLevel | null) => void;
+  setLife: (life: boolean) => void;
+  send: (npc: { id: string; name: string } | null) => void;
+  arrived: () => void;
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const useView = create<ViewState>()((set) => ({
+  bodyId: null,
+  subject: 'territory',
+  selection: null,
+  resource: undefined,
+  layers: {},
+  level: null,
+  life: !reducedMotion(),
+  sending: null,
+  target: null,
+  enterBody: (bodyId) => set({ bodyId, selection: null }),
+  leaveBody: () => set({ bodyId: null, selection: null, sending: null, target: null }),
+  setSubject: (subject) => set({ subject, selection: null }),
+  select: (selection) => set({ selection }),
+  goTo: (selection, subject) =>
+    set({ selection, target: { markId: selection.id }, ...(subject ? { subject } : {}) }),
+  seeAll: () => set({ target: 'everything' }),
+  setResource: (resource) => set({ resource }),
+  follow: (resource) =>
+    set({ subject: 'economy', resource, selection: { kind: 'resource', id: resource } }),
+  setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
+  setLevel: (level) => set({ level }),
+  setLife: (life) => set({ life }),
+  send: (sending) => set({ sending }),
+  arrived: () => set({ target: null }),
+}));
+
+/** The view as an address to share: `#body/subject/kind:id`. */
+export const toHash = ({
+  bodyId,
+  subject,
+  selection,
+}: Pick<ViewState, 'bodyId' | 'subject' | 'selection'>) =>
+  bodyId ? `${bodyId}/${subject}${selection ? `/${selection.kind}:${selection.id}` : ''}` : '';
+
+export function fromHash(hash: string): Partial<ViewState> {
+  const [bodyId, subject, picked] = hash.replace(/^#/, '').split('/');
+  if (!bodyId) return {};
+  const [kind, id] = (picked ?? '').split(':');
+  const known = SUBJECT_IDS.find((s) => s === subject);
+  return {
+    bodyId,
+    ...(known ? { subject: known } : {}),
+    // The map is painted by the resource whose chain is open.
+    ...(kind === 'resource' ? { resource: id } : {}),
+    ...(kind && id
+      ? { selection: { kind: kind as Selection['kind'], id }, target: { markId: id } }
+      : {}),
+  };
+}

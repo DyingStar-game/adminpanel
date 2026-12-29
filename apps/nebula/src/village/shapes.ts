@@ -1,0 +1,88 @@
+import type { Shape } from './kit';
+
+/** Corners of a unit shape: place then normal, three by three. */
+export const CORNER_FLOATS = 6;
+const SIDES = 12;
+
+type P = readonly [number, number, number];
+
+/** A flat face with a common normal, as a fan of triangles. */
+function face(out: number[], points: readonly P[]) {
+  const [a, b, c] = points as [P, P, P];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+  const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const length = Math.hypot(...normal) || 1;
+  for (let i = 1; i + 1 < points.length; i++) {
+    for (const p of [a, points[i] as P, points[i + 1] as P]) {
+      out.push(...p, ...normal.map((n) => n / length));
+    }
+  }
+}
+
+/** A flat outline raised from bottom to top, its lid narrowed by `top` (0 is a point). */
+function raised(outline: readonly (readonly [number, number])[], top: number): number[] {
+  const out: number[] = [];
+  outline.forEach(([x, z], i) => {
+    const [nx, nz] = outline[(i + 1) % outline.length] as readonly [number, number];
+    const base: P[] = [
+      [x, -0.5, z],
+      [nx, -0.5, nz],
+    ];
+    face(
+      out,
+      top > 0
+        ? [...base, [nx * top, 0.5, nz * top], [x * top, 0.5, z * top]]
+        : [...base, [0, 0.5, 0]],
+    );
+  });
+  if (top > 0)
+    face(
+      out,
+      outline.map(([x, z]) => [x * top, 0.5, z * top] as const),
+    );
+  return out;
+}
+
+/** Seen from above, nothing has a floor. Outlines turn so that faces look outwards. */
+export function cornersOf(shape: Shape): Float32Array {
+  const circle = Array.from({ length: SIDES }, (_, i) => {
+    const angle = (-i / SIDES) * Math.PI * 2;
+    return [Math.cos(angle) / 2, Math.sin(angle) / 2] as const;
+  });
+  const square = [
+    [-0.5, 0.5],
+    [0.5, 0.5],
+    [0.5, -0.5],
+    [-0.5, -0.5],
+  ] as const;
+  if (shape === 'box') return new Float32Array(raised(square, 1));
+  if (shape === 'cylinder') return new Float32Array(raised(circle, 1));
+  if (shape === 'cone') return new Float32Array(raised(circle, 0));
+  // A roof: its ridge runs from front to back.
+  const [front, back] = [0.5, -0.5];
+  const out: number[] = [];
+  face(out, [
+    [-0.5, -0.5, front],
+    [0.5, -0.5, front],
+    [0, 0.5, front],
+  ]);
+  face(out, [
+    [0.5, -0.5, back],
+    [-0.5, -0.5, back],
+    [0, 0.5, back],
+  ]);
+  face(out, [
+    [0.5, -0.5, front],
+    [0.5, -0.5, back],
+    [0, 0.5, back],
+    [0, 0.5, front],
+  ]);
+  face(out, [
+    [-0.5, -0.5, back],
+    [-0.5, -0.5, front],
+    [0, 0.5, front],
+    [0, 0.5, back],
+  ]);
+  return new Float32Array(out);
+}

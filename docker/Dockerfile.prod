@@ -10,6 +10,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY apps/bff/package.json apps/bff/
+COPY apps/nebula/package.json apps/nebula/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/testing/package.json packages/testing/
@@ -29,11 +30,13 @@ RUN apk upgrade --no-cache \
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
-    STATIC_DIR=/app/public
+    STATIC_DIR=/app/public \
+    NEBULA_DIR=/app/nebula
 
 # The BFF is bundled into a single file (dependencies included): no node_modules needed.
 COPY --from=build /app/apps/bff/dist/index.mjs ./index.mjs
 COPY --from=build /app/apps/web/dist ./public
+COPY --from=build /app/apps/nebula/dist ./nebula
 
 USER node
 EXPOSE 3000

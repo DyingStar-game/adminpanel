@@ -18,6 +18,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "game:sync": "node apps/nebula/scripts/sync-game.mjs",
+    "game:check": "node apps/nebula/scripts/sync-game.mjs --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

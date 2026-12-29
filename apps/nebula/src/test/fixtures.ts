@@ -1,0 +1,77 @@
+import type { SimulationResource } from '@dyingstar-admin/contracts/universesimulator';
+import type { Body } from '~/lib/bodies';
+import type { Mark, Network, NetworkVillage } from '~/lib/marks';
+
+type Stock = NetworkVillage['stocks'][number];
+
+export const stock = (over: Partial<Stock> = {}): Stock => ({
+  resourceId: 'ore',
+  quantity: 100,
+  held: 0,
+  available: 100,
+  minThreshold: 50,
+  targetLevel: 200,
+  netFlowPerHour: 0,
+  autonomyHours: null,
+  ...over,
+});
+
+export const village = (id: string, stocks: Stock[] = [], population = 400) =>
+  ({ id, name: id, population, radiusM: 500, stocks, warehouses: [] }) as unknown as NetworkVillage;
+
+export const network = (over: Partial<Network> = {}) =>
+  ({ villages: [], routes: [], activeLegs: [], positions: [], ...over }) as unknown as Network;
+
+export const resource = (
+  code: string,
+  over: Partial<SimulationResource> = {},
+): SimulationResource => ({
+  id: code,
+  code,
+  name: code,
+  category: 'material',
+  unit: 'kg',
+  inventoryGoodType: code,
+  massPerUnitKg: 1,
+  basePrice: 1,
+  ...over,
+});
+
+export const mark = (over: Partial<Mark> = {}): Mark => ({
+  id: 'a',
+  kind: 'village',
+  objectType: 'poi_village',
+  name: 'a',
+  at: [1, 0, 0],
+  ...over,
+});
+
+export const body = (over: Partial<Body> = {}): Body => ({
+  id: 'planet',
+  name: 'Sandbox',
+  model: 'tarsis_3',
+  star: false,
+  parentId: null,
+  radius: 6e6,
+  color: '#c48a5c',
+  position: [1e9, 0, 0],
+  axis: [0, 1, 0],
+  rotation: null,
+  ...over,
+});
+
+/** A 2D context that draws nowhere and keeps the texts written. */
+export function fakeContext() {
+  const texts: string[] = [];
+  const known: Record<string, unknown> = {
+    measureText: (text: string) => ({ width: text.length * 7 }),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    fillText: (text: string) => texts.push(text),
+  };
+  const context = new Proxy(known, {
+    get: (target, key: string) => target[key] ?? (() => {}),
+    set: () => true,
+  }) as unknown as CanvasRenderingContext2D;
+  return { context, texts };
+}

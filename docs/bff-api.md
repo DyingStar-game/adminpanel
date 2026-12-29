@@ -44,6 +44,11 @@ are in `apps/bff/src/app.ts` and `apps/bff/src/routes/`.
 | GET | `/api/panel` | session | `environment`, `gameServerName`, `services` (`persistence`, `social`, `social-management`, `economie`, `economie-wallets`, `universesimulator`, `npc`, `mission`, `inventory`): the SPA shows the modules listed |
 | GET | `/api/definitions` | session | Object type definitions (`*_def.json`, ADR 0006) |
 | GET | `/api/definitions/:type` | session | One definition, 404 if unknown |
+| GET | `/api/terrain` | session | Bodies whose heights the game publishes, with their version and levels, and the version of what their ground is made of (`paint`, null when none); empty without `TERRAIN_URL` (ADR 0035) |
+| GET | `/api/terrain/:body/:version/:nside/:pixel` | session | One tile of heights as the game's tile service serves it (HEALPix, nested), kept for good by the browser; 204 where none is published, 404 for what the channel does not list |
+| GET | `/api/terrain/:body/:paint/paint/:nside/:pixel` | session | What the ground of one tile is made of: zones of rock (the last on top) and roads, read from the game's terrain modifiers with the zones covering the tile from further up; points in 1/65,536 of the tile's edge |
+| GET | `/api/weather/:uuid` | `persistence.read` | The weather over a body on a 5° grid of the panel's latitudes and longitudes, its pressure systems, and the walls of dust on their way; `grid` is null without air. Shown when `WEATHER_URL` is set (ADR 0035) |
+| POST | `/api/weather/:uuid/dust-walls` | `persistence.write` | `{ village }`: calls a wall of dust on a village, as the game's admin wheel does: a `dust_wall` object created upwind, there in 3 minutes, removed by the game once past |
 
 ## Persistence (items)
 
@@ -67,6 +72,7 @@ together are coalesced for `READ_CACHE_TTL_MS` (ADR 0009).
 | PUT | `/api/items/:uuid` | `{ object_type, base, changes, removed, force }`: re-read and field-level merge, **409 `EDIT_CONFLICT`** with the keys the game changed meanwhile (ADR 0009); 404 if unknown (no upsert) |
 | DELETE | `/api/items/:uuid` | 204; persistence does not notify the game |
 | GET | `/api/bodies/:uuid/map` | Everything placed on a celestial body (ADR 0018); `hide` (types counted, not loaded), `include` (one item loaded anyway) |
+| GET | `/api/bodies/:uuid/around` | What stands near a place (`lat`, `lon`, `radius` in metres, 5 km at most), nearest first: scene, place, turn (ADR 0035) |
 
 ## Exploration (names of discovered places)
 
@@ -112,6 +118,7 @@ management calls its Interne API **as `svc-admin`**, listed as `social-managemen
 | PATCH · DELETE | `/api/social/corporations/:corporationId/members/:playerId` | same | Change a member's rank, remove them |
 | POST · PATCH · DELETE | `/api/social/politics`, `/politics/:entityId` | `social.politicsWrite` | Create, edit, disband (as `svc-admin`) |
 | POST | `/api/social/politics/:entityId/transfer` | same | Transfer the head office |
+| PUT | `/api/social/politics/:entityId/parent` | same | Attach to a higher-level entity, or detach (`parentId: null`) |
 
 ¹ `social.moderate` for a report at the `moderator` level, `social.reportsAdmin` at `admin`,
 `social.reportsSupervisor` at `supervisor` (the panel's rule, ADR 0024 › Update).

@@ -1,0 +1,126 @@
+import type { z } from 'zod';
+import {
+  directionOf,
+  type BodyMapResponse,
+  type SimulationNetworkExtras,
+  type V,
+} from '@dyingstar-admin/schemas';
+import type { zRefiningNetwork } from '@dyingstar-admin/contracts/universesimulator';
+import { stockHealth, type StockHealth } from '@/lib/simulation';
+
+export type Network = z.infer<typeof zRefiningNetwork> & SimulationNetworkExtras;
+export type NetworkVillage = Network['villages'][number];
+
+/** Families of things drawn on a body, each with its own sign. */
+export const MARK_KINDS = [
+  'village',
+  'npc',
+  'player',
+  'vehicle',
+  'depot',
+  'mine',
+  'herd',
+  'storm',
+  'station',
+  'object',
+] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+
+export interface Mark {
+  id: string;
+  kind: MarkKind;
+  objectType: string;
+  name: string | null;
+  at: V;
+  /** A village's worst stock, when it is simulated. */
+  health?: StockHealth;
+  /** An NPC someone plays now, and whether it is on the move. */
+  live?: boolean;
+  walking?: boolean;
+}
+
+const KIND_OF_TYPE: Record<string, MarkKind> = {
+  poi_village: 'village',
+  vehicle: 'vehicle',
+  spaceship: 'vehicle',
+  cargo_depot: 'depot',
+  mining_depot: 'depot',
+  mine: 'mine',
+  miningzone: 'mine',
+  fauna_group: 'herd',
+  dust_devil: 'storm',
+  station: 'station',
+};
+
+/** The worse first: what a list or a map shows before anything else. */
+const WORST_FIRST: readonly StockHealth[] = ['empty', 'below', 'full', 'ok', 'none'];
+export const compareHealth = (a: StockHealth, b: StockHealth) =>
+  WORST_FIRST.indexOf(a) - WORST_FIRST.indexOf(b);
+
+/**
+ * How a village stands for a stock. An empty shelf of what it neither keeps (no threshold) nor
+ * uses is no shortage: calling it one would hide the real ones.
+ */
+export function needHealth(stock: NetworkVillage['stocks'][number]): StockHealth {
+  const wanted = stock.minThreshold != null || stock.netFlowPerHour < 0;
+  return wanted || stock.available > 0 ? stockHealth(stock) : 'none';
+}
+
+/** A village is as well as its worst stock; `resource` looks at that one only. */
+export function villageHealth(village: NetworkVillage, resource?: string): StockHealth {
+  return village.stocks
+    .filter((stock) => !resource || stock.resourceId === resource)
+    .map(needHealth)
+    .reduce<StockHealth>((worst, h) => (compareHealth(h, worst) < 0 ? h : worst), 'none');
+}
+
+/** What each NPC client says its NPC is doing (`GET /api/npc/remote-npcs`). */
+export type NpcStates = ReadonlyMap<string, string | null>;
+/** States in which an NPC goes from one place to another. */
+const ON_THE_MOVE = /walk|going|driv|travel|deliver|patrol/;
+
+export function buildMarks(
+  map: BodyMapResponse | undefined,
+  network: Network | undefined,
+  npcs: NpcStates,
+  resource?: string,
+): Mark[] {
+  const simulated = new Map(network?.villages.map((v) => [v.id, v]));
+  return [...(map?.points ?? []), ...(map?.inOrbit ?? [])].map((point) => {
+    const village = simulated.get(point.object_uuid);
+    const isNpc = point.npc === true || npcs.has(point.object_uuid);
+    const kind =
+      point.object_type === 'player'
+        ? isNpc
+          ? 'npc'
+          : 'player'
+        : (KIND_OF_TYPE[point.object_type] ?? 'object');
+    return {
+      id: point.object_uuid,
+      kind,
+      objectType: point.object_type,
+      name: village?.name ?? point.name,
+      at: directionOf(point.lat, point.lon),
+      ...(village ? { health: villageHealth(village, resource) } : {}),
+      ...(kind === 'npc'
+        ? {
+            live: npcs.has(point.object_uuid),
+            walking: ON_THE_MOVE.test(npcs.get(point.object_uuid) ?? ''),
+          }
+        : {}),
+    } satisfies Mark;
+  });
+}
+
+/** Metres between two places of a body, along the ground. */
+export const groundDistance = (a: V, b: V, radius: number) =>
+  2 * radius * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
+
+export function nearest(marks: readonly Mark[], at: V, radius: number) {
+  let best: { mark: Mark; distance: number } | null = null;
+  for (const mark of marks) {
+    const distance = groundDistance(mark.at, at, radius);
+    if (!best || distance < best.distance) best = { mark, distance };
+  }
+  return best;
+}

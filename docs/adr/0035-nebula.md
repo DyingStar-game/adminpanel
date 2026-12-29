@@ -1,0 +1,112 @@
+# 0035. Nebula: the panel as a map one acts on
+
+- **Status:** Proposed (work started at the maintainer's request, 2026-12-29)
+- **Date:** 2026-12-29
+- **Deciders:** maintainer
+- **Scope:** Frontend (`apps/nebula`), BFF (static files, one flag on the body map)
+- **Builds on:** [ADR 0010](./0010-frontend-stack.md) (stack),
+  [ADR 0014](./0014-atomic-design-shadcn.md) (components),
+  [ADR 0018](./0018-planetary-map.md) (coordinates),
+  [ADR 0023](./0023-keycloak-authentication.md) (permissions),
+  [ADR 0025](./0025-universe-simulation-section.md) (network of villages)
+
+## Context
+
+The panel has a section per service. Running a universe asks other questions: what is going on
+*there*, who lacks what, what can I do about it. The maintainer wants a tool as clear and playful
+as a god game or a simulation game, light, and usable by people who are not developers.
+
+First rule set by the maintainer: **everything the panel does must be possible in Nebula before
+Nebula does anything more.** Second: it stays approachable, clear, playful. Third: life on the map
+(carriers, traders, people) when its cost is low.
+
+## Options considered
+
+1. **Rewrite each section for the map.** Best fit, months of work, and two codes to maintain that
+   drift apart: a law form fixed in one is still broken in the other.
+2. **A map page inside the panel.** Cheap, but the map stays one page among twenty.
+3. **Another shell on the same screens.** The map is the page; the panel's own routes open over it.
+   Full parity from the first day; native sheets then replace screens where the map does better.
+4. For drawing: **Three.js / WebGL** (a real globe, one more large dependency, labels and picking to
+   rewrite), **Leaflet** (flat, no globe, one element per thing), or **one 2D canvas** with an
+   orthographic projection.
+
+## Decision
+
+Option 3, on a 2D canvas.
+
+- **`apps/nebula`** is a second app, served by the same BFF under `/nebula/` (`NEBULA_DIR`): same
+  session, same API, same rights. It takes the panel's generated `routeTree` and replaces the root
+  component and the home page only. The panel knows nothing of Nebula (lint rule).
+- **Six subjects** (territory, economy, NPCs, players, nature, objects), one at a time. Each
+  colours the map, lists at most fifty things, the most pressing first, and holds the panel's
+  screens of its field (`lib/subjects.ts`). **`parity.test.ts` fails when a panel route is under no
+  subject.**
+- **Territory holds politics and laws; corporations are economic.** Every level of `social`
+  (commune, agglomeration, department, region, country, federation) is read from its contract, none
+  is assumed: levels may be skipped, an entity may stand alone. The map paints who holds the
+  villages at the level that suits the zoom, or at a chosen one. No border exists in any service:
+  the paint is drawn around villages, and says so. An entity can be attached to any higher level.
+- **One sheet per thing**, always the same shape: a name, one sentence, three figures at most, one
+  main action. An action that cuts, stops or deletes says its effect before the second click.
+- **A resource has its chain** (`lib/chain.ts`): dug, in stock, to carry, used, with the step where
+  it jams and, for each village that lacks it, why. The causes follow the rules of the simulation's
+  planner, so they say what it will do; a change of those rules must be made here too. Nobody knows
+  whether a mission offered has been taken: Nebula says "offered", not "on its way".
+- **One projection** from the globe to the street, north up and east as on the panel's map. Nothing
+  is written for a given system or planet.
+- **Simulated life is a drawing, and says so.** Dots follow what the simulation holds: open orders,
+  routes, population. No service knows where a given truck is, and saved positions do not move, so
+  Nebula never pretends to show it. The dots stop when the simulation is paused, can be switched
+  off, and start off for people who ask their system for less motion.
+- **A shortage is something asked for and missing.** An empty shelf without threshold nor
+  consumption is not one: on the dev data, the 53 villages shown "out of stock" were all that,
+  and hid the 54 really running low on ore.
+- **Scale**: things close together are one sign with a count; heavy types are read for the Objects
+  subject only; drawing stops when nothing moves.
+
+## Consequences
+
+- A screen added to the panel is in Nebula once its subject is chosen.
+- Nebula depends on the panel's internals through `@/`: a refactor there is typechecked here.
+- The panel's screens keep their own look in the drawer until a sheet replaces them.
+- Computers only (from 1000 px wide), as the panel.
+- Next, once parity is accepted: what the panel cannot do (history and convoys of
+  `universesimulator`'s population engine, several people at once, versions of a decision).
+
+### The dock and heat (2026-12-29)
+
+The subjects sit at the bottom, each an icon over its name. What the chosen one offers stands in a
+row of icons right above: first what the map shows, then the panel's screens. The list on the left
+only lists.
+
+Over the economy, the map can be warmed by shortages (the worst stock of each village) or by
+transport (the mass ordered and not delivered, along roads and around mines). It is computed in the
+browser from the network already read, for all resources or the one looked at. Life is still
+meanwhile, so that its dots are not read as heat.
+
+A resource is raw or refined by the simulator's `refinedFrom`: a refined one is never shown as dug.
+
+### The ground, the towns and the weather (2026-12-29)
+
+What the map draws is the game's own data, made simple: plain solids and matte colours, calm enough
+that signs and names stay in front. Every new thing drawn follows that look.
+
+- **Ground**: heights, rock zones and roads come from the tile service the game streams its planets
+  from, relayed by the BFF (`TERRAIN_URL`). Rock colours are generated from the game's catalogue. A body without tiles is a plain ball.
+- **Towns**: from 9 m a pixel, `GET /api/bodies/:uuid/around` gives what stands around a village, and
+  each building is drawn from a kit generated from the game's scenes
+  (`make game-sync`): a new building needs no code. The camera
+  leans as it comes close, and the right button turns it. People in the streets are as many as the
+  simulation says; where they walk is a drawing.
+- **Weather**: read from the game's weather service (`WEATHER_URL`) on a 5° grid; where that service
+  runs its full model of the air, the game follows it and so does the map. The panel never changes
+  the weather itself: it calls a wall of dust on a village, the object the game's admin wheel makes.
+- **What is copied from the game is generated**, never typed: `make game-sync` reads its files
+  again, says what changed and writes it; a step stops when the game works differently from what
+  the code expects. The ground, the weather, the buildings standing and their places are read live
+  and need nothing.
+- **Layers** (shortages, transport, weather, temperature) are entries of a subject in
+  `lib/subjects.ts`; the dock, the store and the legends know none of them by name.
+- Services read without a token go through `lib/openService.ts` in the BFF, and what everybody
+  shares for a while through `lib/kept.ts`.

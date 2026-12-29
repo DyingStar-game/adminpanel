@@ -35,6 +35,10 @@ services:
       # Their `law` (ADR 0034): give a reachable address, e.g. a `kubectl port-forward`; unset, the
       # Laws section is hidden.
       LAW_URL: ${LAW_URL:-}
+      # The game's tile service (ADR 0035): the relief of Nebula's bodies; unset, plain discs.
+      TERRAIN_URL: ${TERRAIN_URL:-}
+      # The game's weather (ADR 0035); unset, Nebula has none.
+      WEATHER_URL: ${WEATHER_URL:-}
       # Their `mission`, likewise (its catalogue needs svc-admin).
       MISSION_URL: http://services.dyingstar.local:${TRAEFIK_NODE_PORT:-31085}/mission
       # Their `inventory`, likewise: the POIs of a mission's objectives (ADR 0026).

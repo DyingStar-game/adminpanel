@@ -21,6 +21,7 @@ repository:
 | `law` | Laws of the powers: writing them (form drawn from the service's catalogue), trying them, putting them in force, their history and figures; offences and pardons; authorizations (ADR 0034) | `LAW_URL` |
 | `mission` | The mission catalogue, every status, a mission's page and cancelling one (ADR 0026–0028; needs `svc-admin`) | `MISSION_URL` |
 | `inventory` | The names of a mission's places, its POIs (ADR 0026); a discoverer's POI renamed with the approved name (ADR 0032; needs `svc-admin`) | `INVENTORY_URL` |
+| Tile service | The heights, rock zones and roads the game streams its ground from, relayed for the ground of Nebula's bodies; read only (ADR 0035) | `TERRAIN_URL`, `TERRAIN_CHANNEL` |
 | Keycloak | Sign-in and roles; the `svc-admin` service account for the services' internal APIs | `OIDC_*`, `SVC_ADMIN_*` |
 | GitHub | Object type definitions (`*_def.json` of `horizonserver`), with a bundled fallback | `DEFINITIONS_*` |
 
@@ -110,6 +111,9 @@ Every route, with its permission: [docs/bff-api.md](./docs/bff-api.md).
   (ADR 0008), planetary map (ADR 0018), import (ADR 0004, 0019).
 - **Service views**: moderation, players, organisations, economy, simulation, NPCs, laws; shown when the service is
   listed by `GET /api/panel` and the person may see them.
+- **Nebula** (`apps/nebula`, ADR 0035): the same panel as a game map, under `/nebula/`. The map is
+  the page; the panel's own routes open over it in a drawer. It imports the panel's code (`@/…`,
+  its own is `~/…`), never the other way round.
 
 ## Tests
 

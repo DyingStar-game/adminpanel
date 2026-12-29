@@ -9,3 +9,8 @@ docs/design
 # Documentation is formatted by hand (ADR tables); legacy deploy files are rewritten in step 10.
 *.md
 deploy
+# Generated from the game's files (`make game-sync`).
+apps/nebula/src/village/kit.json
+apps/nebula/src/lib/rocks.json
+apps/nebula/src/lib/mapColors.json
+apps/bff/src/services/dustWall.json

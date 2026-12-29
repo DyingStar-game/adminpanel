@@ -1,0 +1,369 @@
+import {
+  ActivityIcon,
+  BanIcon,
+  Building2Icon,
+  ClipboardListIcon,
+  CoinsIcon,
+  ContactIcon,
+  FilePlusIcon,
+  FileUpIcon,
+  FlagIcon,
+  GaugeIcon,
+  GavelIcon,
+  HammerIcon,
+  KeyRoundIcon,
+  ListTreeIcon,
+  MapIcon,
+  MapPinnedIcon,
+  MessageSquareWarningIcon,
+  OrbitIcon,
+  PackagePlusIcon,
+  PackageXIcon,
+  PickaxeIcon,
+  PiggyBankIcon,
+  ScaleIcon,
+  ShieldIcon,
+  SquareDashedIcon,
+  StampIcon,
+  TagIcon,
+  ThermometerIcon,
+  TruckIcon,
+  UserSearchIcon,
+  WarehouseIcon,
+  WaypointsIcon,
+  WindIcon,
+  BotIcon,
+  BoxesIcon,
+  ChartCandlestickIcon,
+  LandmarkIcon,
+  PawPrintIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import type { LinkProps } from '@tanstack/react-router';
+import type { Permission } from '@dyingstar-admin/schemas';
+import type { HeatId } from './heat';
+import type { SkyId } from './weather';
+import type { MarkKind } from './marks';
+import type { NebulaKey } from '~/i18n';
+
+export const SUBJECT_IDS = [
+  'territory',
+  'economy',
+  'npcs',
+  'players',
+  'nature',
+  'objects',
+] as const;
+export type SubjectId = (typeof SUBJECT_IDS)[number];
+
+/** What a tool or a subject asks for: a service this panel has, a right this account holds. */
+export interface Access {
+  service: string;
+  permission: Permission;
+}
+
+/** A screen of the panel, opened over the map. */
+export interface Tool extends Access {
+  label: NebulaKey;
+  icon: LucideIcon;
+  to: NonNullable<LinkProps['to']>;
+  /** Search of the route; `body` stands for the body on screen. */
+  search?: (body: string | undefined) => Record<string, unknown>;
+  /** The route is the body's own (`/map/$uuid`). */
+  ofBody?: boolean;
+}
+
+export type LayerId = HeatId | SkyId;
+
+/** What a subject may lay over its map, one at a time. */
+export interface Layer extends Access {
+  id: LayerId;
+  label: NebulaKey;
+  icon: LucideIcon;
+}
+
+export interface Subject extends Access {
+  id: SubjectId;
+  icon: LucideIcon;
+  /** What it puts forward on the map; villages stay behind everything, as landmarks. */
+  marks: readonly MarkKind[];
+  routes: 'plain' | 'strong' | null;
+  tools: readonly Tool[];
+  layers?: readonly Layer[];
+  /** The layer it opens with; none unless said. */
+  layer?: LayerId;
+}
+
+const persistence: Access = { service: 'persistence', permission: 'persistence.read' };
+const simulation: Access = { service: 'universesimulator', permission: 'simulation.view' };
+const npc: Access = { service: 'npc', permission: 'npc.view' };
+const social: Access = { service: 'social', permission: 'social.moderate' };
+const economy: Access = { service: 'economie', permission: 'economie.dashboard' };
+const law: Access = { service: 'law', permission: 'law.write' };
+const weather: Access = { service: 'weather', permission: 'persistence.read' };
+const mission: Access = { service: 'mission', permission: 'mission.read' };
+
+/**
+ * The subjects of the map (ADR 0035), each a question one asks rather than a service, and every
+ * screen of the admin panel under the one it belongs to: `parity.test.ts` refuses a panel route no subject leads to. A new subject or
+ * screen is an entry here; nothing else knows the list.
+ */
+export const SUBJECTS: readonly Subject[] = [
+  {
+    id: 'territory',
+    icon: LandmarkIcon,
+    ...simulation,
+    marks: ['village'],
+    routes: 'plain',
+    tools: [
+      {
+        ...social,
+        label: 'tools.politics',
+        icon: MapIcon,
+        to: '/organisations',
+        search: () => ({ tab: 'politics', q: '', page: 1 }),
+      },
+      {
+        ...law,
+        label: 'tools.laws',
+        icon: ScaleIcon,
+        to: '/laws',
+        search: () => ({ tab: 'laws', page: 1 }),
+      },
+      { ...law, label: 'tools.newLaw', icon: FilePlusIcon, to: '/laws/new' },
+      {
+        ...law,
+        label: 'tools.offences',
+        icon: GavelIcon,
+        to: '/laws',
+        search: () => ({ tab: 'offences', page: 1 }),
+      },
+      {
+        ...law,
+        label: 'tools.zones',
+        icon: SquareDashedIcon,
+        to: '/laws',
+        search: () => ({ tab: 'zones', page: 1 }),
+      },
+      {
+        ...law,
+        label: 'tools.authorizations',
+        icon: StampIcon,
+        to: '/laws',
+        search: () => ({ tab: 'authorizations', page: 1 }),
+      },
+      { ...law, label: 'tools.importLaws', icon: FileUpIcon, to: '/laws/import' },
+    ],
+  },
+  {
+    id: 'economy',
+    icon: ChartCandlestickIcon,
+    ...simulation,
+    marks: ['village', 'depot', 'mine', 'vehicle'],
+    routes: 'strong',
+    layers: [
+      { ...simulation, id: 'shortage', label: 'heat.shortage', icon: PackageXIcon },
+      { ...simulation, id: 'transport', label: 'heat.transport', icon: TruckIcon },
+    ],
+    tools: [
+      {
+        ...simulation,
+        label: 'tools.stocks',
+        icon: WarehouseIcon,
+        to: '/simulation',
+        search: tab('stocks'),
+      },
+      {
+        ...simulation,
+        label: 'tools.orders',
+        icon: ClipboardListIcon,
+        to: '/simulation',
+        search: tab('orders'),
+      },
+      {
+        ...mission,
+        label: 'tools.missions',
+        icon: FlagIcon,
+        to: '/missions',
+        search: () => ({ page: 1 }),
+      },
+      {
+        ...simulation,
+        label: 'tools.prices',
+        icon: TagIcon,
+        to: '/simulation',
+        search: tab('prices'),
+      },
+      {
+        ...economy,
+        label: 'tools.economy',
+        icon: CoinsIcon,
+        to: '/economy',
+        search: () => ({ days: 30 }),
+      },
+      {
+        ...social,
+        label: 'tools.corporations',
+        icon: Building2Icon,
+        to: '/organisations',
+        search: () => ({ tab: 'corporations', q: '', page: 1 }),
+      },
+      {
+        ...simulation,
+        label: 'tools.treasury',
+        icon: PiggyBankIcon,
+        to: '/simulation',
+        search: tab('treasury'),
+      },
+      {
+        ...simulation,
+        label: 'tools.network',
+        icon: WaypointsIcon,
+        to: '/simulation',
+        search: tab('network'),
+      },
+      {
+        ...simulation,
+        label: 'tools.world',
+        icon: PickaxeIcon,
+        to: '/simulation',
+        search: tab('world'),
+      },
+      {
+        ...simulation,
+        label: 'tools.engine',
+        icon: GaugeIcon,
+        to: '/simulation',
+        search: tab('overview'),
+      },
+    ],
+  },
+  {
+    id: 'npcs',
+    icon: BotIcon,
+    ...npc,
+    marks: ['npc'],
+    routes: 'plain',
+    tools: [
+      {
+        ...npc,
+        label: 'tools.roster',
+        icon: ContactIcon,
+        to: '/npcs',
+        search: () => ({ tab: 'roster', page: 1 }),
+      },
+      {
+        ...npc,
+        label: 'tools.npcActivity',
+        icon: ActivityIcon,
+        to: '/npcs',
+        search: () => ({ tab: 'activity', page: 1 }),
+      },
+      {
+        ...npc,
+        label: 'tools.tokens',
+        icon: KeyRoundIcon,
+        to: '/npcs',
+        search: () => ({ tab: 'tokens', page: 1 }),
+      },
+    ],
+  },
+  {
+    id: 'players',
+    icon: UsersIcon,
+    ...social,
+    marks: ['player'],
+    routes: 'plain',
+    tools: [
+      {
+        ...social,
+        label: 'tools.players',
+        icon: UserSearchIcon,
+        to: '/players',
+        search: () => ({ q: '', page: 1 }),
+      },
+      {
+        ...social,
+        label: 'tools.reports',
+        icon: MessageSquareWarningIcon,
+        to: '/moderation',
+        search: tab('reports'),
+      },
+      {
+        ...social,
+        label: 'tools.sanctions',
+        icon: BanIcon,
+        to: '/moderation',
+        search: tab('sanctions'),
+      },
+      {
+        ...social,
+        label: 'tools.moderation',
+        icon: ShieldIcon,
+        to: '/moderation',
+        search: tab('overview'),
+      },
+      {
+        ...persistence,
+        label: 'tools.placeNames',
+        icon: MapPinnedIcon,
+        to: '/exploration/names',
+        search: () => ({ status: 'pending', page: 1 }),
+      },
+    ],
+  },
+  {
+    id: 'nature',
+    icon: PawPrintIcon,
+    ...persistence,
+    marks: ['herd', 'storm'],
+    routes: 'plain',
+    layers: [
+      { ...weather, id: 'weather', label: 'weather.weather', icon: WindIcon },
+      { ...weather, id: 'temperature', label: 'weather.temperature', icon: ThermometerIcon },
+    ],
+    layer: 'weather',
+    // Its herds are in its list; the explorer has no type for them yet.
+    tools: [],
+  },
+  {
+    id: 'objects',
+    icon: BoxesIcon,
+    ...persistence,
+    marks: ['object', 'station', 'vehicle', 'depot', 'mine'],
+    routes: null,
+    tools: [
+      {
+        ...persistence,
+        label: 'tools.explorer',
+        icon: ListTreeIcon,
+        to: '/explorer',
+        search: (body) => ({ parent: body ?? '', scope: 'level', page: 1 }),
+      },
+      { ...persistence, label: 'tools.build', icon: HammerIcon, to: '/map/$uuid', ofBody: true },
+      {
+        ...persistence,
+        label: 'tools.orbit',
+        icon: OrbitIcon,
+        to: '/orbit/$uuid',
+        ofBody: true,
+      },
+      {
+        service: 'persistence',
+        permission: 'persistence.write',
+        label: 'tools.importObjects',
+        icon: PackagePlusIcon,
+        to: '/import',
+        search: (body) => (body ? { parent: body } : {}),
+      },
+    ],
+  },
+];
+
+export const subjectOf = (id: SubjectId): Subject =>
+  SUBJECTS.find((s) => s.id === id) ?? (SUBJECTS[0] as Subject);
+
+function tab(name: string) {
+  return () => ({ tab: name });
+}
