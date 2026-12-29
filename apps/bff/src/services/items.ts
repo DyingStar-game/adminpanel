@@ -5,7 +5,6 @@ import {
   isParentAlias,
   resolveParentAliases,
   UuidSchema,
-  Vec3Schema,
   EditConflictDetailsSchema,
   ErrorCode,
   MAP_PLACED_THROUGH_PARENT,
@@ -38,7 +37,6 @@ import { mergeEdit, type EditRequest } from './merge';
 export const MAX_ANCESTOR_DEPTH = 32;
 /** Below this many UUIDs, existence is checked item by item instead of a full scan. */
 const EXISTS_DIRECT_LOOKUP_MAX = 50;
-const VILLAGE = 'poi_village';
 const SCAN_PAGE_SIZE = 10_000;
 /** Lifetime of the known scenes list (one full scan per refresh). */
 const SCENES_TTL_MS = 5 * 60 * 1000;
@@ -625,15 +623,6 @@ export function createItemsService({ client, definitions, readCacheTtlMs }: Item
       countCache.clear();
       snapshots.clear();
       typeSamples.clear();
-    },
-
-    /** Every village on a body, whether the simulation runs it or not, from its map's listing. */
-    async villages(uuid: string): Promise<{ id: string; x: number; y: number; z: number }[]> {
-      const children = await snapshot(`children:${uuid}`, () => listAll({ parent_id: uuid }));
-      return children.flatMap(({ object_type, object_uuid: id, object_data }) => {
-        const place = Vec3Schema.safeParse(object_data.position);
-        return object_type === VILLAGE && place.success ? [{ id, ...place.data }] : [];
-      });
     },
 
     /**

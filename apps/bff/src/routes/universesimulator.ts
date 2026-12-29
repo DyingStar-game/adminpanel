@@ -44,22 +44,16 @@ import {
   UuidSchema,
   type SimulationMapPosition,
   type SimulationNetworkExtras,
-  type SimulationWaysResponse,
 } from '@dyingstar-admin/schemas';
 import { requirePermission, type SessionContext } from '../auth/auth';
-import type { TerrainClient } from '../clients/terrain';
 import type { UniversesimulatorClient } from '../clients/universesimulator';
 import { ApiError } from '../lib/errors';
 import { fromQuery, validate } from '../lib/validate';
 import { projectOnFrame, type BodyFrame } from '../services/bodyMap';
 import type { ItemsService } from '../services/items';
-import { createWays } from '../services/ways';
 
 /** `?body=`: the persistence UUID of the planet whose map frame places the villages. */
 const NetworkQuery = zGetNetworkQuery.extend({ body: UuidSchema.optional() });
-
-/** `?ground=`: the body, as the terrain names it; `?body=`: its persistence UUID. */
-const WaysQuery = z.object({ ground: z.string().min(1), body: UuidSchema.optional() });
 
 /** `?try=`: what a forecast tries, as JSON. A read, so a GET: the record of writes stays one of writes. */
 const ForecastQuery = z.object({
@@ -145,9 +139,7 @@ async function locate(
 export function universesimulatorRoutes(
   simulation: UniversesimulatorClient,
   items: ItemsService | undefined,
-  terrain: TerrainClient | undefined,
 ) {
-  const ways = terrain && createWays(terrain);
   const token = (session: SessionContext['Variables']['session'] | undefined) =>
     session?.tokens.accessToken;
   const manage = requirePermission('simulation.manage');
@@ -162,21 +154,7 @@ export function universesimulatorRoutes(
         const network = await simulation.network(token(c.var.session), query);
         return c.json({ ...network, ...(await locate(network.villages, body, items)) });
       })
-      .get('/ways', validate('query', WaysQuery), async (c) => {
-        const { ground, body } = c.req.valid('query');
-        if (!ways) return c.json<SimulationWaysResponse>({ ways: null });
-        const [network, others] = await Promise.all([
-          simulation.network(token(c.var.session), {}),
-          // Without them fewer roads join up: no reason to show none.
-          body && items
-            ? items.villages(body).catch((error: unknown) => {
-                console.error('villages the roads go through:', error);
-                return [];
-              })
-            : [],
-        ]);
-        return c.json<SimulationWaysResponse>({ ways: await ways(ground, network, others) });
-      })
+      .get('/roads', async (c) => c.json(await simulation.roads(token(c.var.session))))
       .get('/villages', validate('query', fromQuery(zListVillagesQuery)), async (c) =>
         c.json(await simulation.villages(token(c.var.session), c.req.valid('query'))),
       )

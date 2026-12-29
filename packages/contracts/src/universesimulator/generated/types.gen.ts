@@ -209,6 +209,9 @@ export type TravelRoute = {
   id: Uuid;
   fromVillageId: Uuid;
   toVillageId: Uuid;
+  /**
+   * By the road of the game, or in a straight line where it has none; as written for an admin route
+   */
   distanceM: number;
   cost: number;
   bidirectional: boolean;
@@ -217,6 +220,22 @@ export type TravelRoute = {
    * Created by the import and recomputed by it (nearest neighbours); false for an admin route, never removed by the import
    */
   auto?: boolean;
+};
+
+export type Roads = {
+  /**
+   * Null when nothing is known of the roads; a route missing from the list has none
+   */
+  ways: Array<Road> | null;
+};
+
+export type Road = {
+  routeId: Uuid;
+  metres: number;
+  /**
+   * lat, lon, lat, lon… in degrees, from the route's first village to its second
+   */
+  line: Array<number>;
 };
 
 export type TravelRouteInput = {
@@ -913,6 +932,10 @@ export type ImportReport = {
   capacities: number;
   mineralSources: number;
   routesCreated: number;
+  /**
+   * Automatic routes that follow a road of the game (ADR 0025); the others are straight lines
+   */
+  roads?: number;
   initialStocksApplied: number;
   minted: number;
   /**
@@ -1764,6 +1787,27 @@ export type GetNetworkResponses = {
 };
 
 export type GetNetworkResponse = GetNetworkResponses[keyof GetNetworkResponses];
+
+export type GetRoadsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Federation id (default the first one)
+     */
+    federation?: string;
+  };
+  url: '/api/admin/roads';
+};
+
+export type GetRoadsResponses = {
+  /**
+   * Roads
+   */
+  200: Roads;
+};
+
+export type GetRoadsResponse = GetRoadsResponses[keyof GetRoadsResponses];
 
 export type GetStockHistoryData = {
   body?: never;

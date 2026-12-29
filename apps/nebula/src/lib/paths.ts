@@ -1,4 +1,5 @@
-import { directionOf, type SimulationWay, type V } from '@dyingstar-admin/schemas';
+import type { Road } from '@dyingstar-admin/contracts/universesimulator';
+import { directionOf, type V } from '@dyingstar-admin/schemas';
 import { groundDistance, type Mark, type Network } from './marks';
 
 /** A line over the ground, one walks along it from 0 to 1. */
@@ -48,7 +49,7 @@ export function networkPaths(
   network: Network | undefined,
   marks: readonly Mark[],
   /** Null when the game's roads are not known. */
-  ways: readonly SimulationWay[] | null,
+  ways: readonly Road[] | null,
   radius: number,
 ): Paths {
   const at = new Map(marks.map((m) => [m.id, m.at]));

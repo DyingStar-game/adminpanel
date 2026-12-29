@@ -16,6 +16,7 @@ import type {
   Simulation,
   StockHistory,
   TickReport,
+  Road,
   TravelRoute,
   Village,
   VillagePolicy,
@@ -106,6 +107,8 @@ export interface UniversesimulatorDataset {
   villages: Village[];
   warehouses: Warehouse[];
   routes: TravelRoute[];
+  /** Nothing is known of the roads without it. */
+  roads?: Road[];
   policies: VillagePolicy[];
   capacities: WarehouseCapacity[];
   levels: WarehouseLevel[];
@@ -887,6 +890,10 @@ export function createUniversesimulatorMock(
         activeMissions: published.length,
         alerts,
       });
+    }),
+    http.get(`${admin}/roads`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ ways: data.roads ?? null });
     }),
     http.get(`${admin}/network`, ({ request }) => {
       seen(request);

@@ -42,7 +42,7 @@ export function NebulaShell() {
   const can = useCan();
   const { bodies, ready, failed } = useBodies();
   const body = bodies.find((b) => b.id === bodyId);
-  const world = useWorld(bodyId, body);
+  const world = useWorld(bodyId);
   const { attention, total } = useAttention(world.network);
   const simulation = useSimulationState(
     access({ service: 'universesimulator', permission: 'simulation.view' }),

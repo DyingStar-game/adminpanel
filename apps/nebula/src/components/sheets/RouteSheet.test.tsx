@@ -46,6 +46,11 @@ it('only shows it to who may not manage', async () => {
 
 it('says which road of the game it follows, or that there is none', async () => {
   const ways = [{ routeId: 'r1', metres: 23_400, line: [0, 0, 0, 1] }];
+  const by = renderNebula(
+    <RouteSheet route={{ ...route, distanceM: 23_400.4 }} world={{ ...linked, ways }} />,
+  );
+  expect(await screen.findByText(/^23.* km by road/)).toBeInTheDocument();
+  by.unmount();
   const { unmount } = renderNebula(<RouteSheet route={route} world={{ ...linked, ways }} />);
   expect(await screen.findByText(/road of the game is 23.* km long/)).toBeInTheDocument();
   unmount();

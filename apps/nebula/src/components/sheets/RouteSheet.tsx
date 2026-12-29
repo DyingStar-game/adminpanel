@@ -12,6 +12,9 @@ import { useView } from '~/stores/view';
 import { ConfirmButton } from '../ConfirmButton';
 import { Sheet } from './Sheet';
 
+/** Two lengths this close are the same one. */
+const SAME_METRES = 50;
+
 /** A route between two villages: what goes along it, and cutting it. */
 export function RouteSheet({ route, world }: { route: Network['routes'][number]; world: World }) {
   const { n, locale } = useNebulaText();
@@ -26,18 +29,23 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
     (l) => l.fromVillageId && ends.includes(l.fromVillageId) && ends.includes(l.toVillageId),
   ).length;
   const way = world.ways?.find((w) => w.routeId === route.id);
-  // Nothing is said of the roads while they are not known.
-  const road = way
-    ? n('route.road', { distance: formatDistance(way.metres, locale) })
-    : world.ways && route.active
-      ? n('route.noRoad')
-      : '';
+  // An admin may have written another length than the road's.
+  const byRoad = way && Math.abs(way.metres - route.distanceM) < SAME_METRES;
+  const lengths = [
+    n(byRoad ? 'route.byRoad' : 'route.sentence', {
+      distance: formatDistance(route.distanceM, locale),
+    }),
+    way && !byRoad && n('route.road', { distance: formatDistance(way.metres, locale) }),
+    // Nothing is said of the roads while they are not known.
+    !way && world.ways && route.active && n('route.noRoad'),
+    `${n('route.carried', { count: carried })}.`,
+  ];
   return (
     <>
       <Sheet
         kind={n('kinds.route')}
         title={n('route.title', { from: name(ends[0] ?? ''), to: name(ends[1] ?? '') })}
-        sentence={`${n('route.sentence', { distance: formatDistance(route.distanceM, locale) })} ${n('route.carried', { count: carried })}. ${road}`.trim()}
+        sentence={lengths.filter(Boolean).join(' ')}
         actions={ends.map((id) => (
           <Button
             key={id}

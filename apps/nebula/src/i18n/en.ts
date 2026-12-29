@@ -410,6 +410,7 @@ export const en = {
   },
   route: {
     title: '{{from}} – {{to}}',
+    byRoad: '{{distance}} by road.',
     sentence: 'The simulation counts {{distance}}.',
     road: 'The road of the game is {{distance}} long.',
     noRoad: 'No road of the game joins them.',

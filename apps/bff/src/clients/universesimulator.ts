@@ -14,6 +14,7 @@ import {
   zGetPriceHistoryResponse,
   zGetSimulationResponse,
   zGetStockHistoryResponse,
+  zGetRoadsResponse,
   zGetVillageResponse,
   zGetWarehouseResponse,
   zImportWorldResponse,
@@ -78,6 +79,8 @@ export function createUniversesimulatorClient({
       get(token, admin('/dashboard'), zGetDashboardResponse, query),
     /** Villages (positions, aggregated stocks, warehouses), routes, active legs. */
     network: (token: Token, query: Query) => get(token, admin('/network'), zRefiningNetwork, query),
+    /** The road of the game each active route follows; `ways: null` when none are known. */
+    roads: (token: Token) => get(token, admin('/roads'), zGetRoadsResponse),
     /** Villages with their aggregated stocks and warehouse counts. */
     villages: (token: Token, query: Query) =>
       get(token, admin('/villages'), zListVillagesResponse, query),

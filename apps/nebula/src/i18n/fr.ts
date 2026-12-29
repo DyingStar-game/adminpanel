@@ -420,6 +420,7 @@ export const fr: typeof en = {
   },
   route: {
     title: '{{from}} – {{to}}',
+    byRoad: '{{distance}} par la route.',
     sentence: 'La simulation compte {{distance}}.',
     road: 'La route du jeu fait {{distance}}.',
     noRoad: 'Aucune route du jeu ne les relie.',

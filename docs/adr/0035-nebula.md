@@ -59,10 +59,9 @@ Option 3, on a 2D canvas.
   routes, population. No service knows where a given truck is, and saved positions do not move, so
   Nebula never pretends to show it. The dots stop when the simulation is paused, can be switched
   off, and start off for people who ask their system for less motion.
-- **Links follow the roads of the game.** The simulator joins neighbouring villages by straight
-  lines and knows no road. The BFF finds the shortest way along the game's roads (`lib/roadNetwork.ts`),
-  every village of the game being a crossroads, and goods move along it. Where there is none, or only one three times
-  longer than the straight line, the link is dotted. The simulation's own distances are untouched.
+- **Links follow the roads of the game.** The simulator finds the shortest way along them between
+  linked villages, and counts its distances by it (its ADR 0025); the map draws the same line
+  (`lib/paths.ts`) and goods move along it. A link without a road is straight, and dotted.
 - **A shortage is something asked for and missing.** An empty shelf without threshold nor
   consumption is not one: on the dev data, the 53 villages shown "out of stock" were all that,
   and hid the 54 really running low on ore.

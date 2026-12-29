@@ -182,6 +182,16 @@ export const zTravelRoute = z.object({
   auto: z.boolean().optional(),
 });
 
+export const zRoad = z.object({
+  routeId: zUuid,
+  metres: z.number(),
+  line: z.array(z.number()),
+});
+
+export const zRoads = z.object({
+  ways: z.array(zRoad).nullable(),
+});
+
 export const zTravelRouteInput = z.object({
   fromVillageId: zUuid,
   toVillageId: zUuid,
@@ -818,6 +828,7 @@ export const zImportReport = z.object({
   capacities: z.int(),
   mineralSources: z.int(),
   routesCreated: z.int(),
+  roads: z.int().optional(),
   initialStocksApplied: z.int(),
   minted: z.int(),
   routesRemoved: z.int().optional(),
@@ -1303,6 +1314,18 @@ export const zGetNetworkQuery = z.object({
  * Network
  */
 export const zGetNetworkResponse = zNetwork;
+
+export const zGetRoadsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+});
+
+/**
+ * Roads
+ */
+export const zGetRoadsResponse = zRoads;
 
 export const zGetStockHistoryQuery = z.object({
   village: zUuid.optional(),
