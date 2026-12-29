@@ -1,6 +1,6 @@
 import { latLonOf } from '@dyingstar-admin/schemas';
 import { useCan } from '@/hooks/useCan';
-import { useDustWalls, useWeather } from '~/hooks/useWeather';
+import { useCallOffWall, useWeather } from '~/hooks/useWeather';
 import { useNebulaText } from '~/i18n';
 import type { Body } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
@@ -14,7 +14,7 @@ export function VillageWeather({ mark, body }: { mark: Mark; body: Body }) {
   const { n, locale } = useNebulaText();
   const can = useCan();
   const { data: weather } = useWeather(body.id);
-  const { callOff } = useDustWalls(body.id);
+  const callOff = useCallOffWall(body.id);
   if (!weather?.grid) return null;
   const { lat, lon } = latLonOf(mark.at);
   const air = airAt(weather.grid, lat, lon);
@@ -40,7 +40,7 @@ export function VillageWeather({ mark, body }: { mark: Mark; body: Body }) {
         })}
       </p>
       {coming && (
-        <p role="status" className="text-sm text-warning">
+        <p role="status" className="text-sm text-amber-400">
           {minutes > 0 ? n('weather.coming', { count: minutes }) : n('weather.here')}
         </p>
       )}

@@ -220,6 +220,11 @@ export const zNewEvent = z.object({
   from: z.int().optional(),
 });
 
+export const zEventRun = z.object({
+  id: zUuid,
+  name: z.string(),
+});
+
 export const zVillageEvent = z.object({
   id: z.string(),
   kind: z.string(),
@@ -234,6 +239,7 @@ export const zVillageEvent = z.object({
     .nullable(),
   subject: zEventText.nullable(),
   planned: zUuid.nullable(),
+  run: zEventRun.nullable(),
 });
 
 /**
@@ -242,6 +248,40 @@ export const zVillageEvent = z.object({
 export const zEvents = z.object({
   kinds: z.array(zEventKind),
   events: z.array(zVillageEvent),
+});
+
+export const zNewRun = z.object({
+  villageId: zUuid,
+  name: z.string().min(1).max(80),
+  events: z
+    .array(
+      z.object({
+        kind: z.string(),
+        from: z.int().optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+export const zScenarioStep = z.object({
+  kind: z.string(),
+  after: z.int().gte(0).lte(2592000),
+});
+
+export const zNewScenario = z.object({
+  name: z.string().min(1).max(80),
+  steps: z.array(zScenarioStep).min(1).max(12),
+});
+
+export const zScenario = z.object({
+  id: zUuid,
+  name: z.string(),
+  steps: z.array(zScenarioStep),
+});
+
+export const zScenarios = z.object({
+  scenarios: z.array(zScenario),
 });
 
 /**
@@ -1430,6 +1470,60 @@ export const zCancelEventPath = z.object({
  * Called off
  */
 export const zCancelEventResponse = z.void();
+
+export const zPlayEventsBody = zNewRun;
+
+/**
+ * Planned
+ */
+export const zPlayEventsResponse = z.array(zVillageEvent);
+
+export const zStopEventsPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zStopEventsResponse = z.void();
+
+/**
+ * Scenarios
+ */
+export const zListScenariosResponse = zScenarios;
+
+export const zCreateScenarioBody = zNewScenario;
+
+/**
+ * Written
+ */
+export const zCreateScenarioResponse = zScenario;
+
+export const zDeleteScenarioPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zDeleteScenarioResponse = z.void();
+
+export const zChangeScenarioBody = zNewScenario;
+
+export const zChangeScenarioPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Changed
+ */
+export const zChangeScenarioResponse = zScenario;
 
 export const zGetPastQuery = z.object({
   federation: z

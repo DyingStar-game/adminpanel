@@ -924,6 +924,10 @@ export function createUniversesimulatorMock(
       seen(request);
       return HttpResponse.json(data.events ?? { kinds: [], events: [] });
     }),
+    http.get(`${admin}/scenarios`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ scenarios: [] });
+    }),
     http.get(`${admin}/past`, ({ request }) => {
       seen(request);
       const village = new URL(request.url).searchParams.get('village');

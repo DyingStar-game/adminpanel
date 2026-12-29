@@ -254,7 +254,7 @@ export type EventText = {
 export type EventKind = {
   id: string;
   /**
-   * What it is about, among a few: `security`, `people`, `technical`; more may come
+   * What it is about, among a few: `nature`, `security`, `people`, `technical`; more may come
    */
   family: string;
   name: EventText;
@@ -325,6 +325,50 @@ export type VillageEvent = {
    * The plan it comes from, to call it off by; null when nobody planned it
    */
   planned: Uuid | null;
+  /**
+   * What it was planned together with; null when it was planned alone, or by nobody
+   */
+  run: EventRun | null;
+};
+
+export type EventRun = {
+  id: Uuid;
+  name: string;
+};
+
+export type NewRun = {
+  villageId: Uuid;
+  name: string;
+  events: Array<{
+    kind: string;
+    /**
+     * As in `NewEvent`
+     */
+    from?: number;
+  }>;
+};
+
+export type ScenarioStep = {
+  kind: string;
+  /**
+   * Seconds after the step before it; after it is played, for the first
+   */
+  after: number;
+};
+
+export type NewScenario = {
+  name: string;
+  steps: Array<ScenarioStep>;
+};
+
+export type Scenario = {
+  id: Uuid;
+  name: string;
+  steps: Array<ScenarioStep>;
+};
+
+export type Scenarios = {
+  scenarios: Array<Scenario>;
 };
 
 export type Past = {
@@ -2022,6 +2066,189 @@ export type CancelEventResponses = {
 };
 
 export type CancelEventResponse = CancelEventResponses[keyof CancelEventResponses];
+
+export type PlayEventsData = {
+  body: NewRun;
+  path?: never;
+  query?: never;
+  url: '/api/admin/event-runs';
+};
+
+export type PlayEventsErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type PlayEventsError = PlayEventsErrors[keyof PlayEventsErrors];
+
+export type PlayEventsResponses = {
+  /**
+   * Planned
+   */
+  201: Array<VillageEvent>;
+};
+
+export type PlayEventsResponse = PlayEventsResponses[keyof PlayEventsResponses];
+
+export type StopEventsData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/event-runs/{id}';
+};
+
+export type StopEventsErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type StopEventsError = StopEventsErrors[keyof StopEventsErrors];
+
+export type StopEventsResponses = {
+  /**
+   * Done
+   */
+  204: void;
+};
+
+export type StopEventsResponse = StopEventsResponses[keyof StopEventsResponses];
+
+export type ListScenariosData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/scenarios';
+};
+
+export type ListScenariosResponses = {
+  /**
+   * Scenarios
+   */
+  200: Scenarios;
+};
+
+export type ListScenariosResponse = ListScenariosResponses[keyof ListScenariosResponses];
+
+export type CreateScenarioData = {
+  body: NewScenario;
+  path?: never;
+  query?: never;
+  url: '/api/admin/scenarios';
+};
+
+export type CreateScenarioErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type CreateScenarioError = CreateScenarioErrors[keyof CreateScenarioErrors];
+
+export type CreateScenarioResponses = {
+  /**
+   * Written
+   */
+  201: Scenario;
+};
+
+export type CreateScenarioResponse = CreateScenarioResponses[keyof CreateScenarioResponses];
+
+export type DeleteScenarioData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/scenarios/{id}';
+};
+
+export type DeleteScenarioErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type DeleteScenarioError = DeleteScenarioErrors[keyof DeleteScenarioErrors];
+
+export type DeleteScenarioResponses = {
+  /**
+   * Done
+   */
+  204: void;
+};
+
+export type DeleteScenarioResponse = DeleteScenarioResponses[keyof DeleteScenarioResponses];
+
+export type ChangeScenarioData = {
+  body: NewScenario;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/scenarios/{id}';
+};
+
+export type ChangeScenarioErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type ChangeScenarioError = ChangeScenarioErrors[keyof ChangeScenarioErrors];
+
+export type ChangeScenarioResponses = {
+  /**
+   * Changed
+   */
+  200: Scenario;
+};
+
+export type ChangeScenarioResponse = ChangeScenarioResponses[keyof ChangeScenarioResponses];
 
 export type GetPastData = {
   body?: never;

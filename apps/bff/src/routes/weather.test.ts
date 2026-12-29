@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DustWallCalledSchema, WeatherSchema } from '@dyingstar-admin/schemas';
+import { WeatherSchema } from '@dyingstar-admin/schemas';
 import { createPersistenceMock, PERSISTENCE_URL } from '@dyingstar-admin/testing';
 import { createApp } from '../app';
 import { createWeatherClient } from '../clients/weather';
@@ -18,6 +18,19 @@ const village = item('poi_village', 'v1', {
   name: 'M0001',
   parent_id: 'p1',
   position: { x: 0, y: 0, z: -RADIUS },
+});
+
+const wall = item('dust_wall', 'w1', {
+  parent_id: 'p1',
+  origin_lon: 90,
+  origin_lat: 1,
+  east: 1,
+  north: 0,
+  speed_m_s: 15,
+  length_m: 20_000,
+  height_m: 1500,
+  born_at: 1000,
+  dies_at: 9e9,
 });
 
 /** A 16-bit grey PNG, each row with another of the format's filters. */
@@ -105,7 +118,7 @@ beforeEach(() => {
 });
 
 function setup() {
-  const persistence = createPersistenceMock([village]);
+  const persistence = createPersistenceMock([village, wall]);
   mswServer.use(...persistence.handlers);
   const app = createApp({
     auth: false,
@@ -120,13 +133,7 @@ function setup() {
   });
   const read = async (uuid = 'p1') =>
     WeatherSchema.parse(await (await app.request(`/api/weather/${uuid}`)).json());
-  const call = (uuid: string, of = 'v1') =>
-    app.request(`/api/weather/${uuid}/dust-walls`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ village: of }),
-    });
-  return { app, read, call };
+  return { app, read };
 }
 
 describe('weather', () => {
@@ -155,40 +162,18 @@ describe('weather', () => {
     expect(await setup().read('m1')).toMatchObject({ grid: null, systems: [], walls: [] });
   });
 
-  it('calls a wall of dust upwind of a village, there in three minutes', async () => {
-    const { read, call } = setup();
-    const res = await call('p1');
-    expect(res.status).toBe(201);
-    const { wall, reachesAt } = DustWallCalledSchema.parse(await res.json());
-    expect(reachesAt - wall.bornAt).toBeCloseTo(180);
-    // The village is at the panel's −90; the wind goes east, where the panel's longitudes fall.
-    const metres = ((wall.lon + 90) * Math.PI * RADIUS) / 180;
-    expect(metres).toBeGreaterThan(2700);
-    expect(metres).toBeLessThan(3900);
-    expect(wall).toMatchObject({ east: 1, north: 0, lat: 0 });
-    // Its tail is past the village before it goes.
-    expect(wall.diesAt - wall.bornAt).toBeGreaterThan(900);
-    expect((await read()).walls).toEqual([wall]);
-  });
-
-  it('comes from the south in a calm, and only on a village of a body with air', async () => {
-    wind = 0.2;
-    const { call } = setup();
-    const { wall } = DustWallCalledSchema.parse(await (await call('p1')).json());
-    expect(wall).toMatchObject({ east: 0, north: 1 });
-    expect((await call('m1')).status).toBe(404);
-    expect((await call('p1', 'nobody')).status).toBe(404);
-  });
-
-  it('makes a wall vanish, and nothing else', async () => {
-    const { app, call, read } = setup();
-    const { wall } = DustWallCalledSchema.parse(await (await call('p1')).json());
+  it('tells the walls of dust on their way, and makes one vanish, and nothing else', async () => {
+    const { app, read } = setup();
+    const { walls } = await read();
+    expect(walls).toHaveLength(1);
+    // The panel's longitudes are the other way round from the game's.
+    expect(walls[0]).toMatchObject({ id: 'w1', lat: 1, lon: -90, east: 1, bornAt: 1000 });
     const remove = (id: string, of = 'p1') =>
       app.request(`/api/weather/${of}/dust-walls/${id}`, { method: 'DELETE' });
     expect((await remove('v1')).status).toBe(404);
-    expect((await remove(wall.id, 'm1')).status).toBe(404);
+    expect((await remove('w1', 'm1')).status).toBe(404);
     expect((await read()).walls).toHaveLength(1);
-    expect((await remove(wall.id)).status).toBe(204);
+    expect((await remove('w1')).status).toBe(204);
     expect((await read()).walls).toEqual([]);
   });
 });

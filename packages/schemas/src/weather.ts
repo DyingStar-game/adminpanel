@@ -63,7 +63,3 @@ export const WeatherSchema = z.object({
 export type Weather = z.infer<typeof WeatherSchema>;
 
 /** `POST /api/weather/:uuid/dust-walls`: calls a wall of dust on a village. */
-export const CallDustWallSchema = z.object({ village: z.string().min(1) });
-/** The wall called, and when its front reaches the village (seconds since the epoch). */
-export const DustWallCalledSchema = z.object({ wall: DustWallSchema, reachesAt: z.number() });
-export type DustWallCalled = z.infer<typeof DustWallCalledSchema>;

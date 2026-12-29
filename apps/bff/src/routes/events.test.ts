@@ -15,6 +15,7 @@ const event = {
   villageHour: null,
   subject: null,
   planned: PLAN,
+  run: null,
 };
 const kind = {
   id: 'comet',
@@ -65,11 +66,65 @@ describe('events of the villages (ADR 0035)', () => {
     expect((await request('/api/events', post({ kind: 'comet' }))).status).toBe(400);
   });
 
+  it('keeps the scenarios, plays one in a village and stops it', async () => {
+    const { request } = buildApp();
+    const seen: unknown[] = [];
+    const steps = [{ kind: 'comet', after: 60 }];
+    const scenario = { id: PLAN, name: 'Night of the comet', steps };
+    const saw = async (r: Request) =>
+      seen.push([r.method, new URL(r.url).pathname, r.body && (await r.json())]);
+    const gone = async ({ request: r }: { request: Request }) => {
+      await saw(r);
+      return new HttpResponse(null, { status: 204 });
+    };
+    mswServer.use(
+      http.get('*/api/admin/scenarios', () => HttpResponse.json({ scenarios: [scenario] })),
+      http.post('*/api/admin/scenarios', async ({ request: r }) => {
+        await saw(r);
+        return HttpResponse.json(scenario, { status: 201 });
+      }),
+      http.put('*/api/admin/scenarios/:id', async ({ request: r }) => {
+        await saw(r);
+        return HttpResponse.json(scenario);
+      }),
+      http.delete('*/api/admin/scenarios/:id', gone),
+      http.post('*/api/admin/event-runs', async ({ request: r }) => {
+        await saw(r);
+        return HttpResponse.json([event], { status: 201 });
+      }),
+      http.delete('*/api/admin/event-runs/:id', gone),
+    );
+    const one = `/api/events/scenarios/${PLAN}`;
+    const written = { name: scenario.name, steps };
+    const run = { villageId: sim.m0002, name: scenario.name, events: [{ kind: 'comet' }] };
+    expect(await (await request('/api/events/scenarios')).json()).toEqual({
+      scenarios: [scenario],
+    });
+    expect((await request('/api/events/scenarios', post(written))).status).toBe(201);
+    expect((await request(one, { ...post(written), method: 'PUT' })).status).toBe(200);
+    expect((await request(one, { method: 'DELETE' })).status).toBe(204);
+    expect((await request('/api/events/runs', post(run))).status).toBe(201);
+    expect((await request(`/api/events/runs/${PLAN}`, { method: 'DELETE' })).status).toBe(204);
+    expect(seen).toEqual([
+      ['POST', '/api/admin/scenarios', written],
+      ['PUT', `/api/admin/scenarios/${PLAN}`, written],
+      ['DELETE', `/api/admin/scenarios/${PLAN}`, null],
+      ['POST', '/api/admin/event-runs', run],
+      ['DELETE', `/api/admin/event-runs/${PLAN}`, null],
+    ]);
+    // Nothing to play, or nothing in it.
+    expect((await request('/api/events/runs', post({ ...run, events: [] }))).status).toBe(400);
+    expect((await request('/api/events/scenarios', post({ name: 'x', steps: [] }))).status).toBe(
+      400,
+    );
+  });
+
   it('has narrators see and plan events, and nothing else of the simulator', async () => {
     const as = async (role: string) => {
       const ctx = setup(fakeProvider(() => tokens({ realmRoles: [role], clientRoles: {} })));
       mswServer.use(
         http.post('*/api/admin/events', () => HttpResponse.json(event, { status: 201 })),
+        http.delete('*/api/admin/scenarios/:id', () => new HttpResponse(null, { status: 204 })),
       );
       const { cookie } = await signIn(ctx);
       const ask = async (method: string, path: string, body?: unknown) =>
@@ -85,11 +140,13 @@ describe('events of the villages (ADR 0035)', () => {
         await ask('GET', '/api/events'),
         await ask('POST', '/api/events', { villageId: sim.m0002, kind: 'comet' }),
         await ask('GET', '/api/simulation/dashboard'),
+        await ask('GET', '/api/events/scenarios'),
+        await ask('DELETE', `/api/events/scenarios/${PLAN}`),
       ];
     };
-    expect(await as('narrator')).toEqual([200, 201, 403]);
-    expect(await as('moderator')).toEqual([200, 403, 200]);
-    expect(await as('admin')).toEqual([200, 201, 200]);
-    expect(await as('player')).toEqual([403, 403, 403]);
+    expect(await as('narrator')).toEqual([200, 201, 403, 200, 204]);
+    expect(await as('moderator')).toEqual([200, 403, 200, 200, 403]);
+    expect(await as('admin')).toEqual([200, 201, 200, 200, 204]);
+    expect(await as('player')).toEqual([403, 403, 403, 403, 403]);
   });
 });

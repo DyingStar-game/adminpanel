@@ -60,10 +60,12 @@ export interface Happening {
   subject: Text | null;
   /** The plan it comes from, to call it off by. */
   planned: string | null;
+  /** The scenario played it is part of. */
+  run: { id: string; name: string } | null;
 }
 
-/** Walls of dust come from the weather, not from the simulator. */
-export const WALL: EventKind = {
+/** A wall of dust in the air is told by the weather, under the kind the simulator plans them by. */
+const WALL: EventKind = {
   id: 'dust_wall',
   family: 'nature',
   name: { en: 'Dust wall', fr: 'Mur de poussière' },
@@ -96,7 +98,9 @@ export function happenings(
   now: number,
 ): Told {
   const villages = new Map(marks.filter((m) => m.kind === 'village').map((m) => [m.id, m]));
-  const kinds = new Map(told?.kinds.map((kind) => [kind.id, kindOf(kind)]));
+  const kinds = new Map([[WALL.id, WALL]]);
+  for (const kind of told?.kinds ?? []) kinds.set(kind.id, kindOf(kind));
+  const blown = kinds.get(WALL.id) ?? WALL;
   const events: Happening[] = [];
   for (const {
     id,
@@ -104,6 +108,7 @@ export function happenings(
     villageId,
     subject,
     planned,
+    run,
     villageHour: hour,
     ...when
   } of told?.events ?? []) {
@@ -112,17 +117,33 @@ export function happenings(
     const from = hour ? villageHour(hour.at, when.from, village.at, clock) : when.from;
     const to = hour ? from + (hour.lasts / 24) * clock.day : when.to;
     if (to === null || to > now)
-      events.push({ id, kind, villageId, village: village.name ?? '', from, to, subject, planned });
+      events.push({
+        id,
+        kind,
+        villageId,
+        village: village.name ?? '',
+        from,
+        to,
+        subject,
+        planned,
+        run,
+      });
   }
   for (const wall of walls)
     for (const { id: villageId, name, at } of villages.values()) {
       const seconds = wallReaches(wall, wall.origin, at, radius, now);
       if (seconds === null || now + seconds > wall.diesAt || wall.diesAt <= now) continue;
-      const reaches = { from: now + seconds, to: wall.diesAt, subject: null, planned: null };
+      const reaches = {
+        from: now + seconds,
+        to: wall.diesAt,
+        subject: null,
+        planned: null,
+        run: null,
+      };
       const id = `${wall.id}/${villageId}`;
-      events.push({ id, kind: WALL, villageId, village: name ?? '', ...reaches });
+      events.push({ id, kind: blown, villageId, village: name ?? '', ...reaches });
     }
-  return { kinds: [WALL, ...kinds.values()], events: events.sort((a, b) => a.from - b.from) };
+  return { kinds: [...kinds.values()], events: events.sort((a, b) => a.from - b.from) };
 }
 
 /** Those one asks about: a family, or all, begun before `until`. */
@@ -180,37 +201,70 @@ export function spread(
 const LATER_H = [0, 6, 12, 24, 48, 72, 168] as const;
 const OPENINGS = 6;
 
-/**
- * The moments an event of a kind may be planned at in a village, the first first: never sooner than
- * the game is told, and apart from the others of its kind, as the simulator will check. `others`:
- * the events of that village, known until `until`.
- */
-export function openings(
-  { id, plan }: EventKind,
-  others: readonly Happening[],
-  place: V,
-  clock: Clock,
-  now: number,
-  until: number,
-): number[] {
-  if (!plan) return [];
-  const soonest = now + plan.ahead;
-  const last = Math.min(until, now + plan.farthest);
-  const same = others.filter((e) => e.kind.id === id);
-  const free = (at: number) =>
-    same.every(
-      ({ from, to }) =>
-        to !== null && (at >= Math.max(from, to) + plan.apart || at + plan.apart <= from),
-    );
-  const candidates: number[] = [];
-  if (plan.villageHour === null) {
-    candidates.push(...LATER_H.map((hours) => soonest + hours * 3600));
-  } else {
-    let at = villageHour(plan.villageHour, soonest, place, clock);
-    if (at < soonest) at += clock.day;
-    // Days are not all as long: each hour is looked for again on its own day.
-    for (; at <= last; at += clock.day)
-      candidates.push(Math.ceil(villageHour(plan.villageHour, at, place, clock)));
-  }
-  return candidates.filter((at) => at >= soonest && at <= last && free(at)).slice(0, OPENINGS);
+/** A village as events are planned in it. */
+export interface Ground {
+  place: V;
+  clock: Clock;
+  /** Its events, known until `until`. */
+  events: readonly Happening[];
+  now: number;
+  until: number;
 }
+
+/** Whether a kind has room at a moment, apart from the others as the simulator will check. */
+const roomFor = ({ id, plan }: EventKind, events: readonly Happening[]) => {
+  const apart = plan?.apart ?? 0;
+  const same = events.filter((e) => e.kind.id === id);
+  return (at: number) =>
+    same.every(
+      ({ from, to }) => to !== null && (at >= Math.max(from, to) + apart || at + apart <= from),
+    );
+};
+
+/** An hour of a village's day, each day it comes from a moment to another. */
+function* eachDay(hour: number, from: number, last: number, { place, clock }: Ground) {
+  // Days are not all as long: the hour is looked for again on each.
+  for (let near = from; near <= last + clock.day; near += clock.day) {
+    const at = Math.ceil(villageHour(hour, villageHour(hour, near, place, clock), place, clock));
+    if (at >= from && at <= last) yield at;
+  }
+}
+
+const lastOf = ({ plan }: EventKind, { now, until }: Ground) =>
+  Math.min(until, now + (plan?.farthest ?? 0));
+
+/** The moments one may choose for an event of a kind, the first first. */
+export function openings(kind: EventKind, ground: Ground): number[] {
+  const { plan } = kind;
+  if (!plan) return [];
+  const soonest = ground.now + plan.ahead;
+  const last = lastOf(kind, ground);
+  const moments =
+    plan.villageHour === null
+      ? LATER_H.map((hours) => soonest + hours * 3600).filter((at) => at <= last)
+      : [...eachDay(plan.villageHour, soonest, last, ground)];
+  return moments.filter(roomFor(kind, ground.events)).slice(0, OPENINGS);
+}
+
+/** The first moment a kind has room from `wanted` on; null when it has none. */
+export function nextOpening(kind: EventKind, ground: Ground, wanted: number): number | null {
+  const { plan } = kind;
+  if (!plan) return null;
+  const last = lastOf(kind, ground);
+  const from = Math.max(wanted, ground.now + plan.ahead);
+  // There is room at once, or right after one of the others.
+  const after = ground.events
+    .flatMap((e) =>
+      e.kind.id === kind.id && e.to !== null ? [Math.max(e.from, e.to) + plan.apart] : [],
+    )
+    .sort((a, b) => a - b);
+  const moments =
+    plan.villageHour === null
+      ? [from, ...after].filter((at) => at >= from && at <= last)
+      : [...eachDay(plan.villageHour, from, last, ground)];
+  return moments.find(roomFor(kind, ground.events)) ?? null;
+}
+
+/** What is asked of the simulator: the soonest is for it to work out, time has passed since. */
+export const wantedAt = ({ id, plan }: EventKind, at: number, now: number) =>
+  at <= now + (plan?.ahead ?? 0) ? { kind: id } : { kind: id, from: at };

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   directionOf,
-  DustWallCalledSchema,
   WeatherSchema,
   type DustWall,
   type V,
@@ -42,22 +41,11 @@ export function useWeather(bodyId: string | undefined, wanted = true) {
   });
 }
 
-/** Calls a wall of dust on a village, and calls it off. */
-export function useDustWalls(bodyId: string) {
+/** Makes a wall of dust vanish; they are called as any event (`useEventPlans`). */
+export function useCallOffWall(bodyId: string) {
   const client = useQueryClient();
-  const onSuccess = () => client.invalidateQueries({ queryKey: key(bodyId) });
-  return {
-    call: useMutation({
-      mutationFn: (village: string) =>
-        apiSend('POST', `/api/weather/${bodyId}/dust-walls`, {
-          body: { village },
-          schema: DustWallCalledSchema,
-        }),
-      onSuccess,
-    }),
-    callOff: useMutation({
-      mutationFn: (wall: string) => apiSend('DELETE', `/api/weather/${bodyId}/dust-walls/${wall}`),
-      onSuccess,
-    }),
-  };
+  return useMutation({
+    mutationFn: (wall: string) => apiSend('DELETE', `/api/weather/${bodyId}/dust-walls/${wall}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: key(bodyId) }),
+  });
 }

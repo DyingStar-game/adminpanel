@@ -1,6 +1,12 @@
 import {
   zCancelEventResponse,
   zCancelOrderResponse,
+  zChangeScenarioResponse,
+  zCreateScenarioResponse,
+  zDeleteScenarioResponse,
+  zListScenariosResponse,
+  zPlayEventsResponse,
+  zStopEventsResponse,
   zCreateFlowResponse,
   zDeleteFlowResponse,
   zDeleteTravelRouteResponse,
@@ -43,6 +49,8 @@ import {
   zUpsertVillagePolicyResponse,
   zUpsertWarehouseCapacityResponse,
   type NewEvent,
+  type NewRun,
+  type NewScenario,
   type PanelFlow,
   type PanelFlowChange,
   type PanelForecast,
@@ -90,6 +98,17 @@ export function createUniversesimulatorClient({
       call('POST', token, admin('/events'), zPlanEventResponse, { body }),
     cancelEvent: (token: Token, eventId: string) =>
       call('DELETE', token, admin(`/events/${id(eventId)}`), zCancelEventResponse),
+    playEvents: (token: Token, body: NewRun) =>
+      call('POST', token, admin('/event-runs'), zPlayEventsResponse, { body }),
+    stopEvents: (token: Token, runId: string) =>
+      call('DELETE', token, admin(`/event-runs/${id(runId)}`), zStopEventsResponse),
+    scenarios: (token: Token) => get(token, admin('/scenarios'), zListScenariosResponse),
+    createScenario: (token: Token, body: NewScenario) =>
+      call('POST', token, admin('/scenarios'), zCreateScenarioResponse, { body }),
+    changeScenario: (token: Token, scenarioId: string, body: NewScenario) =>
+      call('PUT', token, admin(`/scenarios/${id(scenarioId)}`), zChangeScenarioResponse, { body }),
+    deleteScenario: (token: Token, scenarioId: string) =>
+      call('DELETE', token, admin(`/scenarios/${id(scenarioId)}`), zDeleteScenarioResponse),
     /** The villages over the last days, at round instants. */
     past: (token: Token, query: Query) => get(token, admin('/past'), zGetPastResponse, query),
     /** The road of the game each active route follows; `ways: null` when none are known. */

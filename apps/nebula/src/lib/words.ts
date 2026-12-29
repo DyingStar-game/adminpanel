@@ -61,3 +61,9 @@ export const momentText = (iso: string, locale: string) =>
 /** A text its service gives in the languages of the game. */
 export const inLanguage = (text: { en: string; fr: string }, locale: string) =>
   locale.startsWith('fr') ? text.fr : text.en;
+
+/** How far ahead something is: `in 2 h`, or at once. */
+export const delayText = (n: NebulaText, seconds: number, locale: string) =>
+  seconds <= 0
+    ? n('events.plan.atOnce')
+    : n('events.in', { time: hoursText(n, seconds / 3600, locale) });

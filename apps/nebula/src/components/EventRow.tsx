@@ -29,7 +29,7 @@ export function EventRow({
   const what = event.subject
     ? n('events.about', { kind, subject: inLanguage(event.subject, locale) })
     : kind;
-  const name = event.planned ? `${what} · ${n('events.planned')}` : what;
+  const name = event.planned ? `${what} · ${event.run?.name ?? n('events.planned')}` : what;
   const row = (
     <>
       <EventSign family={event.kind.family} />

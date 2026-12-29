@@ -13,7 +13,7 @@ const vector = (name) =>
     .split(',')
     .map(Number);
 
-// `services/dustWalls.ts` works these out as the game does: were a formula to change, new numbers
+// the simulator's `src/events/dust_walls.rs` works these out as the game does: were a formula to change, new numbers
 // alone would place the wall wrong.
 const FORMULAS = [
   [relief, 'depth_m * (WALL_WANDER.x * (0.6 * sin(along_m / WALL_WANDER_M.x + 1.3)'],
@@ -31,7 +31,7 @@ for (const [source, formula] of FORMULAS) {
   }
 }
 
-keep('Wall of dust', 'apps/bff/src/services/dustWall.json', {
+keep('Wall of dust', '../services/universesimulator/src/events/dust_wall.json', {
   scene: find(wall, /^const SCENE := "res:\/\/([^"]+)"$/m, 'SCENE'),
   type: find(wall, /^const TYPE_NAME := "(\w+)"$/m, 'TYPE_NAME'),
   leadS: number(wall, 'LEAD_S'),

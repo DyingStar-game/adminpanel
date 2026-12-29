@@ -122,6 +122,16 @@ export const eventKind = (id: string, over: Partial<EventKind> = {}): EventKind 
   plan: null,
   ...over,
 });
+/** How a kind is planned: by anyone, at once, however close to another. */
+export const planOf = (over: Partial<NonNullable<EventKind['plan']>> = {}) => ({
+  allowed: true,
+  ahead: 0,
+  apart: 0,
+  farthest: 9e6,
+  villageHour: null,
+  effect: { en: 'They come.', fr: '' },
+  ...over,
+});
 export const INSPECTION = eventKind('Inspection');
 export const CONVOY = eventKind('Convoy', { family: 'people' });
 export const BREAKDOWN = eventKind('Breakdown', { family: 'technical', foreseen: false });
@@ -135,6 +145,7 @@ export const happening = (over: Partial<Happening> = {}): Happening => ({
   to: null,
   subject: null,
   planned: null,
+  run: null,
   ...over,
 });
 

@@ -48,7 +48,6 @@ are in `apps/bff/src/app.ts` and `apps/bff/src/routes/`.
 | GET | `/api/terrain/:body/:version/:nside/:pixel` | session | One tile of heights as the game's tile service serves it (HEALPix, nested), kept for good by the browser; 204 where none is published, 404 for what the channel does not list |
 | GET | `/api/terrain/:body/:paint/paint/:nside/:pixel` | session | What the ground of one tile is made of: zones of rock (the last on top) and roads, read from the game's terrain modifiers with the zones covering the tile from further up; points in 1/65,536 of the tile's edge |
 | GET | `/api/weather/:uuid` | `persistence.read` | The weather over a body on a 5° grid of the panel's latitudes and longitudes, its pressure systems, and the walls of dust on their way; `grid` is null without air. Shown when `WEATHER_URL` is set (ADR 0035) |
-| POST | `/api/weather/:uuid/dust-walls` | `weather.dustWall` | `{ village }`: calls a wall of dust on a village, as the game's admin wheel does: a `dust_wall` object created upwind, there in 3 minutes, removed by the game once past |
 | DELETE | `/api/weather/:uuid/dust-walls/:wall` | `weather.dustWall` | Makes a wall of dust vanish; 404 for any other object |
 
 ## Persistence (items)
@@ -163,9 +162,14 @@ default.
 |--------|-------|------------|-------|
 | GET | `/api/simulation/dashboard` | `simulation.view` | Tick state, treasury, open orders, missions on offer, villages below their threshold |
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
-| GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
+| GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned, run }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
 | POST | `/api/events` | `events.plan` | Plans one: `{ villageId, kind, from? }`; the simulator refuses a kind above the person's role (403), or a moment too close to another (409) |
 | DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event that has not begun (its `planned`) |
+| POST | `/api/events/runs` | `events.plan` | Plays a scenario in a village: `{ villageId, name, events: [{ kind, from? }] }`, all planned or none; refused as one event is |
+| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it (the `run` of its events) |
+| GET | `/api/events/scenarios` | `events.view` | `{ scenarios: [{ id, name, steps: [{ kind, after }] }] }`: `after` in seconds after the step before |
+| POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
+| PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
 | GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
 | GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |

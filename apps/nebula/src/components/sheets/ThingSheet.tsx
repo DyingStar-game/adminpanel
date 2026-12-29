@@ -92,7 +92,7 @@ function Of({
         mark={mark}
         where={where}
         world={world}
-        events={<VillageEvents mark={mark} body={body} eventful={eventful} />}
+        events={<VillageEvents mark={mark} eventful={eventful} />}
         weather={<VillageWeather mark={mark} body={body} />}
       />
     );

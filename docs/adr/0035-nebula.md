@@ -104,7 +104,8 @@ that signs and names stay in front. Every new thing drawn follows that look.
   simulation says; where they walk is a drawing.
 - **Weather**: read from the game's weather service (`WEATHER_URL`) on a 5° grid; where that service
   runs its full model of the air, the game follows it and so does the map. The panel never changes
-  the weather itself: it calls a wall of dust on a village, the object the game's admin wheel makes.
+  the weather itself; a wall of dust is an event the simulator makes (its ADR 0029), and the panel only
+  makes one vanish.
 - **What is copied from the game is generated**, never typed: `make game-sync` reads its files
   again, says what changed and writes it; a step stops when the game works differently from what
   the code expects. The ground, the weather, the buildings standing and their places are read live
@@ -180,7 +181,17 @@ that signs and names stay in front. Every new thing drawn follows that look.
 
 - **From the sheet of a village**: what, when, then the effect before the second click; it is called off
   there until it begins. The kinds, who may, the moments and the effects are told by the simulator (its
-  ADR 0028); a wall of dust is offered in the same place.
+  ADR 0028).
 - **Rights** (maintainer): narrators plan what moves no money (wall of dust, inspection, convoy);
   breakdowns are for admins. `/api/events` is apart from `/api/simulation`, which narrators do not have.
 - **Moments that cannot be are not offered**; the simulator checks again, and its refusal is said.
+
+### Scenarios (2026-12-29)
+
+- **Several events under one name, each some time after the one before**: written from the panel of the
+  events, kept by the simulator for the whole staff (its ADR 0029), played from the sheet of a village.
+- **The whole story is seen before the second click**: Nebula, which knows the sun of the village, works
+  out when each step comes. A step without room then moves to the first moment that has some, and what
+  follows moves with it; one that cannot come keeps the scenario from being played.
+- **All or nothing** when played, and stopped as a whole: what has begun goes on.
+- One village at a time.

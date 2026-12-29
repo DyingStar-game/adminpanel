@@ -57,3 +57,11 @@ it('finds a village or an event by name, and tells the main kinds only when ther
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   expect(screen.getByRole('button', { name: /V7/ })).toBeInTheDocument();
 });
+
+it('opens the scenarios, and comes back', async () => {
+  show({ events, now: HOUR });
+  await userEvent.click(await screen.findByRole('button', { name: 'Scenarios' }));
+  expect(await screen.findByRole('heading', { name: 'Scenarios' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Events' }));
+  expect(screen.getByText('M0001')).toBeInTheDocument();
+});

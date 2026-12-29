@@ -1,33 +1,30 @@
 import { useCan } from '@/hooks/useCan';
 import { useEventPlans, type Eventful } from '~/hooks/useEvents';
 import { useNebulaText } from '~/i18n';
-import type { Body } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
 import { ConfirmButton } from '../ConfirmButton';
 import { EventRow } from '../EventRow';
 import { PlanEvent } from './PlanEvent';
+import { PlanRefusal } from './PlanRefusal';
+import { PlayScenario } from './PlayScenario';
 
 /** The next few, and those people planned: the others are in the panel of the events. */
 const ROWS = 4;
 
 /** What a village lives through, what comes to it, and what one has happen there. */
-export function VillageEvents({
-  mark,
-  body,
-  eventful,
-}: {
-  mark: Mark;
-  body: Body;
-  eventful: Eventful | null;
-}) {
+export function VillageEvents({ mark, eventful }: { mark: Mark; eventful: Eventful | null }) {
   const { n } = useNebulaText();
   const can = useCan();
-  const { callOff } = useEventPlans();
+  const { callOff, stop } = useEventPlans();
   if (!eventful) return null;
   const { events, now } = eventful;
+  const plans = can('events.plan');
   const shown = events
     .filter((e) => e.villageId === mark.id)
     .filter((e, i) => i < ROWS || e.planned);
+  // What may still be called off: alone, or with the scenario it is part of.
+  const ahead = shown.filter((e) => plans && e.planned && e.from > now && e.kind.plan?.allowed);
+  const runs = new Map(ahead.flatMap(({ run }) => (run ? [[run.id, run.name] as const] : [])));
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{n('events.title')}</h3>
@@ -36,28 +33,37 @@ export function VillageEvents({
         {shown.map((event) => (
           <li key={event.id} className="flex flex-col items-start gap-1.5">
             <EventRow event={event} now={now} />
-            {event.planned &&
-              event.from > now &&
-              event.kind.plan?.allowed &&
-              can('events.plan') && (
-                <ConfirmButton
-                  label={n('events.plan.callOff')}
-                  effect={n('events.plan.callOffEffect')}
-                  confirm={n('events.plan.callOffConfirm')}
-                  cancel={n('events.plan.keep')}
-                  pending={callOff.isPending}
-                  onConfirm={() => callOff.mutate(event.planned ?? '')}
-                />
-              )}
+            {ahead.includes(event) && !event.run && (
+              <ConfirmButton
+                label={n('events.plan.callOff')}
+                effect={n('events.plan.callOffEffect')}
+                confirm={n('events.plan.callOffConfirm')}
+                cancel={n('events.plan.keep')}
+                pending={callOff.isPending}
+                onConfirm={() => callOff.mutate(event.planned ?? '')}
+              />
+            )}
           </li>
         ))}
       </ul>
-      {callOff.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {n('events.plan.failed')}
-        </p>
+      {[...runs].map(([id, name]) => (
+        <ConfirmButton
+          key={id}
+          label={n('events.scenarios.stop', { name })}
+          effect={n('events.scenarios.stopEffect')}
+          confirm={n('events.scenarios.stopConfirm')}
+          cancel={n('events.plan.keep')}
+          pending={stop.isPending}
+          onConfirm={() => stop.mutate(id)}
+        />
+      ))}
+      <PlanRefusal error={callOff.error ?? stop.error} />
+      {plans && (
+        <>
+          <PlanEvent key={`event-${mark.id}`} mark={mark} eventful={eventful} />
+          <PlayScenario key={`scenario-${mark.id}`} mark={mark} eventful={eventful} />
+        </>
       )}
-      <PlanEvent key={mark.id} mark={mark} body={body} eventful={eventful} />
     </section>
   );
 }

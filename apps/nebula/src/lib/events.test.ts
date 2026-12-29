@@ -5,7 +5,9 @@ import { body, BREAKDOWN, CONVOY, eventKind, happening, mark } from '~/test/fixt
 import {
   announce,
   chosen,
+  type Ground,
   happenings,
+  nextOpening,
   openings,
   spread,
   tally,
@@ -29,6 +31,7 @@ const event = (over: Partial<Events['events'][number]> = {}): Events['events'][n
   villageHour: null,
   subject: null,
   planned: null,
+  run: null,
   ...over,
 });
 const told = (events: Events['events'], family = 'people'): Events => ({
@@ -172,8 +175,15 @@ describe('openings', () => {
     ...over,
   });
   const until = NOW + 14 * 24 * HOUR;
-  const hours = (of: ReturnType<typeof eventKind>, others: Parameters<typeof openings>[1] = []) =>
-    openings(of, others, a.at, clock, NOW, until).map((at) => (at - NOW) / HOUR);
+  const ground = (events: Ground['events'] = []): Ground => ({
+    place: a.at,
+    clock,
+    events,
+    now: NOW,
+    until,
+  });
+  const hours = (of: ReturnType<typeof eventKind>, others: Ground['events'] = []) =>
+    openings(of, ground(others)).map((at) => (at - NOW) / HOUR);
 
   it('starts when the game can be told, and stays apart from the others of its kind', () => {
     const visit = eventKind('visit', { plan: plan() });
@@ -192,9 +202,29 @@ describe('openings', () => {
     expect(hours(CONVOY)).toEqual([]);
   });
 
+  it('finds the first moment with room from a wanted one on', () => {
+    const visit = eventKind('visit', { plan: plan() });
+    const others = [
+      happening({ kind: visit, from: NOW + 60 * HOUR, to: NOW + 61 * HOUR }),
+      happening({ kind: visit, from: NOW + 30 * HOUR, to: NOW + 40 * HOUR }),
+    ];
+    const next = (wanted: number, of = visit) => {
+      const at = nextOpening(of, ground(others), NOW + wanted * HOUR);
+      return at === null ? null : (at - NOW) / HOUR;
+    };
+    expect(next(0)).toBe(2);
+    expect(next(5)).toBe(5);
+    // Too close to both, the one after the other.
+    expect(next(20)).toBe(85);
+    expect(next(400)).toBeNull();
+    expect(next(0, CONVOY)).toBeNull();
+    const convoy = eventKind('convoy', { plan: plan({ villageHour: 10 }) });
+    expect(clock.hourAt(a.at, NOW + (next(50, convoy) ?? 0) * HOUR)).toBeCloseTo(10, 0);
+  });
+
   it("comes at its hour of the village's day", () => {
     const convoy = eventKind('convoy', { plan: plan({ ahead: 48 * HOUR, villageHour: 10 }) });
-    const moments = openings(convoy, [], a.at, clock, NOW, until);
+    const moments = openings(convoy, ground());
     expect(moments.length).toBeGreaterThan(1);
     for (const at of moments) {
       expect(at).toBeGreaterThanOrEqual(NOW + 48 * HOUR);

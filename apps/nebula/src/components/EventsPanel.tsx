@@ -12,6 +12,7 @@ import { EventSign } from './EventSign';
 import { EventStrip } from './EventStrip';
 import { Panel } from './Panel';
 import { PeriodPicker } from './PeriodPicker';
+import { ScenarioBook } from './ScenarioBook';
 
 /** Rows shown, whatever the world lives through. */
 const ROWS = 50;
@@ -19,12 +20,16 @@ const PERIODS = [1, 3, 7, 14] as const;
 /** Kinds told in the sentence; the others are in the list. */
 const SAID = 3;
 
+const PLACE =
+  'top-20 bottom-24 left-5 flex h-fit max-h-[calc(100dvh-11rem)] w-80 flex-col gap-3 p-4';
+
 /** What happens in the villages: now, then in the days to come. */
 export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
   const { n, locale } = useNebulaText();
   const { eventFamily, setEventFamily, setLayer, goTo } = useView();
   const [days, setDays] = useState<number>(PERIODS[1]);
   const [filter, setFilter] = useState('');
+  const [book, setBook] = useState(false);
   const wanted = useDeferredValue(filter.trim().toLowerCase());
   const now = eventful?.now ?? 0;
   const matches = ({ village, kind, subject }: Happening) =>
@@ -60,11 +65,21 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
             ].join(', '),
           })
         : n('events.quiet');
+  if (book) {
+    return (
+      <Panel aria-label={n('events.scenarios.title')} className={PLACE}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{n('events.scenarios.title')}</h2>
+          <Button variant="ghost" size="sm" onClick={() => setBook(false)}>
+            {n('events.scenarios.back')}
+          </Button>
+        </div>
+        <ScenarioBook kinds={eventful?.kinds ?? []} />
+      </Panel>
+    );
+  }
   return (
-    <Panel
-      aria-label={n('events.title')}
-      className="top-20 bottom-24 left-5 flex h-fit max-h-[calc(100dvh-11rem)] w-80 flex-col gap-3 p-4"
-    >
+    <Panel aria-label={n('events.title')} className={PLACE}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">{n('events.title')}</h2>
@@ -97,6 +112,9 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
           </Button>
         ))}
       </div>
+      <Button variant="outline" size="sm" onClick={() => setBook(true)}>
+        {n('events.scenarios.title')}
+      </Button>
       <PeriodPicker
         label={n('forecast.period')}
         periods={PERIODS}
