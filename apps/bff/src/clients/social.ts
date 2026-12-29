@@ -8,6 +8,7 @@ import {
   zInternalCreatePoliticalEntityResponse,
   zInternalDisbandCorporationResponse,
   zInternalDisbandPoliticalEntityResponse,
+  zInternalSetPoliticalEntityParentResponse,
   zInternalRemoveCorporationMemberResponse,
   zInternalSetCorporationMemberRankResponse,
   zInternalTransferCorporationCeoResponse,
@@ -103,7 +104,7 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
 
   /** One write to the internal API, as `svc-admin`. */
   const internal = <T extends z.ZodType>(
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     schema: T,
     body?: unknown,
@@ -246,6 +247,11 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
       internal('PATCH', politics(id), zInternalUpdatePoliticalEntityResponse, body),
     disbandPoliticalEntity: (id: string) =>
       internal('DELETE', politics(id), zInternalDisbandPoliticalEntityResponse),
+    /** Attaches it to a higher-level entity, or detaches it (null). */
+    setPoliticalEntityParent: (id: string, parentId: string | null) =>
+      internal('PUT', `${politics(id)}/parent`, zInternalSetPoliticalEntityParentResponse, {
+        parentId,
+      }),
     /** Gives the head office to a member. */
     transferPoliticalEntity: (id: string, playerId: string) =>
       internal('POST', `${politics(id)}/transfer`, zInternalTransferPoliticalHeadResponse, {

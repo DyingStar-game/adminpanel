@@ -58,6 +58,20 @@ describe('BFF app', () => {
     expect(await res.text()).toContain('id="root"');
   });
 
+  it('serves Nebula under its own address, beside the panel', async () => {
+    const nebulaDir = spaDir();
+    writeFileSync(join(nebulaDir, 'index.html'), 'nebula');
+    writeFileSync(join(nebulaDir, 'app.js'), 'code');
+    const { app } = buildApp({ staticDir: spaDir(), nebulaDir });
+    const text = async (path: string) => (await app.request(path)).text();
+
+    expect(await text('/nebula/')).toBe('nebula');
+    expect(await text('/nebula/app.js')).toBe('code');
+    expect(await text('/nebula/economy')).toBe('nebula');
+    expect((await app.request('/nebula')).headers.get('location')).toBe('/nebula/');
+    expect(await text('/explorer')).toContain('id="root"');
+  });
+
   it('never answers unknown API routes with the SPA', async () => {
     const res = await buildApp({ staticDir: spaDir() }).app.request('/api/nope');
 

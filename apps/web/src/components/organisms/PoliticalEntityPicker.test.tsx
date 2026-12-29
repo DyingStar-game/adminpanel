@@ -17,4 +17,14 @@ describe('PoliticalEntityPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ id: organisationIds.commune, name: 'Port Gaea' });
     expect(screen.queryByRole('option', { name: /Tarsis Union/ })).toBeNull();
   });
+
+  it('offers one level only when asked to', async () => {
+    useInProcessBff();
+    renderWithProviders(
+      <PoliticalEntityPicker value={null} onChange={vi.fn()} label="Search" type="country" />,
+    );
+    await userEvent.type(screen.getByPlaceholderText('Search'), 'a');
+    expect(await screen.findByRole('option', { name: /Tarsis Union/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Port Gaea/ })).toBeNull();
+  });
 });

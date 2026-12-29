@@ -15,6 +15,7 @@ import type {
   ReputationEvent,
   Sanction,
 } from '@dyingstar-admin/contracts/social';
+import { zPoliticalEntityType } from '@dyingstar-admin/contracts/social';
 
 /** Base URL used by tests for the mocked `social` service (ADR 0024). */
 export const SOCIAL_URL = 'http://social.test';
@@ -881,6 +882,26 @@ export function createSocialMock(
         return conflict('Name already taken');
       }
       Object.assign(found, body, { updatedAt: now() });
+      return HttpResponse.json(found);
+    }),
+    http.put(`${internal}/politics/:id/parent`, async ({ request, params }) => {
+      seen(request);
+      const { parentId } = (await request.json()) as { parentId: string | null };
+      writes.push({
+        call: `PUT /internal/politics/${String(params.id)}/parent`,
+        body: { parentId },
+      });
+      const found = data.politics.find((p) => p.id === params.id);
+      const parent = data.politics.find((p) => p.id === parentId);
+      if (!found || (parentId && !parent)) return notFound('Political entity not found');
+      const order = zPoliticalEntityType.options;
+      if (parent && order.indexOf(parent.type) <= order.indexOf(found.type)) {
+        return HttpResponse.json(
+          { error: 'INVALID_PARENT_LEVEL', message: 'The parent must be of a higher level' },
+          { status: 400 },
+        );
+      }
+      Object.assign(found, { parentId, updatedAt: now() });
       return HttpResponse.json(found);
     }),
     http.delete(`${internal}/politics/:id`, ({ request, params }) => {

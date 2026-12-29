@@ -19,6 +19,8 @@ import type { LawClient } from './clients/law';
 import type { MissionClient } from './clients/mission';
 import type { SocialClient } from './clients/social';
 import type { NpcClient } from './clients/npc';
+import type { TerrainClient } from './clients/terrain';
+import type { WeatherClient } from './clients/weather';
 import type { UniversesimulatorClient } from './clients/universesimulator';
 import { createPersistenceClient } from './clients/persistence';
 import { ApiError } from './lib/errors';
@@ -32,6 +34,8 @@ import { npcRoutes } from './routes/npc';
 import { lawRoutes } from './routes/law';
 import { missionRoutes } from './routes/mission';
 import { socialRoutes } from './routes/social';
+import { terrainRoutes } from './routes/terrain';
+import { weatherRoutes } from './routes/weather';
 import { universesimulatorRoutes } from './routes/universesimulator';
 import type { DefinitionsService } from './services/definitions';
 import { createItemsService } from './services/items';
@@ -93,11 +97,17 @@ export interface AppOptions {
    * managed there; the SPA links to it. Unset: no links.
    */
   npcStudioUrl?: string | undefined;
+  /** The heights the game publishes, for Nebula's bodies (ADR 0035); unset, there are none. */
+  terrain?: TerrainClient | undefined;
+  /** The game's weather, likewise. */
+  weather?: WeatherClient | undefined;
   definitions: DefinitionsService;
   persistenceTimeoutMs?: number;
   readCacheTtlMs?: number;
   /** When set, the built SPA is served from this directory with an `index.html` fallback. */
   staticDir?: string | undefined;
+  /** When set, the built Nebula is served from it under `/nebula/`, likewise (ADR 0035). */
+  nebulaDir?: string | undefined;
   /** Where the record of writes to the game services goes (tests); stdout by default. */
   audit?: ((entry: AuditEntry) => void) | undefined;
 }
@@ -116,10 +126,13 @@ export function createApp({
   mission,
   inventory,
   npcStudioUrl,
+  terrain,
+  weather,
   definitions,
   persistenceTimeoutMs = 5000,
   readCacheTtlMs = 500,
   staticDir,
+  nebulaDir,
   audit,
 }: AppOptions) {
   const items =
@@ -163,6 +176,7 @@ export function createApp({
           ...(universesimulator ? ['universesimulator'] : []),
           ...(npc ? ['npc'] : []),
           ...(law ? ['law'] : []),
+          ...(weather ? ['weather'] : []),
           // Its catalogue is its internal API only: nothing to show without `svc-admin`.
           ...(mission?.readsCatalogue ? ['mission'] : []),
           // Its POIs, read through `svc-admin` too (ADR 0026).
@@ -179,7 +193,8 @@ export function createApp({
         throw new ApiError(404, ErrorCode.notFound, `Unknown object type ${c.req.param('type')}`);
       }
       return c.json(definition);
-    });
+    })
+    .route('/terrain', terrainRoutes(terrain));
   if (items) {
     const persistence = withPersistence(items, definitions);
     api.use('/items/*', requirePersistencePermission, persistence);
@@ -219,6 +234,11 @@ export function createApp({
     api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
     api.route('/npc', npcRoutes(npc));
   }
+  if (weather) {
+    // A reading of the service; the walls of dust an admin calls are the game's own objects.
+    api.use('/weather/*', auditWrites('persistence', audit), requirePermission('persistence.read'));
+    api.route('/weather', weatherRoutes(weather, items || undefined));
+  }
   if (law) {
     // The user's token on its Admin API (ADR 0034).
     api.use('/law/*', auditWrites('law', audit), requirePermission('law.write'));
@@ -235,6 +255,13 @@ export function createApp({
     c.json({ error: ErrorCode.notFound, message: 'Unknown API route' }, 404),
   );
 
+  if (nebulaDir) {
+    // Its assets are asked under its own address; the folder does not hold that prefix.
+    const rewriteRequestPath = (path: string) => path.replace(/^\/nebula/, '');
+    app.get('/nebula', (c) => c.redirect('/nebula/'));
+    app.use('/nebula/*', serveStatic({ root: nebulaDir, rewriteRequestPath }));
+    app.get('/nebula/*', serveStatic({ root: nebulaDir, path: 'index.html' }));
+  }
   if (staticDir) {
     app.use('/*', serveStatic({ root: staticDir }));
     app.get('/*', serveStatic({ root: staticDir, path: 'index.html' }));

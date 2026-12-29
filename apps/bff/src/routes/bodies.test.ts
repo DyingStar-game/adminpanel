@@ -28,6 +28,21 @@ describe('GET /api/bodies/:uuid/map', () => {
     expect(body.referenceRadius).toBeGreaterThan(6_000_000);
   });
 
+  it('gives what stands around a place, and refuses to look too far', async () => {
+    const { request } = buildApp();
+    const map = await read(await request(`/api/bodies/${ids.planet}/map`));
+    const home = map.points.find(
+      (p: { object_uuid: string }) => p.object_uuid === ids.spawnbuilding,
+    );
+    const around = (query: string) =>
+      request(`/api/bodies/${ids.planet}/around?lat=${home.lat}&lon=${home.lon}${query}`);
+    const { items } = await read(await around('&radius=50'));
+    expect(items[0]).toMatchObject({ object_uuid: ids.spawnbuilding });
+    expect(Math.hypot(items[0].x, items[0].z)).toBeLessThan(1);
+    expect((await around('&radius=90000')).status).toBe(400);
+    expect((await request('/api/bodies/unknown/around?lat=0&lon=0')).status).toBe(404);
+  });
+
   it('answers 404 for an unknown body, and without persistence', async () => {
     expect((await buildApp().request('/api/bodies/unknown/map')).status).toBe(404);
     const without = buildApp({ persistenceUrl: undefined });

@@ -108,6 +108,7 @@ export function buildBodyMap(
       altitude: round(e.altitude, 1),
       x: round(x, 2),
       y: round(y, 2),
+      ...(e.item.object_data.is_npc === true ? { npc: true as const } : {}),
     };
   };
   const centerLatLon = latLonOf(center);

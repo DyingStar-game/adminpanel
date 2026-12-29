@@ -363,6 +363,19 @@ describe('social moderation routes (ADR 0024)', () => {
       expect(offices.find((m) => m.playerId === socialIds.griefer)?.officeId).toBe(4);
     });
 
+    it('attaches a political entity to a higher one, and leaves social its rules', async () => {
+      const { request, social } = buildApp();
+      const { commune, country } = organisationIds;
+      const attach = (id: string, parentId: string | null) =>
+        request(`/api/social/politics/${id}/parent`, { method: 'PUT', ...json({ parentId }) });
+
+      expect(await (await attach(commune, null)).json()).toMatchObject({ parentId: null });
+      expect(await (await attach(commune, country)).json()).toMatchObject({ parentId: country });
+      // A country under a commune: refused by `social`, told as it is.
+      expect((await attach(country, commune)).status).toBe(400);
+      expect(social.data.politics.find((p) => p.id === country)?.parentId).toBeNull();
+    });
+
     it('refuses invalid bodies before calling social', async () => {
       const { request, social } = buildApp();
 

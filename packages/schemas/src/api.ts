@@ -150,6 +150,8 @@ export const MapPointSchema = z.object({
   /** Projected position in metres (azimuthal equidistant, centred on the map centre): east, north. */
   x: z.number(),
   y: z.number(),
+  /** A character no player plays (`is_npc`); left out otherwise. */
+  npc: z.literal(true).optional(),
 });
 export type MapPoint = z.infer<typeof MapPointSchema>;
 

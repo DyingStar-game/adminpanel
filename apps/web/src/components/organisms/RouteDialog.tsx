@@ -20,6 +20,8 @@ import {
 interface RouteDialogProps {
   /** The villages a route may link, by name. */
   villages: { id: string; name: string }[];
+  /** What is known already: the route being changed, or the village it leaves from. */
+  initial?: Partial<RouteForm>;
   onClose: () => void;
 }
 
@@ -28,13 +30,13 @@ interface RouteDialogProps {
  * distance in kilometres, then the route to confirm. A route written here is no longer the
  * import's: it is never pruned, and replaces the automatic one between the same villages.
  */
-export function RouteDialog({ villages, onClose }: RouteDialogProps) {
+export function RouteDialog({ villages, initial, onClose }: RouteDialogProps) {
   const { t } = useTranslation();
   const save = useSaveRoute();
   const [confirming, setConfirming] = useState(false);
   const form = useForm<RouteForm>({
     resolver: zodResolver(RouteFormSchema),
-    defaultValues: EMPTY_ROUTE,
+    defaultValues: { ...EMPTY_ROUTE, ...initial },
     mode: 'onChange',
   });
   const values = useWatch({ control: form.control }) as RouteForm;

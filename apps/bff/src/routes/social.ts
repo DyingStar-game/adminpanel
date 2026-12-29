@@ -9,6 +9,7 @@ import {
   zInternalSetCorporationMemberRankPath,
   zInternalTransferCorporationCeoBody,
   zInternalUpdateCorporationBody,
+  zInternalSetPoliticalEntityParentBody,
   zInternalUpdatePoliticalEntityBody,
   zGetPoliticalEntityPath,
   zGetModerationLogQuery,
@@ -247,6 +248,19 @@ export function socialRoutes(social: SocialClient) {
           await social.disbandPoliticalEntity(c.req.valid('param').entityId);
           return c.body(null, 204);
         },
+      )
+      .put(
+        '/politics/:entityId/parent',
+        requirePermission('social.politicsWrite'),
+        validate('param', zGetPoliticalEntityPath),
+        validate('json', zInternalSetPoliticalEntityParentBody),
+        async (c) =>
+          c.json(
+            await social.setPoliticalEntityParent(
+              c.req.valid('param').entityId,
+              c.req.valid('json').parentId,
+            ),
+          ),
       )
       .post(
         '/politics/:entityId/transfer',

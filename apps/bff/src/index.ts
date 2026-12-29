@@ -9,6 +9,8 @@ import { createInventoryClient } from './clients/inventory';
 import { createLawClient } from './clients/law';
 import { createMissionClient } from './clients/mission';
 import { createSocialClient, registerStaffInSocial } from './clients/social';
+import { createTerrainClient } from './clients/terrain';
+import { createWeatherClient } from './clients/weather';
 import { createUniversesimulatorClient } from './clients/universesimulator';
 import { authEnv, loadEnv } from './env';
 import { createDefinitionsService } from './services/definitions';
@@ -72,6 +74,16 @@ const app = createApp({
   mission,
   inventory,
   npcStudioUrl: env.NPC_STUDIO_URL,
+  terrain: env.TERRAIN_URL
+    ? createTerrainClient({
+        baseUrl: env.TERRAIN_URL,
+        channel: env.TERRAIN_CHANNEL,
+        timeoutMs: env.SERVICE_TIMEOUT_MS,
+      })
+    : undefined,
+  weather: env.WEATHER_URL
+    ? createWeatherClient({ baseUrl: env.WEATHER_URL, timeoutMs: env.SERVICE_TIMEOUT_MS })
+    : undefined,
   auth: createAuth({
     provider: createOidcProvider({ issuer, discoveryUrl, clientId, clientSecret }),
     clientId,
@@ -88,6 +100,7 @@ const app = createApp({
   persistenceTimeoutMs: env.PERSISTENCE_TIMEOUT_MS,
   readCacheTtlMs: env.READ_CACHE_TTL_MS,
   staticDir: env.STATIC_DIR,
+  nebulaDir: env.NEBULA_DIR,
 });
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
@@ -103,6 +116,10 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`NPC service: ${env.NPC_URL ?? 'not configured (NPCs hidden)'}`);
   console.log(`Law: ${env.LAW_URL ?? 'not configured (laws hidden)'}`);
   console.log(`NPC studio: ${env.NPC_STUDIO_URL ?? 'not configured (no links to it)'}`);
+  console.log(`Weather: ${env.WEATHER_URL ?? 'not configured (no weather in Nebula)'}`);
+  console.log(
+    `Terrain: ${env.TERRAIN_URL ? `${env.TERRAIN_URL} (${env.TERRAIN_CHANNEL})` : 'not configured (plain bodies)'}`,
+  );
   console.log(
     `Mission: ${env.MISSION_URL ?? 'not configured'}${mission && !mission.readsCatalogue ? ' (hidden: no SVC_ADMIN_CLIENT_SECRET)' : mission ? '' : ' (missions hidden)'}`,
   );

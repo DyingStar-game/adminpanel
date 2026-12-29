@@ -24,6 +24,23 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect((await without.request('/api/simulation/dashboard')).status).toBe(404);
   });
 
+  it('keeps what a resource is refined from, and which villages refine', async () => {
+    const { request, universesimulator } = buildApp();
+    const [ore, copper] = universesimulator.data.resources;
+    if (!ore || !copper) throw new Error('two resources');
+    Object.assign(copper, { refinedFrom: ore.code, nameFr: 'Cuivre' });
+    Object.assign(universesimulator.data.villages[0] ?? {}, { refines: true });
+    const get = async (path: string) => (await request(`/api/simulation${path}`)).json();
+    expect(await get('/resources')).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ id: copper.id, refinedFrom: ore.code, nameFr: 'Cuivre' }),
+      ]) as unknown,
+    });
+    expect(await get('/network')).toMatchObject({
+      villages: expect.arrayContaining([expect.objectContaining({ refines: true })]) as unknown,
+    });
+  });
+
   it('reads the Admin views, villages being the nodes', async () => {
     const { request, universesimulator } = buildApp();
     const get = async (path: string) => {

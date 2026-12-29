@@ -9,7 +9,6 @@ import {
   zGetDashboardResponse,
   zGetIncomingResponse,
   zGetLocalPricesResponse,
-  zGetNetworkResponse,
   zGetOrderResponse,
   zGetPriceHistoryResponse,
   zGetSimulationResponse,
@@ -22,7 +21,8 @@ import {
   zListMintEventsResponse,
   zListOrdersResponse,
   zListPricesResponse,
-  zListResourcesResponse,
+  zRefiningNetwork,
+  zResourceCatalogue,
   zListTravelRoutesResponse,
   zListVillagePoliciesResponse,
   zListVillagesResponse,
@@ -74,8 +74,7 @@ export function createUniversesimulatorClient({
     dashboard: (token: Token, query: Query) =>
       get(token, admin('/dashboard'), zGetDashboardResponse, query),
     /** Villages (positions, aggregated stocks, warehouses), routes, active legs. */
-    network: (token: Token, query: Query) =>
-      get(token, admin('/network'), zGetNetworkResponse, query),
+    network: (token: Token, query: Query) => get(token, admin('/network'), zRefiningNetwork, query),
     /** Villages with their aggregated stocks and warehouse counts. */
     villages: (token: Token, query: Query) =>
       get(token, admin('/villages'), zListVillagesResponse, query),
@@ -106,7 +105,7 @@ export function createUniversesimulatorClient({
       get(token, admin('/incoming'), zGetIncomingResponse, query),
     mintEvents: (token: Token, query: Query) =>
       get(token, admin('/mint-events'), zListMintEventsResponse, query),
-    resources: (token: Token) => get(token, admin('/resources'), zListResourcesResponse),
+    resources: (token: Token) => get(token, admin('/resources'), zResourceCatalogue),
     /** Political entities mirrored from `social` (a village is a commune). */
     entities: (token: Token, query: Query) =>
       get(token, admin('/entities'), zListEntitiesResponse, query),

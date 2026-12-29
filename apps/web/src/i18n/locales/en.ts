@@ -1404,6 +1404,13 @@ export const en = {
       politicalSummary: '{{name}}, {{level}}.',
       saved: '{{name}} saved.',
       created: '{{name}} created.',
+      attach: 'Attach',
+      attachTitle: 'Where {{name}} belongs',
+      attachHint:
+        'An entity belongs to one of a higher level; levels can be skipped. The laws of every power above reach it.',
+      attachLevel: 'Level',
+      attachSummary: '{{name}} now belongs to {{parent}}.',
+      detachSummary: '{{name}} is now independent.',
       transferTitle: 'Transfer {{name}}',
       transferHint: {
         corporation: 'Only a member can become CEO; the former CEO takes the highest rank below.',
