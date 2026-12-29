@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { Eventful } from '~/hooks/useEvents';
 import { useNebulaText } from '~/i18n';
-import { chosen, EVENT_KINDS } from '~/lib/events';
+import { chosen, FAMILIES, tally, underWay, type Happening } from '~/lib/events';
+import { inLanguage } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { EventRow } from './EventRow';
 import { EventSign } from './EventSign';
@@ -14,32 +16,49 @@ import { PeriodPicker } from './PeriodPicker';
 /** Rows shown, whatever the world lives through. */
 const ROWS = 50;
 const PERIODS = [1, 3, 7, 14] as const;
+/** Kinds told in the sentence; the others are in the list. */
+const SAID = 3;
 
 /** What happens in the villages: now, then in the days to come. */
 export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
-  const { n } = useNebulaText();
-  const { eventKind, setEventKind, setLayer, goTo } = useView();
+  const { n, locale } = useNebulaText();
+  const { eventFamily, setEventFamily, setLayer, goTo } = useView();
   const [days, setDays] = useState<number>(PERIODS[1]);
+  const [filter, setFilter] = useState('');
+  const wanted = useDeferredValue(filter.trim().toLowerCase());
   const now = eventful?.now ?? 0;
-  const all = chosen(eventful?.events ?? [], null, now + days * 86_400);
-  const events = eventKind ? all.filter((e) => e.kind === eventKind) : all;
-  // Under way, what is soon over comes before what waits for someone.
-  const under = EVENT_KINDS.flatMap((k) => events.filter((e) => e.kind === k && e.from <= now));
-  const shown = [...under, ...events.filter((e) => e.from > now)].slice(0, ROWS);
+  const matches = ({ village, kind, subject }: Happening) =>
+    [village, inLanguage(kind.name, locale), subject ? inLanguage(subject, locale) : '']
+      .join(' ')
+      .toLowerCase()
+      .includes(wanted);
+  const near = chosen(eventful?.events ?? [], eventFamily, now + days * 86_400);
+  const events = wanted ? near.filter(matches) : near;
+  const current = underWay(events, now);
+  const shown = [...current, ...events.filter((e) => e.from > now)].slice(0, ROWS);
   const groups = [
-    { title: n('events.now'), events: shown.filter((e) => e.from <= now) },
-    { title: n('events.toCome'), events: shown.filter((e) => e.from > now) },
+    { title: n('events.now'), events: shown.slice(0, current.length) },
+    { title: n('events.toCome'), events: shown.slice(current.length) },
   ].filter((g) => g.events.length > 0);
-  const counts = EVENT_KINDS.flatMap((kind) => {
-    const count = all.filter((e) => e.kind === kind && e.from <= now).length;
-    return count ? [n(`events.count.${kind}`, { count })] : [];
-  });
+  // Only the families something can happen in.
+  const families = FAMILIES.filter((f) => eventful?.kinds.some((k) => k.family === f));
+  // The sentence is about everything, whatever the list is narrowed to.
+  const counts = tally(underWay(eventful?.events ?? [], now));
   const said = !eventful
     ? n('events.reading')
     : eventful.failed
       ? n('events.unavailable')
       : counts.length
-        ? n('events.rightNow', { events: counts.join(', ') })
+        ? n('events.rightNow', {
+            events: [
+              ...counts
+                .slice(0, SAID)
+                .map(({ kind, count }) => `${inLanguage(kind.name, locale)} × ${count}`),
+              ...(counts.length > SAID
+                ? [n('events.otherKinds', { count: counts.length - SAID })]
+                : []),
+            ].join(', '),
+          })
         : n('events.quiet');
   return (
     <Panel
@@ -64,17 +83,17 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
         </Button>
       </div>
       <div role="group" aria-label={n('events.which')} className="grid grid-cols-2 gap-1">
-        {EVENT_KINDS.map((kind) => (
+        {families.map((family) => (
           <Button
-            key={kind}
+            key={family}
             size="sm"
-            variant={eventKind === kind ? 'secondary' : 'ghost'}
-            aria-pressed={eventKind === kind}
+            variant={eventFamily === family ? 'secondary' : 'ghost'}
+            aria-pressed={eventFamily === family}
             className="justify-start"
-            onClick={() => setEventKind(eventKind === kind ? null : kind)}
+            onClick={() => setEventFamily(eventFamily === family ? null : family)}
           >
-            <EventSign kind={kind} />
-            {n(`events.kinds.${kind}`)}
+            <EventSign family={family} />
+            {n(`events.families.${family}`)}
           </Button>
         ))}
       </div>
@@ -85,6 +104,15 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
         onChange={setDays}
       />
       {eventful && <EventStrip events={events} now={now} days={days} />}
+      {(wanted || near.length > 8) && (
+        <Input
+          type="search"
+          value={filter}
+          placeholder={n('events.filter')}
+          aria-label={n('events.filter')}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      )}
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto">
         {groups.map((group) => (
           <section key={group.title}>

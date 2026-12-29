@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { happening } from '~/test/fixtures';
+import { BREAKDOWN, happening } from '~/test/fixtures';
 import { renderNebula } from '~/test/render';
 import { EventRow } from './EventRow';
 
@@ -16,11 +16,10 @@ it('says what and in how long, the village only when one may go to it', async ()
 
 it.each([
   [happening({ from: 0, to: 5 * HOUR }), /Inspection.*4 h left/],
-  [happening({ kind: 'convoy', from: 0, to: 2 * HOUR }), /Refugees.*there now/],
-  [happening({ kind: 'wall', from: HOUR + 600 }), /Dust wall.*in 10 min/],
+  [happening({ from: HOUR + 600 }), /Inspection.*in 10 min/],
   [
-    happening({ kind: 'breakdown', from: -71 * HOUR, machine: { en: 'lift', fr: 'ascenseur' } }),
-    /Broken: lift.*for 3 d/,
+    happening({ kind: BREAKDOWN, from: -71 * HOUR, subject: { en: 'lift', fr: 'ascenseur' } }),
+    /Breakdown: lift.*for 3 d/,
   ],
 ])('tells %#', async (event, said) => {
   const { container } = renderNebula(<EventRow event={event} now={HOUR} />);

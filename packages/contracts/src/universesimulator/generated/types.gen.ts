@@ -239,44 +239,51 @@ export type Road = {
 };
 
 /**
- * Moments are unix seconds
+ * A kind of event is known by what is said of it here; one more needs nothing of who shows them
  */
 export type Events = {
+  kinds: Array<EventKind>;
+  events: Array<VillageEvent>;
+};
+
+export type EventText = {
+  en: string;
+  fr: string;
+};
+
+export type EventKind = {
+  id: string;
   /**
-   * An officer of the power's police and their patrols are there, now or in the days to come
+   * What it is about, among a few: `security`, `people`, `technical`; more may come
    */
-  inspections: Array<{
-    villageId: Uuid;
-    from: number;
-    to: number;
-  }>;
+  family: string;
+  name: EventText;
   /**
-   * Convoys of refugees, from two days before now to two days after the last day asked for
+   * Its events are known days ahead
    */
-  convoys: Array<{
-    villageId: Uuid;
-    /**
-     * The game has it pass at 10 o'clock of the village's day this moment is in
-     */
+  foreseen: boolean;
+};
+
+export type VillageEvent = {
+  id: string;
+  kind: string;
+  villageId: Uuid;
+  /**
+   * Unix seconds; with a `villageHour`, a moment of the village's day it happens on
+   */
+  from: number;
+  /**
+   * Null until someone puts an end to it
+   */
+  to: number | null;
+  villageHour: {
     at: number;
-  }>;
+    lasts: number;
+  } | null;
   /**
-   * The machines out of order now, the oldest first
+   * What it bears on (a machine), when its kind does not say it all
    */
-  breakdowns: Array<{
-    id: Uuid;
-    villageId: Uuid;
-    machineId: Uuid;
-    /**
-     * The repair offered to players; null until it is
-     */
-    missionId: Uuid | null;
-    machine: {
-      en: string;
-      fr: string;
-    };
-    since: number;
-  }>;
+  subject: EventText | null;
 };
 
 export type Past = {
@@ -1885,6 +1892,10 @@ export type GetEventsData = {
      * Federation id (default the first one)
      */
     federation?: string;
+    /**
+     * That one only
+     */
+    village?: Uuid;
     days?: number;
   };
   url: '/api/admin/events';

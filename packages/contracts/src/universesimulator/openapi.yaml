@@ -648,6 +648,11 @@ paths:
       summary: What the villages live through now and in the days to come (ADR 0027)
       parameters:
       - $ref: '#/components/parameters/federation'
+      - name: village
+        in: query
+        description: That one only
+        schema:
+          $ref: '#/components/schemas/Uuid'
       - name: days
         in: query
         schema:
@@ -2373,65 +2378,71 @@ components:
             type: number
     Events:
       type: object
-      description: Moments are unix seconds
-      required:
-      - inspections
-      - convoys
-      - breakdowns
+      description: A kind of event is known by what is said of it here; one more needs nothing of who shows them
+      required: [kinds, events]
       properties:
-        inspections:
+        kinds:
           type: array
-          description: An officer of the power's police and their patrols are there, now or in the days to come
           items:
-            type: object
-            required: [villageId, from, to]
-            properties:
-              villageId:
-                $ref: '#/components/schemas/Uuid'
-              from:
-                type: integer
-              to:
-                type: integer
-        convoys:
+            $ref: '#/components/schemas/EventKind'
+        events:
           type: array
-          description: Convoys of refugees, from two days before now to two days after the last day asked for
           items:
-            type: object
-            required: [villageId, at]
+            $ref: '#/components/schemas/VillageEvent'
+    EventText:
+      type: object
+      required: [en, fr]
+      properties:
+        en:
+          type: string
+        fr:
+          type: string
+    EventKind:
+      type: object
+      required: [id, family, name, foreseen]
+      properties:
+        id:
+          type: string
+        family:
+          type: string
+          description: 'What it is about, among a few: `security`, `people`, `technical`; more may come'
+        name:
+          $ref: '#/components/schemas/EventText'
+        foreseen:
+          type: boolean
+          description: Its events are known days ahead
+    VillageEvent:
+      type: object
+      required: [id, kind, villageId, from, to, villageHour, subject]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        villageId:
+          $ref: '#/components/schemas/Uuid'
+        from:
+          type: integer
+          description: Unix seconds; with a `villageHour`, a moment of the village's day it happens on
+        to:
+          type: [integer, 'null']
+          description: Null until someone puts an end to it
+        villageHour:
+          oneOf:
+          - type: object
+            required: [at, lasts]
+            description: It happens at that hour (0 to 24) of the village's own day, for so many of its hours
             properties:
-              villageId:
-                $ref: '#/components/schemas/Uuid'
               at:
-                type: integer
-                description: The game has it pass at 10 o'clock of the village's day this moment is in
-        breakdowns:
-          type: array
-          description: The machines out of order now, the oldest first
-          items:
-            type: object
-            required: [id, villageId, machineId, missionId, machine, since]
-            properties:
-              id:
-                $ref: '#/components/schemas/Uuid'
-              villageId:
-                $ref: '#/components/schemas/Uuid'
-              machineId:
-                $ref: '#/components/schemas/Uuid'
-              missionId:
-                oneOf:
-                - $ref: '#/components/schemas/Uuid'
-                - type: 'null'
-                description: The repair offered to players; null until it is
-              machine:
-                type: object
-                required: [en, fr]
-                properties:
-                  en:
-                    type: string
-                  fr:
-                    type: string
-              since:
-                type: integer
+                type: number
+              lasts:
+                type: number
+          - type: 'null'
+        subject:
+          oneOf:
+          - $ref: '#/components/schemas/EventText'
+          - type: 'null'
+          description: What it bears on (a machine), when its kind does not say it all
     Past:
       type: object
       required:

@@ -192,36 +192,39 @@ export const zRoads = z.object({
   ways: z.array(zRoad).nullable(),
 });
 
+export const zEventText = z.object({
+  en: z.string(),
+  fr: z.string(),
+});
+
+export const zEventKind = z.object({
+  id: z.string(),
+  family: z.string(),
+  name: zEventText,
+  foreseen: z.boolean(),
+});
+
+export const zVillageEvent = z.object({
+  id: z.string(),
+  kind: z.string(),
+  villageId: zUuid,
+  from: z.int(),
+  to: z.int().nullable(),
+  villageHour: z
+    .object({
+      at: z.number(),
+      lasts: z.number(),
+    })
+    .nullable(),
+  subject: zEventText.nullable(),
+});
+
 /**
- * Moments are unix seconds
+ * A kind of event is known by what is said of it here; one more needs nothing of who shows them
  */
 export const zEvents = z.object({
-  inspections: z.array(
-    z.object({
-      villageId: zUuid,
-      from: z.int(),
-      to: z.int(),
-    }),
-  ),
-  convoys: z.array(
-    z.object({
-      villageId: zUuid,
-      at: z.int(),
-    }),
-  ),
-  breakdowns: z.array(
-    z.object({
-      id: zUuid,
-      villageId: zUuid,
-      machineId: zUuid,
-      missionId: zUuid.nullable(),
-      machine: z.object({
-        en: z.string(),
-        fr: z.string(),
-      }),
-      since: z.int(),
-    }),
-  ),
+  kinds: z.array(zEventKind),
+  events: z.array(zVillageEvent),
 });
 
 /**
@@ -1384,6 +1387,7 @@ export const zGetEventsQuery = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
     .optional(),
+  village: zUuid.optional(),
   days: z.int().gte(1).lte(30).optional().default(7),
 });
 

@@ -162,7 +162,7 @@ default.
 |--------|-------|------------|-------|
 | GET | `/api/simulation/dashboard` | `simulation.view` | Tick state, treasury, open orders, missions on offer, villages below their threshold |
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
-| GET | `/api/simulation/events?days` | `simulation.view` | What the villages live through now and up to 30 days ahead: `{ inspections: [{ villageId, from, to }], convoys: [{ villageId, at }], breakdowns: [{ id, villageId, machine, since, missionId }] }`, in unix seconds |
+| GET | `/api/simulation/events?days&village` | `simulation.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen }], events: [{ id, kind, villageId, from, to, villageHour, subject }] }`, in unix seconds; names in `en` and `fr` |
 | GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
 | GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |

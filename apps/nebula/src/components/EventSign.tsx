@@ -1,8 +1,8 @@
-import { EVENT_SIGNS, type EventKind } from '~/lib/events';
+import { FAMILY_SIGNS, type Family } from '~/lib/events';
 
-/** The sign of a kind of event, as on the map; its name is always beside it. */
-export function EventSign({ kind }: { kind: EventKind }) {
-  const { color, path } = EVENT_SIGNS[kind];
+/** The sign of a family of events, as on the map; its name is always beside it. */
+export function EventSign({ family }: { family: Family }) {
+  const { color, path } = FAMILY_SIGNS[family];
   return (
     <svg
       aria-hidden

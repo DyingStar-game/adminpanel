@@ -1,8 +1,7 @@
 import { directionOf } from '@dyingstar-admin/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistance } from '@/lib/format';
-import { chosen, SOON_S, type Happening } from '~/lib/events';
-import type { MapEvents } from '~/map/drawEvents';
+import { announce, chosen, SOON_S } from '~/lib/events';
 import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
@@ -116,15 +115,13 @@ export function UniverseCanvas({
   );
   const heat = useHeat(world);
   const announced = useLayer(['events']) !== null ? eventful : null;
-  const eventKind = useView((s) => s.eventKind);
-  const events = useMemo<MapEvents | null>(() => {
-    if (!announced) return null;
-    const { now } = announced;
-    const of = new Map<string, Happening[]>();
-    for (const event of chosen(announced.events, eventKind, now + SOON_S))
-      of.set(event.villageId, [...(of.get(event.villageId) ?? []), event]);
-    return { now, of };
-  }, [announced, eventKind]);
+  const eventFamily = useView((s) => s.eventFamily);
+  const events = useMemo(
+    () =>
+      announced &&
+      announce(chosen(announced.events, eventFamily, announced.now + SOON_S), announced.now),
+    [announced, eventFamily],
+  );
   const ground = useGround(body);
   const towns = useTowns(body?.id, near);
   const sky = useLayer(SKIES);

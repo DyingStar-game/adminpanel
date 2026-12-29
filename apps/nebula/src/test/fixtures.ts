@@ -1,7 +1,7 @@
 import type { SimulationResource } from '@dyingstar-admin/contracts/universesimulator';
 import type { Body } from '~/lib/bodies';
 import type { Forecast, ForecastPoint } from '~/lib/forecast';
-import type { Happening } from '~/lib/events';
+import type { EventKind, Happening } from '~/lib/events';
 import type { Past } from '~/lib/past';
 import type { Mark, Network, NetworkVillage } from '~/lib/marks';
 
@@ -112,12 +112,24 @@ export const past = (held: Record<string, (number | null)[]>, over: Partial<Past
   ...over,
 });
 
+export const eventKind = (id: string, over: Partial<EventKind> = {}): EventKind => ({
+  id,
+  family: 'security',
+  name: { en: id, fr: id },
+  foreseen: true,
+  ...over,
+});
+export const INSPECTION = eventKind('Inspection');
+export const CONVOY = eventKind('Convoy', { family: 'people' });
+export const BREAKDOWN = eventKind('Breakdown', { family: 'technical', foreseen: false });
+
 export const happening = (over: Partial<Happening> = {}): Happening => ({
   id: 'e',
-  kind: 'inspection',
+  kind: INSPECTION,
   villageId: 'a',
   village: 'M0001',
   from: 0,
   to: null,
+  subject: null,
   ...over,
 });

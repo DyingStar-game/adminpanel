@@ -19,7 +19,8 @@ import { named, peopleOf, type Someone } from '~/village/people';
 import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
-import { drawEvents, type MapEvents } from './drawEvents';
+import type { Announced } from '~/lib/events';
+import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
 import { WeatherPainter, type WeatherScene } from './drawWeather';
 import { INK, markColor, shade } from './palette';
@@ -38,7 +39,7 @@ export interface BodyScene {
   /** Where it is hot; the villages then step back. */
   heat: Heat | null;
   /** What happens in the villages, when it is looked at; they then step back too. */
-  events: MapEvents | null;
+  events: Announced | null;
   /** The sky over it, when it is looked at. */
   weather: WeatherScene | null;
   /** The villages seen as they are, from close. */

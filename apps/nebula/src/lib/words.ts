@@ -57,3 +57,7 @@ export const momentText = (iso: string, locale: string) =>
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso));
+
+/** A text its service gives in the languages of the game. */
+export const inLanguage = (text: { en: string; fr: string }, locale: string) =>
+  locale.startsWith('fr') ? text.fr : text.en;

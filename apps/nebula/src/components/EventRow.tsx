@@ -1,26 +1,16 @@
 import { useNebulaText, type NebulaText } from '~/i18n';
 import type { Happening } from '~/lib/events';
-import { hoursText, momentText, readable } from '~/lib/words';
+import { hoursText, inLanguage, momentText } from '~/lib/words';
 import { EventSign } from './EventSign';
 
 const HOUR = 3600;
-const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
-/** `short`: beside a village's name there is only room for the machine; the sign says the rest. */
-function nameOf(n: NebulaText, { kind, machine }: Happening, locale: string, short: boolean) {
-  if (!machine) return n(`events.kinds.${kind}`);
-  const name = locale.startsWith('fr') ? machine.fr : machine.en;
-  return short ? readable(name) : n('events.broken', { machine: name });
-}
-
-function whenOf(n: NebulaText, { kind, from, to }: Happening, now: number, locale: string) {
+function whenOf(n: NebulaText, { from, to }: Happening, now: number, locale: string) {
   const time = hoursText(n, Math.abs(from - now) / HOUR, locale);
   if (from > now) return n('events.in', { time });
-  if (to === null) return n('events.since', { time });
-  // How long the others last is a matter of minutes: they are there.
-  return kind === 'inspection'
-    ? n('events.for', { time: hoursText(n, (to - now) / HOUR, locale) })
-    : n('events.there');
+  return to === null
+    ? n('events.since', { time })
+    : n('events.for', { time: hoursText(n, (to - now) / HOUR, locale) });
 }
 
 /** One event: what, where when it is not known, and in how long. */
@@ -35,30 +25,36 @@ export function EventRow({
   onPick?: () => void;
 }) {
   const { n, locale } = useNebulaText();
-  const what = (
+  const kind = inLanguage(event.kind.name, locale);
+  const name = event.subject
+    ? n('events.about', { kind, subject: inLanguage(event.subject, locale) })
+    : kind;
+  const row = (
     <>
-      <EventSign kind={event.kind} />
-      <span className="min-w-0 flex-1 truncate">
-        {onPick && <span className="mr-2">{event.village}</span>}
-        <span className={onPick ? 'text-fg-2' : ''}>{nameOf(n, event, locale, !!onPick)}</span>
+      <EventSign family={event.kind.family} />
+      <span className="min-w-0 flex-1">
+        {onPick && <span className="block truncate">{event.village}</span>}
+        <span className={onPick ? 'block truncate text-xs text-fg-2' : 'block truncate'}>
+          {name}
+        </span>
       </span>
       <span className="shrink-0 text-xs text-fg-3">{whenOf(n, event, now, locale)}</span>
     </>
   );
-  const row = 'flex w-full items-center gap-2.5 text-left text-sm';
-  const moment = `${nameOf(n, event, locale, false)} · ${momentText(iso(event.from), locale)}`;
+  const look = 'flex w-full items-center gap-2.5 text-left text-sm';
+  const title = `${name} · ${momentText(new Date(event.from * 1000).toISOString(), locale)}`;
   return onPick ? (
     <button
       type="button"
-      title={moment}
+      title={title}
       onClick={onPick}
-      className={`${row} rounded-md px-2 py-1.5 hover:bg-white/5`}
+      className={`${look} rounded-md px-2 py-1.5 hover:bg-white/5`}
     >
-      {what}
+      {row}
     </button>
   ) : (
-    <div title={moment} className={row}>
-      {what}
+    <div title={title} className={look}>
+      {row}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { directionOf } from '@dyingstar-admin/schemas';
-import { body, happening, mark } from '~/test/fixtures';
-import { chosen, convoyPasses, happenings, spread } from './events';
+import type { Events } from '@dyingstar-admin/contracts/universesimulator';
+import { body, BREAKDOWN, CONVOY, happening, mark } from '~/test/fixtures';
+import { announce, chosen, happenings, spread, tally, underWay, villageHour } from './events';
 import { clockOf } from './sky';
 
 const NOW = 1_798_585_000;
@@ -9,51 +10,60 @@ const HOUR = 3600;
 const clock = clockOf(body(), new Map());
 const a = mark({ id: 'a', name: 'M0001', at: directionOf(10, 0) });
 const b = mark({ id: 'b', name: 'M0002', at: directionOf(10, -1) });
-const none = { inspections: [], convoys: [], breakdowns: [] };
-const all = (
-  events: Parameters<typeof happenings>[0],
-  walls: Parameters<typeof happenings>[1] = [],
-) => happenings(events, walls, [a, b], clock, 6e6, NOW);
+const name = { en: 'Festival', fr: 'Fête' };
+const event = (over: Partial<Events['events'][number]> = {}): Events['events'][number] => ({
+  id: 'x',
+  kind: 'festival',
+  villageId: 'a',
+  from: NOW,
+  to: null,
+  villageHour: null,
+  subject: null,
+  ...over,
+});
+const told = (events: Events['events'], family = 'people'): Events => ({
+  kinds: [{ id: 'festival', family, name, foreseen: true }],
+  events,
+});
+const all = (events?: Events, walls: Parameters<typeof happenings>[1] = []) =>
+  happenings(events, walls, [a, b], clock, 6e6, NOW);
 
 describe('happenings', () => {
-  it('tells what is under way and to come, the first first, over the villages of the body', () => {
-    const events = all({
-      inspections: [
-        { villageId: 'b', from: NOW + HOUR, to: NOW + 2 * HOUR },
-        { villageId: 'a', from: NOW - HOUR, to: NOW + HOUR },
-        { villageId: 'a', from: NOW - 9 * HOUR, to: NOW - HOUR },
-        { villageId: 'elsewhere', from: NOW, to: NOW + HOUR },
-      ],
-      convoys: [],
-      breakdowns: [
-        {
-          id: 'k',
-          villageId: 'a',
-          machineId: 'm',
-          missionId: null,
-          machine: { en: 'lift', fr: 'ascenseur' },
-          since: NOW - 50 * HOUR,
-        },
-      ],
-    });
-    expect(events.map((e) => [e.kind, e.village, (e.from - NOW) / HOUR])).toEqual([
-      ['breakdown', 'M0001', -50],
-      ['inspection', 'M0001', -1],
-      ['inspection', 'M0002', 1],
+  it('takes any kind the simulator tells, the first first, over the villages of the body', () => {
+    const { events, kinds } = all(
+      told([
+        event({ villageId: 'b', from: NOW + HOUR, to: NOW + 2 * HOUR }),
+        event({ from: NOW - HOUR, subject: name }),
+        event({ from: NOW - 9 * HOUR, to: NOW - HOUR }),
+        event({ villageId: 'elsewhere' }),
+        event({ kind: 'untold' }),
+      ]),
+    );
+    expect(events.map((e) => [e.kind.name.fr, e.village, (e.from - NOW) / HOUR])).toEqual([
+      ['Fête', 'M0001', -1],
+      ['Fête', 'M0002', 1],
     ]);
+    expect(kinds.map((k) => k.id)).toEqual(['dust_wall', 'festival']);
   });
 
-  it("has a convoy pass at ten o'clock of the village's day its moment is in", () => {
+  it('puts a family it has never met with the others', () => {
+    expect(all(told([event()], 'space')).events[0]?.kind.family).toBe('other');
+  });
+
+  it("follows the village's own day for what happens at one of its hours", () => {
     for (const hours of [0, 5, 13, 21]) {
       const at = NOW + hours * HOUR;
-      const passes = convoyPasses(at, a.at, clock);
-      expect(clock.hourAt(a.at, passes)).toBeCloseTo(10, 0);
-      expect(Math.abs(passes - at)).toBeLessThan(clock.day);
+      const comes = villageHour(10, at, a.at, clock);
+      expect(clock.hourAt(a.at, comes)).toBeCloseTo(10, 0);
+      expect(Math.abs(comes - at)).toBeLessThan(clock.day);
     }
     const later = NOW + 3 * clock.day;
-    const [convoy] = all({ ...none, convoys: [{ villageId: 'a', at: later }] });
-    expect(convoy).toMatchObject({ kind: 'convoy', from: convoyPasses(later, a.at, clock) });
-    expect(all({ ...none, convoys: [{ villageId: 'a', at: NOW - 3 * clock.day }] })).toEqual([]);
+    const hour = { at: 10, lasts: 2 };
+    const [festival] = all(told([event({ from: later, to: later, villageHour: hour })])).events;
+    const from = villageHour(10, later, a.at, clock);
+    expect(festival).toMatchObject({ from, to: from + clock.day / 12 });
+    const gone = event({ from: NOW - 3 * clock.day, villageHour: hour });
+    expect(all(told([gone])).events).toEqual([]);
   });
 
   it('tells a wall of dust only to the villages it reaches before it falls', () => {
@@ -70,24 +80,72 @@ describe('happenings', () => {
       bornAt: NOW,
       diesAt: NOW + 1.6 * HOUR,
     };
-    const events = all(undefined, [wall]);
-    expect(events.map((e) => [e.kind, e.villageId])).toEqual([['wall', 'a']]);
+    const { events } = all(undefined, [wall]);
+    expect(events.map((e) => [e.kind.family, e.villageId])).toEqual([['nature', 'a']]);
     expect(events[0]?.from).toBeGreaterThan(NOW);
   });
 });
 
-it('keeps a kind, begun before a moment', () => {
-  const events = [happening({ from: 1 }), happening({ from: 5 }), happening({ kind: 'convoy' })];
+it('keeps a family, begun before a moment', () => {
+  const events = [happening({ from: 1 }), happening({ from: 5 }), happening({ kind: CONVOY })];
   expect(chosen(events, null, 3)).toHaveLength(2);
-  expect(chosen(events, 'inspection', 9)).toHaveLength(2);
+  expect(chosen(events, 'security', 9)).toHaveLength(2);
 });
 
-it('counts the villages concerned at each step', () => {
+it('puts what is soon over before what waits for someone', () => {
   const events = [
-    happening({ from: -5, to: 15 }),
-    happening({ from: 12, to: 18 }),
-    happening({ kind: 'convoy' }),
+    happening({ id: 'waits', from: 1 }),
+    happening({ id: 'long', from: 2, to: 90 }),
+    happening({ id: 'short', from: 3, to: 20 }),
+    happening({ id: 'later', from: 50, to: 60 }),
   ];
-  expect(spread(events, 'inspection', 0, 40, 4)).toEqual([1, 2, 0, 0]);
-  expect(spread([happening({ from: -5 })], 'inspection', 0, 40, 4)).toEqual([1, 1, 1, 1]);
+  expect(underWay(events, 10).map((e) => e.id)).toEqual(['short', 'long', 'waits']);
+});
+
+it('counts the kinds met, the most frequent first', () => {
+  const events = [
+    happening({ kind: CONVOY }),
+    happening({ kind: BREAKDOWN }),
+    happening({ kind: BREAKDOWN }),
+  ];
+  expect(tally(events).map((t) => [t.kind.id, t.count])).toEqual([
+    ['Breakdown', 2],
+    ['Convoy', 1],
+  ]);
+});
+
+it('counts what is under way at each step', () => {
+  const events = [happening({ from: -5, to: 15 }), happening({ from: 12, to: 18 })];
+  expect(spread(events, 0, 40, 4)).toEqual([1, 2, 0, 0]);
+  expect(spread([happening({ from: -5 })], 0, 40, 4)).toEqual([1, 1, 1, 1]);
+});
+
+it('stays quick with fifty kinds over five thousand villages', () => {
+  const kinds = Array.from({ length: 50 }, (_, i) => ({
+    id: `k${i}`,
+    family: ['security', 'people', 'technical', 'space'][i % 4] ?? '',
+    name,
+    foreseen: true,
+  }));
+  const marks = Array.from({ length: 5000 }, (_, i) =>
+    mark({ id: `v${i}`, at: directionOf(i / 100, 0) }),
+  );
+  const events = Array.from({ length: 50_000 }, (_, i) =>
+    event({
+      id: `${i}`,
+      kind: `k${i % 50}`,
+      villageId: `v${i % 5000}`,
+      from: NOW + (i % 300) * HOUR,
+      to: NOW + 400 * HOUR,
+    }),
+  );
+  const start = performance.now();
+  const made = happenings({ kinds, events }, [], marks, clock, 6e6, NOW).events;
+  const of = announce(chosen(made, null, NOW + 24 * HOUR), NOW);
+  spread(made, NOW, NOW + 300 * HOUR, 28);
+  tally(underWay(made, NOW));
+  // A few tens of milliseconds, once a minute; far more would be a loop within a loop.
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(made).toHaveLength(50_000);
+  expect(of.size).toBeGreaterThan(0);
 });

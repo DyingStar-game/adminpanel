@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { MarkKind } from '~/lib/marks';
-import type { EventKind } from '~/lib/events';
+import type { Family } from '~/lib/events';
 import type { Moment } from '~/lib/past';
 import type { PoliticalLevel } from '~/lib/powers';
 import { SUBJECT_IDS, type LayerId, type SubjectId } from '~/lib/subjects';
@@ -23,8 +23,8 @@ interface ViewState {
   life: boolean;
   /** Where one went back to in time, over the economy; null in the present. */
   moment: Moment | null;
-  /** The one kind of event looked at; null for all. */
-  eventKind: EventKind | null;
+  /** The one family of events looked at; null for all. */
+  eventFamily: Family | null;
   /** An NPC waiting for the place to be sent to: the next place picked is it. */
   sending: { id: string; name: string } | null;
   /** Where the camera should go; taken by the map once. */
@@ -45,7 +45,7 @@ interface ViewState {
   setLevel: (level: PoliticalLevel | null) => void;
   setLife: (life: boolean) => void;
   goBack: (moment: Moment | null) => void;
-  setEventKind: (kind: EventKind | null) => void;
+  setEventFamily: (family: Family | null) => void;
   send: (npc: { id: string; name: string } | null) => void;
   arrived: () => void;
 }
@@ -61,7 +61,7 @@ export const useView = create<ViewState>()((set) => ({
   level: null,
   life: !reducedMotion(),
   moment: null,
-  eventKind: null,
+  eventFamily: null,
   sending: null,
   target: null,
   enterBody: (bodyId) => set({ bodyId, selection: null }),
@@ -83,7 +83,7 @@ export const useView = create<ViewState>()((set) => ({
   setLevel: (level) => set({ level }),
   setLife: (life) => set({ life }),
   goBack: (moment) => set({ moment }),
-  setEventKind: (eventKind) => set({ eventKind }),
+  setEventFamily: (eventFamily) => set({ eventFamily }),
   send: (sending) => set({ sending }),
   arrived: () => set({ target: null }),
 }));

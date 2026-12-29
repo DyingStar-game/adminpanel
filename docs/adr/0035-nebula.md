@@ -165,11 +165,13 @@ that signs and names stay in front. Every new thing drawn follows that look.
 
 ### Events (2026-12-29)
 
-- **What the game already plays, nothing invented**: inspections and convoys of refugees (drawn by the
-  simulator, its ADR 0027), machines out of order, walls of dust. `lib/events.ts` holds the kinds,
-  their signs and colours; one more kind is one more entry.
+- **Nebula knows no kind of event.** The simulator tells its kinds with their names (its ADR 0027), and
+  one more shows without a change here; walls of dust come from the weather in the same shape. All of
+  them are what the game plays: nothing is invented.
+- **One filters, colours and signs by family** (`lib/events.ts`): few enough for hues that
+  colour-blind readers tell apart, however many kinds. A family never met goes with "other".
 - **A layer any subject about villages may lay over its map**, as heat is; its panel takes the place of
-  the list: now, then the days to come. The map announces one day ahead, paler: more would put a sign
-  over every village.
-- **A convoy's hour is the game's**: ten o'clock of the village's day, by its own sun.
-- Three hues and a neutral, told apart by colour-blind readers, and always with their sign.
+  the list: now, then the days to come, found by name. The map announces one day ahead, paler: more
+  would put a sign over every village.
+- **What happens at an hour of the village's day follows its own sun**, as in the game.
+- Fifty thousand events of fifty kinds over five thousand villages are a test.

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { zGetEventsResponse } from '@dyingstar-admin/contracts/universesimulator';
 import { apiGet } from '@/lib/api';
 import type { Body } from '~/lib/bodies';
-import { happenings, type Happening } from '~/lib/events';
+import { happenings, type Told } from '~/lib/events';
 import type { Mark } from '~/lib/marks';
 import { clockOf } from '~/lib/sky';
 import { useView } from '~/stores/view';
@@ -15,8 +15,7 @@ import { useWeather } from './useWeather';
 export const FORESEEN_DAYS = 14;
 const FRESH_MS = 60_000;
 
-export interface Eventful {
-  events: readonly Happening[];
+export interface Eventful extends Told {
   /** The moment they are told at, in seconds since 1970. */
   now: number;
   failed: boolean;
@@ -44,7 +43,7 @@ export function useEvents(
     const now = (dataUpdatedAt || errorUpdatedAt) / 1000;
     const clock = clockOf(body, new Map(bodies.map((b) => [b.id, b])));
     return {
-      events: happenings(data, weather?.walls ?? [], marks, clock, body.radius, now),
+      ...happenings(data, weather?.walls ?? [], marks, clock, body.radius, now),
       now,
       failed: isError,
     };

@@ -922,7 +922,7 @@ export function createUniversesimulatorMock(
     }),
     http.get(`${admin}/events`, ({ request }) => {
       seen(request);
-      return HttpResponse.json(data.events ?? { inspections: [], convoys: [], breakdowns: [] });
+      return HttpResponse.json(data.events ?? { kinds: [], events: [] });
     }),
     http.get(`${admin}/past`, ({ request }) => {
       seen(request);

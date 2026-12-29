@@ -1,5 +1,5 @@
 import { useNebulaText } from '~/i18n';
-import { EVENT_SIGNS, FORESEEN, spread, type Happening } from '~/lib/events';
+import { FAMILIES, FAMILY_SIGNS, spread, type Happening } from '~/lib/events';
 import { momentText } from '~/lib/words';
 import { EventSign } from './EventSign';
 
@@ -7,7 +7,7 @@ const SLOTS = 28;
 const HEIGHT = 22;
 const GAP = 0.2;
 
-/** The days to come at a glance: how many villages live through each kind of event, and when. */
+/** The days to come at a glance: how many events of each family, and when. */
 export function EventStrip({
   events,
   now,
@@ -19,19 +19,22 @@ export function EventStrip({
 }) {
   const { n, locale } = useNebulaText();
   const until = now + days * 86_400;
-  const kinds = FORESEEN.filter((kind) => events.some((e) => e.kind === kind));
-  if (kinds.length === 0) return null;
+  const lanes = FAMILIES.flatMap((family) => {
+    // The others are known when they come: an empty tomorrow would say there will be none.
+    const known = events.filter((e) => e.kind.foreseen && e.kind.family === family);
+    return known.length ? [{ family, counts: spread(known, now, until, SLOTS) }] : [];
+  });
+  if (lanes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      {kinds.map((kind) => {
-        const counts = spread(events, kind, now, until, SLOTS);
+      {lanes.map(({ family, counts }) => {
         const most = Math.max(1, ...counts);
         return (
-          <div key={kind} className="flex items-end gap-2">
-            <EventSign kind={kind} />
+          <div key={family} className="flex items-end gap-2">
+            <EventSign family={family} />
             <svg
               role="img"
-              aria-label={n('events.most', { kind: n(`events.kinds.${kind}`), count: most })}
+              aria-label={n('events.most', { family: n(`events.families.${family}`), count: most })}
               viewBox={`0 0 ${SLOTS} ${HEIGHT}`}
               preserveAspectRatio="none"
               className="h-[22px] min-w-0 flex-1 border-b"
@@ -45,9 +48,9 @@ export function EventStrip({
                     width={1 - GAP}
                     y={HEIGHT * (1 - count / most)}
                     height={(HEIGHT * count) / most}
-                    fill={EVENT_SIGNS[kind].color}
+                    fill={FAMILY_SIGNS[family].color}
                   >
-                    <title>{`${momentText(new Date(at * 1000).toISOString(), locale)} · ${n('events.villages', { count })}`}</title>
+                    <title>{`${momentText(new Date(at * 1000).toISOString(), locale)} · ${n('events.several', { count })}`}</title>
                   </rect>
                 );
               })}
