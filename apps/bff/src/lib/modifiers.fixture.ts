@@ -12,6 +12,8 @@ interface ZoneRecord {
 }
 interface RoadRecord {
   metres: number;
+  /** Word of the string table: `highway`, `road`, `railway`. */
+  type?: number;
   points: [number, number][];
 }
 
@@ -26,8 +28,8 @@ const zoneBytes = ({ covers, rank, props, corners = [] }: ZoneRecord) => [
   ...props.flatMap(([key, value]) => [...u16(key), ...u8(1), ...u8(0), ...i32(value)]),
   ...corners.flatMap((corner) => corner.flatMap(i32)),
 ];
-const roadBytes = ({ metres, points }: RoadRecord) => [
-  ...[0xffff, 0xffff, 0xffff, 2].flatMap(u16),
+const roadBytes = ({ metres, type = 0xffff, points }: RoadRecord) => [
+  ...[type, 0xffff, 0xffff, 2].flatMap(u16),
   ...[...f32(metres), ...f32(100), ...i32(7), ...i32(points.length), ...i32(0)],
   ...points.flatMap((point) => [...point.flatMap(i32), ...f32(0)]),
 ];

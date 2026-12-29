@@ -1,6 +1,17 @@
 import { LRUCache } from 'lru-cache';
 import { z } from 'zod';
-import { ErrorCode, tileOf, type TerrainBody, type TerrainPaint } from '@dyingstar-admin/schemas';
+import {
+  ErrorCode,
+  FACE_RADIANS,
+  PAINT_GRID,
+  pixelOf,
+  pointOf,
+  tileAt,
+  tileOf,
+  type TerrainBody,
+  type TerrainPaint,
+  type V,
+} from '@dyingstar-admin/schemas';
 import { ApiError, notFound } from '../lib/errors';
 import { kept } from '../lib/kept';
 import { openService } from '../lib/openService';
@@ -36,7 +47,13 @@ const ManifestSchema = z.object({
     }),
   ),
 });
-type Paint = ModifierPack & { version: string; shardTiles: number; levels: ReadonlySet<number> };
+type Paint = ModifierPack & {
+  version: string;
+  shardTiles: number;
+  /** Levels with zones or roads, then those with roads. */
+  levels: ReadonlySet<number>;
+  roadLevels: readonly number[];
+};
 interface Published {
   version: string;
   nsideMin: number;
@@ -60,6 +77,14 @@ const KEPT_BYTES = 48 * 1024 * 1024;
 
 /** A channel moves when someone publishes: a few times a month. */
 const MANIFEST_TTL_MS = 5 * 60_000;
+
+/**
+ * The level roads are followed on: every level has them all, this one within a few metres, in
+ * tiles of a hundred kilometres on a planet.
+ */
+const ROADS_NSIDE = 64;
+/** Tiles asked for at once. */
+const AT_ONCE = 16;
 
 const NOTHING: Modifiers = { zones: [], roads: [] };
 
@@ -124,14 +149,19 @@ export function createTerrainClient({ baseUrl, channel, timeoutMs }: TerrainClie
     const read = ModifiersSchema.safeParse(await res?.json().catch(() => null));
     if (!read.success) return null;
     const { strings, parts, tile_counts } = read.data;
-    const levels = new Set(
-      Object.entries(tile_counts).flatMap(([nside, kinds]) =>
-        kinds.populate || kinds.road ? [Number(nside)] : [],
-      ),
-    );
+    const levelsOf = (kind: string) =>
+      Object.entries(tile_counts).flatMap(([nside, kinds]) => (kinds[kind] ? [Number(nside)] : []));
+    const roadLevels = levelsOf('road');
+    const levels = new Set([...levelsOf('populate'), ...roadLevels]);
     const roadLayout = parts?.road?.record_layout ?? 1;
-    return levels.size > 0 ? { version, shardTiles, strings, levels, roadLayout } : null;
+    return levels.size > 0
+      ? { version, shardTiles, strings, levels, roadLevels, roadLayout }
+      : null;
   }
+
+  const modifiersOf = async (name: string, paint: Paint, nside: number, pixel: number) =>
+    (await modifiers.fetch([name, nside, pixel, paint.version].join('/'), { context: paint })) ??
+    NOTHING;
 
   /** Only what the manifest lists is ever asked for: no address is built from the request. */
   async function find(name: string, nside: number, pixel: number): Promise<Published> {
@@ -185,10 +215,7 @@ export function createTerrainClient({ baseUrl, channel, timeoutMs }: TerrainClie
       if (paint?.version !== version) throw notFound('No such terrain tile');
       const read = async (level: number) =>
         paint.levels.has(level)
-          ? ((await modifiers.fetch(
-              [name, level, Math.floor(pixel / (nside / level) ** 2), version].join('/'),
-              { context: paint },
-            )) ?? NOTHING)
+          ? await modifiersOf(name, paint, level, Math.floor(pixel / (nside / level) ** 2))
           : NOTHING;
       const above: number[] = [];
       for (let level = nside / 2; level >= nsideMin; level /= 2) above.push(level);
@@ -198,9 +225,64 @@ export function createTerrainClient({ baseUrl, channel, timeoutMs }: TerrainClie
           own?.zones ?? [],
           over.flatMap((m) => m.zones),
         ),
-        roads: own?.roads ?? [],
+        roads: (own?.roads ?? []).map(({ metres, line }) => ({ metres, line })),
       };
+    },
+
+    /** Version of the roads of a body; null where the game publishes none. */
+    async roadsVersion(name: string): Promise<string | null> {
+      const all = await published();
+      return (
+        (Object.hasOwn(all, name) &&
+          all[name]?.paint?.roadLevels.length &&
+          all[name].paint.version) ||
+        null
+      );
+    },
+
+    /** The pieces of road around some places, as directions; no railway. */
+    async roadsAround(name: string, places: readonly V[]): Promise<V[][]> {
+      const all = await published();
+      const paint = Object.hasOwn(all, name) ? all[name]?.paint : null;
+      const nside = Math.max(0, ...(paint?.roadLevels ?? []).filter((l) => l <= ROADS_NSIDE));
+      if (!paint || !nside) return [];
+      const pixels = [...new Set(places.flatMap((place) => tilesBeside(place, nside)))];
+      const found: V[][] = [];
+      for (let i = 0; i < pixels.length; i += AT_ONCE) {
+        const read = await Promise.all(
+          pixels
+            .slice(i, i + AT_ONCE)
+            .map(async (pixel) => ({ pixel, ...(await modifiersOf(name, paint, nside, pixel)) })),
+        );
+        for (const { pixel, roads } of read) {
+          const tile = tileOf(nside, pixel);
+          for (const { line, rail } of roads) if (!rail) found.push(directions(tile, line));
+        }
+      }
+      return found;
     },
   };
 }
+
+/** The tile of a place and those half a tile away: a road may go round by them. */
+function tilesBeside(place: V, nside: number): number[] {
+  const away = FACE_RADIANS / nside / 2;
+  const steps = [-away, 0, away];
+  return steps.flatMap((x) =>
+    steps.flatMap((y) =>
+      steps.map((z) => pixelOf(tileAt(unit([place[0] + x, place[1] + y, place[2] + z]), nside))),
+    ),
+  );
+}
+
+const unit = ([x, y, z]: V): V => {
+  const length = Math.hypot(x, y, z) || 1;
+  return [x / length, y / length, z / length];
+};
+
+/** A line of a tile (`u, v, u, v…`) as directions from the body's centre. */
+const directions = (tile: ReturnType<typeof tileOf>, line: readonly number[]): V[] =>
+  Array.from({ length: line.length / 2 }, (_, i) =>
+    pointOf(tile, (line[2 * i] ?? 0) / PAINT_GRID, (line[2 * i + 1] ?? 0) / PAINT_GRID),
+  );
 export type TerrainClient = ReturnType<typeof createTerrainClient>;

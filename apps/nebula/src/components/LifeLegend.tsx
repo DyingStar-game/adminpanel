@@ -11,8 +11,20 @@ import { WeatherLegend } from './WeatherLegend';
 
 const SIGNS = ['delivery', 'mining', 'trade', 'crowd'] as const;
 
+const LINES = [
+  ['road', 'border-solid'],
+  ['noRoad', 'border-dotted'],
+] as const;
+
 /** Switches the moving dots, and says what they are: a drawing of the simulation. */
-export function LifeLegend({ running }: { running: boolean }) {
+export function LifeLegend({
+  running,
+  roads = false,
+}: {
+  running: boolean;
+  /** Whether the roads of the game are known. */
+  roads?: boolean;
+}) {
   const { n } = useNebulaText();
   const { life, setLife, subject } = useView();
   // Over heat the dots are put away: they would be read as part of it.
@@ -48,6 +60,16 @@ export function LifeLegend({ running }: { running: boolean }) {
                 style={{ background: INK[sign] }}
               />
               {n(`life.${sign}`)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {roads && routes && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1">
+          {LINES.map(([line, style]) => (
+            <li key={line} className="flex items-center gap-1.5">
+              <span aria-hidden className={`w-5 border-t-2 border-fg-2 ${style}`} />
+              {n(`life.${line}`)}
             </li>
           ))}
         </ul>

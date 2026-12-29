@@ -27,6 +27,7 @@ import { subjectOf } from '~/lib/subjects';
 import { levelAtZoom } from '~/lib/powers';
 import { buildTerritories, villagesUnder } from '~/lib/territories';
 import { SKIES } from '~/lib/weather';
+import { joint, networkPaths } from '~/lib/paths';
 import { buildTrips } from '~/lib/traffic';
 import {
   drawBody,
@@ -93,7 +94,7 @@ export function UniverseCanvas({
   const [metresPerPixel, setMetresPerPixel] = useState(1000);
   const [near, setNear] = useState<readonly Nearby[]>([]);
   const subject = subjectOf(subjectId);
-  const { marks, network, hierarchy, communes } = world;
+  const { marks, network, ways, hierarchy, communes } = world;
   const picked = usePicked(selection, world);
   // Looked at by a resource, only its goods move.
   const followed = useView((s) => (s.subject === 'economy' ? s.resource : undefined));
@@ -134,6 +135,12 @@ export function UniverseCanvas({
   // The wind blows whether the simulation runs or not.
   const windy = life && !!weather;
 
+  const radius = body?.radius ?? 0;
+  const paths = useMemo(
+    () => networkPaths(network, marks, ways, radius),
+    [network, marks, ways, radius],
+  );
+
   const scene = useMemo<BodyScene | null>(() => {
     if (!body) return null;
     const byId = new Map(bodies.map((b) => [b.id, b]));
@@ -163,9 +170,9 @@ export function UniverseCanvas({
       ground,
       towns,
       weather,
-      routes: networkLines(network, marks),
+      routes: networkLines(network, paths),
       routeStyle: subject.routes,
-      trips: lively && network ? buildTrips(network, marks, body.radius, followed) : [],
+      trips: lively && network ? buildTrips(network, marks, body.radius, paths, followed) : [],
       crowd: lively,
       clock: clockOf(body, byId),
       streets: (network?.villages ?? []).flatMap((v) => {
@@ -182,6 +189,7 @@ export function UniverseCanvas({
     body,
     marks,
     network,
+    paths,
     subject,
     lively,
     selection,
@@ -258,7 +266,9 @@ export function UniverseCanvas({
     );
     const known = marks.filter((m) => (all ? subject.marks.includes(m.kind) : ids.has(m.id)));
     const wanted = known.length === 0 && picked?.id === id && picked ? [picked] : known;
-    const places = wanted.map((m) => m.at);
+    // A road may go a long way round: all of it is shown.
+    const road = route && paths.get(joint(route.fromVillageId, route.toVillageId));
+    const places = road ? road.points : wanted.map((m) => m.at);
     if (places.length === 0) return;
     const to = fit(places, s.size, body.radius);
     if (to) {
@@ -276,7 +286,7 @@ export function UniverseCanvas({
       };
     }
     arrived();
-  }, [target, body, marks, picked, network, hierarchy, communes, subject, arrived]);
+  }, [target, body, marks, picked, network, paths, hierarchy, communes, subject, arrived]);
 
   useEffect(() => {
     const element = canvas.current;

@@ -15,8 +15,10 @@ export interface Zone {
 }
 export interface Modifiers {
   zones: Zone[];
-  roads: TerrainPaint['roads'];
+  roads: Road[];
 }
+/** A piece of a road, or of a railway: what drives stays off those. */
+export type Road = TerrainPaint['roads'][number] & { rail: boolean };
 
 /** What a tile is read with, from the manifest of its version. */
 export interface ModifierPack {
@@ -29,6 +31,7 @@ const ENVELOPE = { magic: 0x4c545344, size: 12, deflated: 1 };
 const KIND = { zones: 4, roads: 5 };
 const COVERS = { all: 0, outline: 1 };
 const TEXT = 1;
+const RAILWAY = 'railway';
 const DEGREES = 1e-7 * (Math.PI / 180);
 
 /** The content of a published file, or null when it is not one of the tile service's. */
@@ -91,12 +94,13 @@ export function readModifiers(
       }
     } else if (kind === KIND.roads) {
       for (let r = 0; r < records; r++) {
+        const rail = text(at) === RAILWAY;
         const metres = Math.round(data.getFloat32(at + 8, true) * 10) / 10;
         const count = u32(at + 20);
         at += roadLayout >= 2 ? 28 : 24;
         const line = points(at, count, 12);
         at += count * 12;
-        if (line.length >= 4) found.roads.push({ metres, line });
+        if (line.length >= 4) found.roads.push({ metres, line, rail });
       }
     }
   }

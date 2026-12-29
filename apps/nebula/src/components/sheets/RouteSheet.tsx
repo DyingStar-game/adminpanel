@@ -25,12 +25,19 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
   const carried = (world.network?.activeLegs ?? []).filter(
     (l) => l.fromVillageId && ends.includes(l.fromVillageId) && ends.includes(l.toVillageId),
   ).length;
+  const way = world.ways?.find((w) => w.routeId === route.id);
+  // Nothing is said of the roads while they are not known.
+  const road = way
+    ? n('route.road', { distance: formatDistance(way.metres, locale) })
+    : world.ways && route.active
+      ? n('route.noRoad')
+      : '';
   return (
     <>
       <Sheet
         kind={n('kinds.route')}
         title={n('route.title', { from: name(ends[0] ?? ''), to: name(ends[1] ?? '') })}
-        sentence={`${n('route.sentence', { distance: formatDistance(route.distanceM, locale) })} ${n('route.carried', { count: carried })}.`}
+        sentence={`${n('route.sentence', { distance: formatDistance(route.distanceM, locale) })} ${n('route.carried', { count: carried })}. ${road}`.trim()}
         actions={ends.map((id) => (
           <Button
             key={id}

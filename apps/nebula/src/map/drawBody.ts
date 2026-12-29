@@ -7,6 +7,7 @@ import {
   type Viewport,
 } from '~/lib/camera';
 import { compareHealth, type Mark, type MarkKind, type Network } from '~/lib/marks';
+import { joint, type Joined, type Paths } from '~/lib/paths';
 import type { Clock } from '~/lib/sky';
 import { passersBy, strollAt, tripAt, type Trip } from '~/lib/traffic';
 import type { Territory } from '~/lib/territories';
@@ -39,7 +40,7 @@ export interface BodyScene {
   weather: WeatherScene | null;
   /** The villages seen as they are, from close. */
   towns: readonly Town[];
-  routes: { id: string; from: V; to: V }[];
+  routes: { id: string; path: Joined }[];
   routeStyle: 'plain' | 'strong' | null;
   trips: readonly Trip[];
   /** People in the streets of the villages one is close to. */
@@ -59,7 +60,8 @@ export interface BodyScene {
 export type Hit =
   | { kind: 'cluster'; cluster: Cluster; x: number; y: number; r: number }
   | { kind: 'power'; id: string; x: number; y: number; w: number }
-  | { kind: 'route'; id: string; x1: number; y1: number; x2: number; y2: number };
+  /** `x, y, x, y…` on the screen. */
+  | { kind: 'route'; id: string; line: number[] };
 
 const GRID_DEGREES = [30, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
 const MARGIN = 60;
@@ -88,14 +90,11 @@ const TOWN_REACH_METRES = 500;
 const inView = (x: number, y: number, view: Viewport, margin = MARGIN) =>
   x > -margin && y > -margin && x < view.width + margin && y < view.height + margin;
 
-export const networkLines = (network: Network | undefined, marks: readonly Mark[]) => {
-  const at = new Map(marks.map((m) => [m.id, m.at]));
-  return (network?.routes ?? []).flatMap((route) => {
-    const from = at.get(route.fromVillageId);
-    const to = at.get(route.toVillageId);
-    return route.active && from && to ? [{ id: route.id, from, to }] : [];
+export const networkLines = (network: Network | undefined, paths: Paths) =>
+  (network?.routes ?? []).flatMap(({ id, fromVillageId, toVillageId }) => {
+    const path = paths.get(joint(fromVillageId, toVillageId));
+    return path ? [{ id, path }] : [];
   });
-};
 
 /** At most this many villages are seen at once, the closest to the middle first. */
 const MOST_TOWNS = 4;
@@ -396,17 +395,10 @@ function drawRoutes(
   if (!routeStyle) return [];
   const hits: Hit[] = [];
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   for (const route of routes) {
-    const a = projection.toScreen(route.from);
-    const b = projection.toScreen(route.to);
-    if (!a.front || !b.front) continue;
-    if (
-      Math.max(a.x, b.x) < 0 ||
-      Math.max(a.y, b.y) < 0 ||
-      Math.min(a.x, b.x) > view.width ||
-      Math.min(a.y, b.y) > view.height
-    )
-      continue;
+    const line = onScreen(route.path.points, view, projection);
+    if (!line) continue;
     const picked = selection?.id === route.id || hovered === route.id;
     ctx.strokeStyle = picked
       ? INK.gold
@@ -414,13 +406,35 @@ function drawRoutes(
         ? 'rgba(233, 220, 201, 0.5)'
         : 'rgba(233, 220, 201, 0.24)';
     ctx.lineWidth = picked ? 3 : routeStyle === 'strong' ? 2 : 1.5;
+    ctx.setLineDash(route.path.road === false ? NO_ROAD : []);
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    for (let i = 0; i < line.length; i += 2) ctx.lineTo(line[i] ?? 0, line[i + 1] ?? 0);
     ctx.stroke();
-    hits.push({ kind: 'route', id: route.id, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    hits.push({ kind: 'route', id: route.id, line });
   }
+  ctx.setLineDash([]);
   return hits;
+}
+
+/** Dashes of a link no road of the game follows. */
+const NO_ROAD = [3, 7];
+/** Bends closer than this on the screen are not seen. */
+const BEND_PIXELS = 2;
+
+/** A line as it is on the screen; null when it is out of view, or partly behind the globe. */
+function onScreen(points: readonly V[], view: Viewport, { toScreen }: Projection): number[] | null {
+  const line: number[] = [];
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [i, point] of points.entries()) {
+    const { x, y, front } = toScreen(point);
+    if (!front) return null;
+    const [lastX = Infinity, lastY = Infinity] = line.slice(-2);
+    if (i < points.length - 1 && Math.hypot(x - lastX, y - lastY) < BEND_PIXELS) continue;
+    line.push(x, y);
+    [left, top] = [Math.min(left, x), Math.min(top, y)];
+    [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
+  }
+  return right < 0 || bottom < 0 || left > view.width || top > view.height ? null : line;
 }
 
 /** Villages from close: their ground, and people in the streets. */
@@ -701,18 +715,23 @@ export function hitAt(hits: readonly Hit[], x: number, y: number): Hit | null {
         ? Math.hypot(hit.x - x, hit.y - y) - hit.r
         : hit.kind === 'power'
           ? Math.max(Math.abs(hit.x - x) - hit.w / 2, Math.abs(hit.y - y) - 14)
-          : 1000 + toSegment(hit, x, y);
+          : 1000 + toLine(hit.line, x, y);
     const reach = hit.kind === 'route' ? 1006 : 0;
     if (distance <= reach && (!best || distance < best.distance)) best = { hit, distance };
   }
   return best?.hit ?? null;
 }
 
-function toSegment(
-  { x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number },
-  x: number,
-  y: number,
-) {
+function toLine(line: readonly number[], x: number, y: number) {
+  let best = Infinity;
+  for (let i = 0; i + 3 < line.length; i += 2) {
+    const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = line.slice(i, i + 4);
+    best = Math.min(best, toSegment(x1, y1, x2, y2, x, y));
+  }
+  return best;
+}
+
+function toSegment(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
   const length = (x2 - x1) ** 2 + (y2 - y1) ** 2;
   const t = length
     ? Math.min(1, Math.max(0, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length))

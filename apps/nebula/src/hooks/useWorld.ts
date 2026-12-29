@@ -10,6 +10,7 @@ import { buildMarks, type NpcStates } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { useAccess } from './useAccess';
 import { usePolitics } from './usePolitics';
+import { useWays } from './useWays';
 
 /** Bodies move a little: their place is read again every minute, as the game saves it. */
 const EPHEMERIS_MS = 60_000;
@@ -75,7 +76,7 @@ function useNpcStates(): NpcStates {
 }
 
 /** Everything on a body, from the services the account may read; the rest is left out. */
-export function useWorld(bodyId: string | null) {
+export function useWorld(bodyId: string | null, body?: Body) {
   const access = useAccess();
   const subject = useView((s) => s.subject);
   const resource = useView((s) => s.resource);
@@ -92,6 +93,9 @@ export function useWorld(bodyId: string | null) {
   const simulated = access({ service: 'universesimulator', permission: 'simulation.view' });
   const readsNetwork = useSimulationNetwork(undefined, simulated);
   const network = readsNetwork.data;
+  // Only the body the villages are on has roads between them.
+  const home = useSimulatedBody();
+  const ways = useWays(body?.id === home ? body : undefined);
   const states = useNpcStates();
   const politics = usePolitics(network);
   const points = map.data?.body.object_uuid === bodyId ? map.data : undefined;
@@ -102,6 +106,7 @@ export function useWorld(bodyId: string | null) {
   return {
     marks,
     network,
+    ways,
     states,
     ...politics,
     loading: map.isPending && !!bodyId && readsMap,

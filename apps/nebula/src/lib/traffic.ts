@@ -1,5 +1,6 @@
 import type { V } from '@dyingstar-admin/schemas';
 import { groundDistance, type Mark, type Network } from './marks';
+import { joint, pathOf, pointAlong, type Path, type Paths } from './paths';
 
 /**
  * The simulated life of the map (ADR 0035): dots that show what the simulation says is going on
@@ -11,8 +12,7 @@ export type TripKind = 'delivery' | 'mining' | 'trade';
 export interface Trip {
   key: string;
   kind: TripKind;
-  from: V;
-  to: V;
+  path: Path;
   /** Seconds of a one-way journey on screen. */
   seconds: number;
   /** Where in its journey it starts, 0 to 1. */
@@ -43,6 +43,8 @@ export function buildTrips(
   network: Network,
   marks: readonly Mark[],
   radius: number,
+  /** What joins the villages: goods and trade go along it. */
+  paths: Paths,
   /** Shows the goods of this one only; trade, which is of everything, is left out. */
   resource?: string,
 ): Trip[] {
@@ -51,14 +53,12 @@ export function buildTrips(
   const mines = marks.filter((m) => m.kind === 'mine');
   const minesOf = new Map<string, V[]>();
   const trips: Trip[] = [];
-  const add = (key: string, kind: TripKind, from: V, to: V) => {
-    const km = groundDistance(from, to, radius) / 1000;
+  const add = (key: string, kind: TripKind, path: Path) => {
     trips.push({
       key,
       kind,
-      from,
-      to,
-      seconds: Math.max(MIN_SECONDS, km * SECONDS_PER_KM),
+      path,
+      seconds: Math.max(MIN_SECONDS, (path.metres / 1000) * SECONDS_PER_KM),
       offset: steady(key),
     });
   };
@@ -67,17 +67,18 @@ export function buildTrips(
     const to = at.get(leg.toVillageId);
     if (!to || (resource && leg.resourceId !== resource)) continue;
     const from = leg.fromVillageId ? at.get(leg.fromVillageId) : mineNear(leg, to);
-    if (from) add(leg.legId, leg.fromVillageId ? 'delivery' : 'mining', from, to);
+    if (!from) continue;
+    const joined = leg.fromVillageId && paths.get(joint(leg.fromVillageId, leg.toVillageId));
+    add(leg.legId, leg.fromVillageId ? 'delivery' : 'mining', joined || pathOf([from, to], radius));
   }
   for (const route of resource ? [] : network.routes) {
-    const from = at.get(route.fromVillageId);
-    const to = at.get(route.toVillageId);
-    if (!route.active || !from || !to) continue;
+    const path = paths.get(joint(route.fromVillageId, route.toVillageId));
+    if (!path) continue;
     const size = Math.sqrt(
       (people.get(route.fromVillageId) ?? 0) * (people.get(route.toVillageId) ?? 0),
     );
     const dots = Math.min(TRADE_PER_ROUTE, Math.ceil(size / PEOPLE_PER_TRADER));
-    for (let i = 0; i < dots; i++) add(`${route.id}/${i}`, 'trade', from, to);
+    for (let i = 0; i < dots; i++) add(`${route.id}/${i}`, 'trade', path);
   }
   return trips.slice(0, MAX_TRIPS);
 
@@ -99,11 +100,7 @@ export function buildTrips(
 /** Where a trip is at `seconds`: there, then back, for ever. */
 export function tripAt(trip: Trip, seconds: number): V {
   const turn = (((seconds / trip.seconds + trip.offset * 2) % 2) + 2) % 2;
-  const t = turn < 1 ? turn : 2 - turn;
-  const mix = (i: 0 | 1 | 2) => trip.from[i] + (trip.to[i] - trip.from[i]) * t;
-  const point: V = [mix(0), mix(1), mix(2)];
-  const length = Math.hypot(...point) || 1;
-  return [point[0] / length, point[1] / length, point[2] / length];
+  return pointAlong(trip.path, turn < 1 ? turn : 2 - turn);
 }
 
 /** One passer-by per this many inhabitants, up to a limit: a crowd, not a list of people. */

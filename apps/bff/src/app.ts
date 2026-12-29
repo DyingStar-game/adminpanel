@@ -226,7 +226,10 @@ export function createApp({
       auditWrites('universesimulator', audit),
       requirePermission('simulation.view'),
     );
-    api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
+    api.route(
+      '/simulation',
+      universesimulatorRoutes(universesimulator, items || undefined, terrain),
+    );
   }
   if (npc) {
     // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on

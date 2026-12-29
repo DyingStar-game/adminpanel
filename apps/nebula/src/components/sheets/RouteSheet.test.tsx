@@ -30,7 +30,7 @@ it('cuts the route after its effect was read', async () => {
     permissions: ['simulation.manage'],
     view: { selection: { kind: 'route', id: 'r1' } },
   });
-  expect(await screen.findByText(/17 km by road/)).toBeInTheDocument();
+  expect(await screen.findByText(/counts 17 km/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Cut this route' }));
   expect(cut).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Yes, cut it' }));
@@ -40,6 +40,15 @@ it('cuts the route after its effect was read', async () => {
 
 it('only shows it to who may not manage', async () => {
   renderNebula(<RouteSheet route={route} world={linked} />);
-  await screen.findByText(/by road/);
+  await screen.findByText(/counts 17 km/);
   expect(screen.queryByRole('button', { name: 'Cut this route' })).not.toBeInTheDocument();
+});
+
+it('says which road of the game it follows, or that there is none', async () => {
+  const ways = [{ routeId: 'r1', metres: 23_400, line: [0, 0, 0, 1] }];
+  const { unmount } = renderNebula(<RouteSheet route={route} world={{ ...linked, ways }} />);
+  expect(await screen.findByText(/road of the game is 23.* km long/)).toBeInTheDocument();
+  unmount();
+  renderNebula(<RouteSheet route={route} world={{ ...linked, ways: [] }} />);
+  expect(await screen.findByText(/No road of the game/)).toBeInTheDocument();
 });

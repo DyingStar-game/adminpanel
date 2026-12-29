@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { directionOf } from '@dyingstar-admin/schemas';
 import { mark, network, stock, village } from '~/test/fixtures';
 import { buildAttention } from './attention';
-import { needHealth, villageHealth } from './marks';
-import { buildTrips, MAX_TRIPS, passersBy, strollAt, tripAt } from './traffic';
+import { needHealth, villageHealth, type Mark, type Network } from './marks';
+import { networkPaths, pathOf } from './paths';
+import { buildTrips, MAX_TRIPS, passersBy, strollAt, tripAt, type Trip } from './traffic';
 
 const A = mark({ id: 'A', at: directionOf(0, 0) });
 const B = mark({ id: 'B', at: directionOf(0, 0.1) });
@@ -17,14 +18,13 @@ const leg = (id: string, from: string | null) => ({
 const world = (over: object) =>
   network({ villages: [village('A'), village('B')], ...over } as never);
 
+const trips = (net: Network, marks: Mark[], resource?: string) =>
+  buildTrips(net, marks, 6e6, networkPaths(net, marks, null, 6e6), resource);
+
 describe('simulated life', () => {
   it('draws a delivery between villages, and ore from a mine nearby', () => {
-    const trips = buildTrips(
-      world({ activeLegs: [leg('1', 'A'), leg('2', null)] }),
-      [A, B, near],
-      6e6,
-    );
-    expect(trips.map((t) => [t.kind, t.from])).toEqual([
+    const drawn = trips(world({ activeLegs: [leg('1', 'A'), leg('2', null)] }), [A, B, near]);
+    expect(drawn.map((t) => [t.kind, t.path.points[0]])).toEqual([
       ['delivery', A.at],
       ['mining', near.at],
     ]);
@@ -33,7 +33,17 @@ describe('simulated life', () => {
   it('draws no ore when no mine is near, and no trade on a cut route', () => {
     const far = { ...near, at: directionOf(60, 90) };
     const cut = world({ activeLegs: [leg('2', null)], routes: [{ ...route, active: false }] });
-    expect(buildTrips(cut, [A, B, far], 6e6)).toEqual([]);
+    expect(trips(cut, [A, B, far])).toEqual([]);
+  });
+
+  it('sends goods and trade along the road of the game', () => {
+    const net = world({ activeLegs: [{ ...leg('back', 'B'), toVillageId: 'A' }], routes: [route] });
+    const ways = [{ routeId: 'r', metres: 9, line: [0, 0, 0.05, 0.05, 0, 0.1] }];
+    const paths = networkPaths(net, [A, B], ways, 6e6);
+    const drawn = buildTrips(net, [A, B], 6e6, paths);
+    expect(drawn.length).toBeGreaterThan(1);
+    expect(new Set(drawn.map((t) => t.path.points[1]))).toEqual(new Set([directionOf(0.05, 0.05)]));
+    expect(tripAt({ ...drawn[0], offset: 0 } as Trip, 0)[2]).toBeCloseTo(B.at[2]);
   });
 
   it('follows one resource when asked to: its goods, and no other trade', () => {
@@ -44,16 +54,22 @@ describe('simulated life', () => {
       ],
       routes: [route],
     });
-    expect(buildTrips(net, [A, B], 6e6, 'ore').map((t) => t.key)).toEqual(['1']);
+    expect(trips(net, [A, B], 'ore').map((t) => t.key)).toEqual(['1']);
   });
 
   it('has a limit, whatever the simulation holds', () => {
     const activeLegs = Array.from({ length: MAX_TRIPS * 2 }, (_, i) => leg(String(i), 'A'));
-    expect(buildTrips(world({ activeLegs }), [A, B], 6e6)).toHaveLength(MAX_TRIPS);
+    expect(trips(world({ activeLegs }), [A, B])).toHaveLength(MAX_TRIPS);
   });
 
   it('goes there, then back', () => {
-    const trip = { key: 'k', kind: 'trade', from: A.at, to: B.at, seconds: 10, offset: 0 } as const;
+    const trip = {
+      key: 'k',
+      kind: 'trade',
+      path: pathOf([A.at, B.at], 6e6),
+      seconds: 10,
+      offset: 0,
+    } as const;
     expect(tripAt(trip, 0)).toEqual(A.at);
     tripAt(trip, 10).forEach((n, i) => expect(n).toBeCloseTo(B.at[i] ?? 0));
     tripAt(trip, 20).forEach((n, i) => expect(n).toBeCloseTo(A.at[i] ?? 0));

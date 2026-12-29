@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ids, simulationIds as sim } from '@dyingstar-admin/testing';
-import { BodyMapResponseSchema, SimulationNetworkExtrasSchema } from '@dyingstar-admin/schemas';
+import { createDataset, ids, simulationIds as sim } from '@dyingstar-admin/testing';
+import {
+  BodyMapResponseSchema,
+  SimulationNetworkExtrasSchema,
+  SimulationWaysResponseSchema,
+  type Item,
+  type V,
+} from '@dyingstar-admin/schemas';
+import type { TerrainClient } from '../clients/terrain';
 import { fakeProvider, ORIGIN, setup, signIn, tokens } from '../test/auth';
 import { buildApp } from '../test/harness';
 
@@ -39,6 +46,53 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect(await get('/network')).toMatchObject({
       villages: expect.arrayContaining([expect.objectContaining({ refines: true })]) as unknown,
     });
+  });
+
+  it('tells the roads routes follow, and that it knows none without a terrain service', async () => {
+    const { request } = buildApp();
+    const res = await request('/api/simulation/ways?ground=tarsis_3');
+    expect(await res.json()).toEqual({ ways: null });
+    expect((await request('/api/simulation/ways')).status).toBe(400);
+  });
+
+  it('takes roads through the villages of the game it does not run', async () => {
+    const [from, middle, to] = [0, 0.5, 1].map((t): V => {
+      const mix = (a: number, b: number) => a + (b - a) * t;
+      // F0001, then C0001 (`universesimulatorMock.ts`).
+      return [
+        mix(4442589.19, 4450246.74),
+        mix(2662133.8, 2675582.34),
+        mix(-3694106.41, -3675138.38),
+      ];
+    }) as [V, V, V];
+    const towards = (a: V, b: V, t: number): V => {
+      const mix = (i: 0 | 1 | 2) => a[i] + (b[i] - a[i]) * t;
+      const height = Math.hypot(mix(0), mix(1), mix(2));
+      return [mix(0) / height, mix(1) / height, mix(2) / height];
+    };
+    const terrain = {
+      roadsVersion: async () => 'm1',
+      // Two roads that stop a kilometre before the village between them.
+      roadsAround: async () => [
+        [towards(from, middle, 0.05), towards(from, middle, 0.92)],
+        [towards(middle, to, 0.08), towards(middle, to, 0.95)],
+      ],
+    } as unknown as TerrainClient;
+    const [x, y, z] = middle;
+    const between = {
+      object_uuid: '0b1a9e00-0000-4000-8000-000000000001',
+      object_type: 'poi_village',
+      object_data: { parent_id: ids.planet, position: { x, y, z } },
+    } as Item;
+    const { request } = buildApp({ terrain, dataset: [...createDataset(), between] });
+    const ways = async (query: string) =>
+      SimulationWaysResponseSchema.parse(
+        await (await request(`/api/simulation/ways?ground=tarsis_3${query}`)).json(),
+      ).ways;
+    expect(await ways('')).toEqual([]);
+    const [way, ...more] = (await ways(`&body=${ids.planet}`)) ?? [];
+    expect(more).toEqual([]);
+    expect(way?.metres).toBeCloseTo(24_472, -3);
   });
 
   it('reads the Admin views, villages being the nodes', async () => {

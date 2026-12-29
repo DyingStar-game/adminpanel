@@ -18,3 +18,12 @@ it('stops with the simulation, and says so', async () => {
   renderNebula(<LifeLegend running={false} />, { view: { life: true } });
   expect(await screen.findByText('Stopped with the simulation.')).toBeInTheDocument();
 });
+
+it('tells the roads of the game from links without one, once they are known', async () => {
+  const { unmount } = renderNebula(<LifeLegend running roads />, { view: { subject: 'economy' } });
+  expect(await screen.findByText('no road in the game')).toBeInTheDocument();
+  unmount();
+  renderNebula(<LifeLegend running />, { view: { subject: 'economy' } });
+  await screen.findByRole('switch');
+  expect(screen.queryByText('no road in the game')).not.toBeInTheDocument();
+});

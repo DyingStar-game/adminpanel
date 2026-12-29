@@ -30,11 +30,12 @@ describe('hitAt', () => {
   const sign = { mark: mark(), x: 50, y: 50, members: [mark()] };
   const hits: Hit[] = [
     { kind: 'cluster', cluster: sign, x: 50, y: 50, r: 10 },
-    { kind: 'route', id: 'r', x1: 0, y1: 50, x2: 200, y2: 50 },
+    { kind: 'route', id: 'r', line: [0, 50, 200, 50, 200, 90] },
   ];
   it('takes a sign before the route under it, and nothing further away', () => {
     expect(hitAt(hits, 52, 50)?.kind).toBe('cluster');
     expect(hitAt(hits, 120, 53)?.kind).toBe('route');
+    expect(hitAt(hits, 203, 80)?.kind).toBe('route');
     expect(hitAt(hits, 120, 70)).toBeNull();
   });
 });

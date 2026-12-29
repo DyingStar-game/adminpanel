@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { directionOf, latLonOf } from '@dyingstar-admin/schemas';
 import { createApp } from '../app';
 import { createTerrainClient } from '../clients/terrain';
 import { writeTile } from '../lib/modifiers.fixture';
@@ -16,9 +17,9 @@ const manifest = {
   },
 };
 const modifiers = {
-  strings: ['rock_type', 'corundum_red', 'plateau'],
+  strings: ['rock_type', 'corundum_red', 'plateau', 'railway'],
   parts: { road: { record_layout: 2 } },
-  tile_counts: { 1: { populate: 2 }, 2: { mountain: 1 }, 4: { populate: 1 } },
+  tile_counts: { 1: { populate: 2, road: 1 }, 2: { mountain: 1 }, 4: { populate: 1 } },
 };
 const asked: string[] = [];
 beforeEach(() => {
@@ -30,7 +31,17 @@ beforeEach(() => {
       if (path === '/channels/dev.json') return HttpResponse.json(manifest);
       if (path === '/tarsis_3.mod/m1/manifest.json') return HttpResponse.json(modifiers);
       if (path === '/tarsis_3.mod/m1/n1/f0/f0.bin') {
-        const tile = writeTile([{ covers: 0, rank: 3, props: [[0, 1]] }]);
+        const points: [number, number][] = [
+          [450_000_000, 300_000_000],
+          [450_000_000, 310_000_000],
+        ];
+        const tile = writeTile(
+          [{ covers: 0, rank: 3, props: [[0, 1]] }],
+          [
+            { metres: 8, points },
+            { metres: 4, type: 3, points },
+          ],
+        );
         return HttpResponse.arrayBuffer(tile.slice().buffer);
       }
       if (path === '/tarsis_3/v1/n64/f1/f5000.bin')
@@ -40,11 +51,13 @@ beforeEach(() => {
   );
 });
 
-const app = (channel = 'dev') =>
+const client = (channel = 'dev') =>
+  createTerrainClient({ baseUrl: `${TILES}/`, channel, timeoutMs: 1000 });
+const app = (channel?: string) =>
   createApp({
     auth: false,
     definitions: createStaticDefinitions(),
-    terrain: createTerrainClient({ baseUrl: `${TILES}/`, channel, timeoutMs: 1000 }),
+    terrain: client(channel),
   });
 
 describe('terrain', () => {
@@ -83,6 +96,19 @@ describe('terrain', () => {
       '/tarsis_3.mod/m1/n1/f0/f0.bin',
       '/tarsis_3.mod/m1/n4/f0/f5.bin',
     ]);
+  });
+
+  it('gives the roads around a place, railways left out', async () => {
+    const terrain = client();
+    expect(await terrain.roadsVersion('tarsis_3')).toBe('m1');
+    // The game counts longitudes the other way round.
+    const roads = await terrain.roadsAround('tarsis_3', [directionOf(30, -45)]);
+    expect(roads).toHaveLength(1);
+    const { lat, lon } = latLonOf(roads[0]?.[1] ?? [1, 0, 0]);
+    expect(lat).toBeCloseTo(31, 2);
+    expect(lon).toBeCloseTo(-45, 2);
+    expect(await terrain.roadsVersion('tarsis_4')).toBeNull();
+    expect(await terrain.roadsAround('tarsis_4', [[1, 0, 0]])).toEqual([]);
   });
 
   it('says without an error that a tile was not published', async () => {

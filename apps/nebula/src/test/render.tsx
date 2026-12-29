@@ -46,6 +46,7 @@ export function renderNebula(
 export const world = (over: Partial<World> = {}): World => ({
   marks: [mark()],
   network: network(),
+  ways: null,
   states: new Map(),
   hierarchy: new Hierarchy([]),
   communes: new Map(),

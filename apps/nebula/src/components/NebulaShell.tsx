@@ -42,7 +42,7 @@ export function NebulaShell() {
   const can = useCan();
   const { bodies, ready, failed } = useBodies();
   const body = bodies.find((b) => b.id === bodyId);
-  const world = useWorld(bodyId);
+  const world = useWorld(bodyId, body);
   const { attention, total } = useAttention(world.network);
   const simulation = useSimulationState(
     access({ service: 'universesimulator', permission: 'simulation.view' }),
@@ -113,7 +113,7 @@ export function NebulaShell() {
           <>
             <SubjectPanel world={world} />
             <SubjectDock bodyId={body.id} />
-            <LifeLegend running={running} />
+            <LifeLegend running={running} roads={!!world.ways} />
             {selection && <ThingSheet body={body} world={world} sun={sun} />}
             {sending && (
               <SendNpc

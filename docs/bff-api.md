@@ -162,6 +162,7 @@ default.
 |--------|-------|------------|-------|
 | GET | `/api/simulation/dashboard` | `simulation.view` | Tick state, treasury, open orders, missions on offer, villages below their threshold |
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
+| GET | `/api/simulation/ways?ground&body` | `simulation.view` | The roads of the game the active routes follow, `ground` being the body as named by `/api/terrain` and `body` its persistence UUID, whose other villages are crossroads too: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`. A route without a road (none, or one three times longer than the straight line) is left out; `ways: null` when the game's roads are not known |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |
 | GET | `/api/simulation/villages/:id` | `simulation.view` | A village: summed stocks, its warehouses with their own stocks (main marked), thresholds, flows, capacities, mineral sources, local prices, incoming legs |
 | GET | `/api/simulation/villages/:id/forecast?try` | `simulation.view` | The village over the days to come: `{ levers, goods, current, tried }`. `try`: JSON `{ days?, settings?, deliveries? }` (`zPanelForecast`); nothing is saved |

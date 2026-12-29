@@ -24,6 +24,22 @@ export const SimulationMapPositionSchema = z.object({
 });
 export type SimulationMapPosition = z.infer<typeof SimulationMapPositionSchema>;
 
+/** The road of the game that joins the two villages of a route. */
+export const SimulationWaySchema = z.object({
+  routeId: z.string(),
+  /** Along the road. */
+  metres: z.number(),
+  /** `lat, lon, lat, lon…` in degrees, from the route's first village to its second. */
+  line: z.array(z.number()),
+});
+export type SimulationWay = z.infer<typeof SimulationWaySchema>;
+
+/** The active routes a road of the game follows; null when the game's roads are not known. */
+export const SimulationWaysResponseSchema = z.object({
+  ways: z.array(SimulationWaySchema).nullable(),
+});
+export type SimulationWaysResponse = z.infer<typeof SimulationWaysResponseSchema>;
+
 /** The body whose map frame placed the villages. */
 export const SimulationProjectionSchema = z.object({
   body: z.object({ object_uuid: z.string(), name: z.string().nullable() }),
