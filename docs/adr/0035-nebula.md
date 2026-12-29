@@ -135,3 +135,15 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **One sheet for any object**: `lib/facts.ts` reads what the game saved of it. One more type is one
   more entry there.
 - The game's save is about a minute old: nothing here is live to the second.
+
+### Adjust and foresee (2026-12-30)
+
+- **A village's settings are tried before they are saved.** Its sheet opens the days to come: what it
+  burns, the work it can do, its savings, the lodging unpaid, its people; today's curve in grey, the
+  one tried in colour. Curves and sliders are seen together.
+- **The simulator works it out** (its ADR 0024), with the steps it really runs: Nebula holds no model
+  of the economy. Asking is a `GET`, so the record of writes stays one of writes.
+- **What players will bring is a slider, not a guess**: nothing yet says how much they deliver.
+- **Saving is for this village only**, in two clicks, the changes written out.
+- A new setting is one more entry in `lib/forecast.ts`; a test fails while the simulator's contract
+  has one that is missing there.

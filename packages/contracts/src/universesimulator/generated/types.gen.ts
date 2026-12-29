@@ -4,6 +4,15 @@ export type ClientOptions = {
   baseUrl: 'http://localhost:9600' | (string & {});
 };
 
+/**
+ * A place from its planet's centre (m).
+ */
+export type Point = {
+  x: number;
+  y: number;
+  z: number;
+};
+
 export type Error = {
   error: string;
   message: string;
@@ -24,6 +33,10 @@ export type Federation = {
   id: Uuid;
   code: string;
   name: string;
+  /**
+   * What the entity is, as players read it (`corporation`, `federation`, `organisation`...) -- a slug the game names in their language. Sent with every mission as `payload.issuer.kind`.
+   */
+  kind: string;
   politicalEntityId: Uuid;
   planetInternalName: string;
   currency: string;
@@ -44,9 +57,55 @@ export type Federation = {
   planetPoiUuid?: string | null;
 };
 
+export type SaleInput = {
+  idempotencyKey: string;
+  warehouseId: Uuid;
+  /**
+   * The good as inventory names it (`ore.gold`).
+   */
+  goodType: string;
+  /**
+   * What is left of the drop once the player's missions counted their part.
+   */
+  quantity: number;
+  playerId: Uuid;
+};
+
+export type SaleResult = {
+  /**
+   * What the player shelved.
+   */
+  quantity: number;
+  /**
+   * What of it the warehouse had room for, and paid.
+   */
+  bought: number;
+  /**
+   * The rest, left on the shelf and not paid (`quantity - bought`).
+   */
+  refused: number;
+  unitPrice: number;
+  /**
+   * Rounded to the credit; 0 for a sale worth less than half of one.
+   */
+  amount: number;
+  currency: string;
+  paid: boolean;
+  /**
+   * The recorded sale (`paidAt` null while its payment is still to make).
+   */
+  sale: {
+    [key: string]: unknown;
+  };
+};
+
 export type FederationInput = {
   code?: string;
   name?: string;
+  /**
+   * `federation` when never said.
+   */
+  kind?: string;
   politicalEntityId?: Uuid;
   planetInternalName?: string;
   currency?: string;
@@ -196,9 +255,17 @@ export type Flow = {
   villageId: Uuid;
   resourceId: Uuid;
   /**
-   * Positive: production; negative: consumption (units per game hour)
+   * Positive: production; negative: consumption (units per game hour). Effective rate: for a per-thousand flow, the stored rate times the village population / 1000
    */
   ratePerHour: number;
+  /**
+   * Rate as stored (for 1000 inhabitants when perThousand)
+   */
+  storedRatePerHour: number;
+  /**
+   * The stored rate is for 1000 inhabitants and follows the village population
+   */
+  perThousand: boolean;
   carry: number;
   source: 'population' | 'industry' | 'manual';
   label?: string | null;
@@ -208,6 +275,10 @@ export type FlowInput = {
   villageId: Uuid;
   resourceId: Uuid;
   ratePerHour: number;
+  /**
+   * ratePerHour is for 1000 inhabitants and follows the village population
+   */
+  perThousand?: boolean;
   source?: 'population' | 'industry' | 'manual';
   label?: string;
 };
@@ -262,6 +333,10 @@ export type Leg = {
   holdId?: string | null;
   missionId?: string | null;
   attempts: number;
+  /**
+   * Of its attempts, those whose untaken mission was cancelled to be offered at the current price (not failures)
+   */
+  reprices?: number;
   lastError?: string | null;
   publishedAt?: string | null;
   completedAt?: string | null;
@@ -438,6 +513,315 @@ export type Simulation = {
   externalMode: 'live' | 'dryrun';
 };
 
+export type Embodiment = {
+  notableId: Uuid;
+  villageId: Uuid;
+  post?: string | null;
+  appearanceUuid: Uuid;
+  traits: {
+    [key: string]: unknown;
+  };
+  bornYears: number;
+  wealthShare: number;
+  state: string;
+  npcId?: Uuid | null;
+  arrivalVillageId?: Uuid | null;
+};
+
+export type VillageFacts = {
+  villageId: Uuid;
+  children: number;
+  adults: number;
+  elders: number;
+  total: number;
+  notables: number;
+  /**
+   * Background citizens to draw, numbered 0..crowd (the inhabitants that are not notables, on a fixed grid so the figure only moves when the village really changed)
+   */
+  crowd: number;
+  /**
+   * The most citizens a client draws (setting crowd_draw_cap of the village; 0 = the client's own default)
+   */
+  drawCap: number;
+  /**
+   * Shares (0..1) of the statuses among those who work at the village's production (settings status_*_share of the village); the rest are itinerant workers
+   */
+  statuses: {
+    refugee: number;
+    worker: number;
+    foreman: number;
+  };
+  /**
+   * Heads of the power's companies who live here, by ticker; the game gives each a citizen
+   */
+  heads: Array<{
+    corporationId: Uuid;
+    name: string;
+    title: string;
+  }>;
+  /**
+   * Offices of the village its citizens hold; the game gives each a citizen
+   */
+  officers: Array<{
+    entityId: Uuid;
+    name: string;
+    title: string;
+  }>;
+  /**
+   * The village lacks goods to work (only with crowd_economy)
+   */
+  workIsShort: boolean;
+  /**
+   * Real days an itinerant worker stays at most before another takes their place (0 = never)
+   */
+  transferDays: number;
+  /**
+   * Citizens the transfers spare (they count for players)
+   */
+  kept: Array<number>;
+  /**
+   * Hour of the village's day (0..24) the itinerant workers are in by (0 = no curfew)
+   */
+  curfewHour: number;
+  /**
+   * Hours the village's day is moved on by, to look at another hour (setting crowd_hour_shift; 0 otherwise)
+   */
+  hourShift: number;
+  events: {
+    /**
+     * An officer of the power's police visits, from and to (unix seconds; told two hours ahead)
+     */
+    inspection: [number, number] | null;
+    /**
+     * The last convoy of refugees, or the next one from two days before it. It brings people and takes away those who came with the one before (counted in statuses.refugee)
+     */
+    convoy: {
+      /**
+       * Unix seconds; the game has it pass at a fixed hour of the village's day this moment is in
+       */
+      at: number;
+      /**
+       * Its rank since the epoch; whom it brought are known by it
+       */
+      number: number;
+      /**
+       * The share of the production's posts it changes the people of
+       */
+      share: number;
+      /**
+       * The village talks of it until then (unix seconds)
+       */
+      until: number;
+    } | null;
+  };
+  /**
+   * The simulation step these figures belong to (0 while not live). The same revision means the same figures for everyone; the figures and the revision are read in one snapshot
+   */
+  revision: number;
+  /**
+   * The game draws the same crowd from it on every machine
+   */
+  identitySeed: string;
+  /**
+   * Players the game server reported in the last 5 minutes
+   */
+  playersPresent: number;
+  /**
+   * False while the engine is off or has not reached the village; the figures are then the world file's
+   */
+  live: boolean;
+};
+
+export type Notable = {
+  id: Uuid;
+  villageId: Uuid;
+  /**
+   * Demographic years of the engine's clock, negative when born before it started
+   */
+  bornYears: number;
+  diedYears?: number | null;
+  appearanceUuid: Uuid;
+  traits: {
+    [key: string]: unknown;
+  };
+  parentA?: Uuid | null;
+  parentB?: Uuid | null;
+  wealthShare: number;
+};
+
+export type PopulationState = {
+  enabled: boolean;
+  seed: number;
+  /**
+   * Demographic age of the world
+   */
+  years: number;
+  lastStepAt?: string | null;
+};
+
+export type PopulationSetting = {
+  scope: string;
+  scopeKey: string;
+  key: string;
+  value: number;
+};
+
+/**
+ * A setting of a village's economy that a forecast can try
+ */
+export type VillageLever =
+  | 'crowd_activity_floor'
+  | 'crowd_fund_days'
+  | 'crowd_spend_share_day'
+  | 'executive_import_share'
+  | 'lodging_itinerant_night'
+  | 'lodging_refugee_month'
+  | 'lodging_resident_month'
+  | 'pay_executive_day'
+  | 'pay_foreman_hour'
+  | 'pay_itinerant_day'
+  | 'pay_refugee_coupon_share'
+  | 'pay_refugee_day'
+  | 'pay_worker_hour'
+  | 'work_hours_per_day';
+
+export type ForecastInput = {
+  days?: number;
+  /**
+   * Settings to try, by VillageLever
+   */
+  settings?: {
+    [key: string]: number;
+  };
+  /**
+   * What players would bring, in units a day, by resource id (goods of the village only)
+   */
+  deliveries?: {
+    [key: string]: number;
+  };
+};
+
+export type ForecastPoint = {
+  /**
+   * Real hours from now
+   */
+  hour: number;
+  population: number;
+  fund: number;
+  /**
+   * Share of its work the village can do (0 to 1)
+   */
+  activity: number;
+  /**
+   * Share of their lodging that those paid by the task cannot pay (0 to 1)
+   */
+  hardship: number;
+  /**
+   * In the order of goods
+   */
+  stocks: Array<number>;
+};
+
+export type VillageForecast = {
+  villageId: Uuid;
+  days: number;
+  /**
+   * Whether the crowd earns and spends here (crowd_economy)
+   */
+  paid: boolean;
+  /**
+   * Every VillageLever and its value in this village today
+   */
+  levers: {
+    [key: string]: number;
+  };
+  goods: Array<{
+    resourceId: Uuid;
+    ratePerHour: number;
+    available: number;
+    capacity: number | null;
+  }>;
+  current: Array<ForecastPoint>;
+  /**
+   * The same village with what was asked; null when nothing was
+   */
+  tried: Array<ForecastPoint> | null;
+};
+
+/**
+ * fund + spent + imported - wagesPaid only moves with the estates of notables. Totals since the switch was turned on.
+ */
+export type VillageEconomy = {
+  villageId: Uuid;
+  /**
+   * What everybody but the notables holds together
+   */
+  fund: number;
+  coupons: number;
+  wagesPaid: number;
+  /**
+   * Went back to the sovereign power (lodging, shops)
+   */
+  spent: number;
+  /**
+   * Left the planet (goods executives import)
+   */
+  imported: number;
+  /**
+   * What the power bought off the planet for the work nobody supplied (crowd_activity_floor)
+   */
+  convoys: number;
+  couponsIssued: number;
+  couponsSpent: number;
+  /**
+   * Share of its work the village could do at the last step (0 to 1)
+   */
+  activity: number;
+  /**
+   * Share of their lodging that those paid by the task could not pay at the last step (0 to 1)
+   */
+  hardship: number;
+};
+
+/**
+ * A power's accounts with its crowd; toIssue = wagesPaid + convoys - returned = abroad + held.
+ */
+export type PowerBooks = {
+  federationId: Uuid;
+  code: string;
+  wagesPaid: number;
+  convoys: number;
+  /**
+   * Lodging and shops
+   */
+  returned: number;
+  /**
+   * What the power must issue or earn elsewhere
+   */
+  toIssue: number;
+  abroad: number;
+  /**
+   * With the inhabitants, or left to their village
+   */
+  held: number;
+  /**
+   * 0, or money was made or lost
+   */
+  unaccounted: number;
+};
+
+export type PopulationDay = {
+  day: string;
+  villageId: Uuid;
+  children: number;
+  adults: number;
+  elders: number;
+  births: number;
+  deaths: number;
+  arrivals: number;
+  departures: number;
+};
+
 export type TickReport = {
   skipped?: string | null;
   federations: number;
@@ -450,6 +834,14 @@ export type TickReport = {
   ordersCreated: number;
   legsPublished: number;
   minted: number;
+  /**
+   * Hourly steps of the population engine replayed by this tick
+   */
+  populationSteps?: number;
+  /**
+   * Living total after them (0 when the engine is off)
+   */
+  populationTotal?: number;
   errors: Array<string>;
 };
 
@@ -492,6 +884,18 @@ export type ImportReport = {
   federationId: Uuid;
   politicalEntityId: Uuid;
   entitiesCreated: number;
+  /**
+   * Companies of the world file (`federation.companies`), corporations in social.
+   */
+  companies: number;
+  /**
+   * Why social did not take them; the rest of the world is imported all the same.
+   */
+  companiesRefused?: string | null;
+  /**
+   * Entities that took the offices of the world file (`federation.offices`).
+   */
+  officesAdopted: number;
   entitiesFound: number;
   resources: number;
   villages: number;
@@ -738,6 +1142,49 @@ export type ListPricesResponses = {
 
 export type ListPricesResponse = ListPricesResponses[keyof ListPricesResponses];
 
+export type GetMarketData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Federation id (default the first one)
+     */
+    federation?: string;
+  };
+  url: '/api/market';
+};
+
+export type GetMarketResponses = {
+  /**
+   * The federation's market
+   */
+  200: {
+    federationId?: string;
+    currency?: string;
+    items?: Array<{
+      resourceId?: string;
+      code?: string;
+      name?: string;
+      nameFr?: string;
+      unit?: string;
+      basePrice?: number;
+      unitPrice?: number;
+      /**
+       * The oldest price of the last 24 h
+       */
+      previousPrice?: number;
+      supply?: number;
+      demand?: number;
+      /**
+       * At most 32 prices of the last 24 h, oldest first
+       */
+      points?: Array<number>;
+    }>;
+  };
+};
+
+export type GetMarketResponse = GetMarketResponses[keyof GetMarketResponses];
+
 export type ListWarehousesData = {
   body?: never;
   path?: never;
@@ -969,6 +1416,286 @@ export type CreateWarehouseDeliveryResponses = {
 
 export type CreateWarehouseDeliveryResponse =
   CreateWarehouseDeliveryResponses[keyof CreateWarehouseDeliveryResponses];
+
+export type ListUngroundedInspectionSitesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/internal/inspection-sites/ungrounded';
+};
+
+export type ListUngroundedInspectionSitesErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type ListUngroundedInspectionSitesError =
+  ListUngroundedInspectionSitesErrors[keyof ListUngroundedInspectionSitesErrors];
+
+export type ListUngroundedInspectionSitesResponses = {
+  /**
+   * Answer
+   */
+  200: {
+    items?: Array<{
+      id?: string;
+      /**
+       * The planet's internal name
+       */
+      scene?: string;
+      position?: Point;
+    }>;
+  };
+};
+
+export type ListUngroundedInspectionSitesResponse =
+  ListUngroundedInspectionSitesResponses[keyof ListUngroundedInspectionSitesResponses];
+
+export type LayInspectionSiteData = {
+  body: Point;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/internal/inspection-sites/{id}/ground';
+};
+
+export type LayInspectionSiteErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type LayInspectionSiteError = LayInspectionSiteErrors[keyof LayInspectionSiteErrors];
+
+export type LayInspectionSiteResponses = {
+  /**
+   * Answer
+   */
+  200: {
+    laid?: boolean;
+  };
+};
+
+export type LayInspectionSiteResponse =
+  LayInspectionSiteResponses[keyof LayInspectionSiteResponses];
+
+export type ListMachinesData = {
+  body: {
+    /**
+     * The planet's internal name
+     */
+    scene: string;
+    machines: Array<{
+      /**
+       * The game object's id
+       */
+      id: string;
+      /**
+       * A slug: crusher, refinery, dispenser, lift, teleporter
+       */
+      kind: string;
+      position: Point;
+    }>;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/internal/machines';
+};
+
+export type ListMachinesErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type ListMachinesError = ListMachinesErrors[keyof ListMachinesErrors];
+
+export type ListMachinesResponses = {
+  /**
+   * Answer
+   */
+  200: {
+    /**
+     * Machines given to a village
+     */
+    known?: number;
+    broken?: Array<{
+      machineId?: string;
+      breakdownId?: string;
+      /**
+       * The repair mission, null until published
+       */
+      missionId?: string;
+    }>;
+  };
+};
+
+export type ListMachinesResponse = ListMachinesResponses[keyof ListMachinesResponses];
+
+export type RepairBreakdownData = {
+  body: {
+    playerId?: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/internal/breakdowns/{id}/repaired';
+};
+
+export type RepairBreakdownErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type RepairBreakdownError = RepairBreakdownErrors[keyof RepairBreakdownErrors];
+
+export type RepairBreakdownResponses = {
+  /**
+   * Answer
+   */
+  200: {
+    repaired?: boolean;
+  };
+};
+
+export type RepairBreakdownResponse = RepairBreakdownResponses[keyof RepairBreakdownResponses];
+
+export type ReportDamagesData = {
+  body: {
+    /**
+     * The planet's internal name
+     */
+    scene: string;
+    damages?: Array<{
+      /**
+       * The game object's network uuid
+       */
+      id: string;
+      /**
+       * A slug: crate, pallet, container, lamppost, truck
+       */
+      kind: string;
+      position: Point;
+      /**
+       * Its worst zone, 0..1
+       */
+      health: number;
+      /**
+       * The player whose blow took it under the threshold
+       */
+      culprit?: string;
+      vehicle?: boolean;
+      /**
+       * A vehicle somebody drives now
+       */
+      inUse?: boolean;
+    }>;
+    repaired?: Array<{
+      id: string;
+      /**
+       * Who repaired it; null: not a player
+       */
+      playerId?: string;
+      /**
+       * Who held its mission, when not the repairer: owed a compensation
+       */
+      holderId?: string;
+    }>;
+    gone?: Array<string>;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/internal/damages';
+};
+
+export type ReportDamagesErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type ReportDamagesError = ReportDamagesErrors[keyof ReportDamagesErrors];
+
+export type ReportDamagesResponses = {
+  /**
+   * Answer
+   */
+  200: {
+    /**
+     * Damaged objects recorded
+     */
+    known?: number;
+    open?: Array<{
+      objectId?: string;
+      damageId?: string;
+      /**
+       * The repair mission, null until published
+       */
+      missionId?: string;
+    }>;
+  };
+};
+
+export type ReportDamagesResponse = ReportDamagesResponses[keyof ReportDamagesResponses];
+
+export type CreateWarehouseSaleData = {
+  body: SaleInput;
+  path?: never;
+  query?: never;
+  url: '/api/internal/warehouse-sales';
+};
+
+export type CreateWarehouseSaleErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * IDEMPOTENCY_CONFLICT or SALE_IN_PROGRESS
+   */
+  409: Error;
+};
+
+export type CreateWarehouseSaleError = CreateWarehouseSaleErrors[keyof CreateWarehouseSaleErrors];
+
+export type CreateWarehouseSaleResponses = {
+  /**
+   * Replay
+   */
+  200: SaleResult;
+  /**
+   * Sold
+   */
+  201: SaleResult;
+};
+
+export type CreateWarehouseSaleResponse =
+  CreateWarehouseSaleResponses[keyof CreateWarehouseSaleResponses];
 
 export type CreateOrderInternalData = {
   body: OrderInput;
@@ -1506,6 +2233,453 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type GetVillagePopulationData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/villages/{id}/population';
+};
+
+export type GetVillagePopulationErrors = {
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type GetVillagePopulationError =
+  GetVillagePopulationErrors[keyof GetVillagePopulationErrors];
+
+export type GetVillagePopulationResponses = {
+  /**
+   * Facts
+   */
+  200: VillageFacts;
+};
+
+export type GetVillagePopulationResponse =
+  GetVillagePopulationResponses[keyof GetVillagePopulationResponses];
+
+export type PutPopulationPresenceData = {
+  body: {
+    villages: Array<{
+      villageId: Uuid;
+      players: number;
+    }>;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/internal/population/presence';
+};
+
+export type PutPopulationPresenceErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+};
+
+export type PutPopulationPresenceError =
+  PutPopulationPresenceErrors[keyof PutPopulationPresenceErrors];
+
+export type PutPopulationPresenceResponses = {
+  /**
+   * Saved
+   */
+  200: {
+    saved: number;
+  };
+};
+
+export type PutPopulationPresenceResponse =
+  PutPopulationPresenceResponses[keyof PutPopulationPresenceResponses];
+
+export type PutPopulationKeptData = {
+  body: {
+    villages: Array<{
+      villageId: Uuid;
+      citizens: Array<number>;
+    }>;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/internal/population/kept';
+};
+
+export type PutPopulationKeptErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+};
+
+export type PutPopulationKeptError = PutPopulationKeptErrors[keyof PutPopulationKeptErrors];
+
+export type PutPopulationKeptResponses = {
+  /**
+   * Saved
+   */
+  200: {
+    saved: number;
+  };
+};
+
+export type PutPopulationKeptResponse =
+  PutPopulationKeptResponses[keyof PutPopulationKeptResponses];
+
+export type ListEmbodimentsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+  };
+  url: '/api/internal/population/embodiments';
+};
+
+export type ListEmbodimentsResponses = {
+  /**
+   * Embodiments
+   */
+  200: {
+    items: Array<Embodiment>;
+  };
+};
+
+export type ListEmbodimentsResponse = ListEmbodimentsResponses[keyof ListEmbodimentsResponses];
+
+export type PutEmbodimentData = {
+  body: {
+    state: 'requested' | 'arriving' | 'embodied' | 'released';
+    npcId?: Uuid;
+    /**
+     * The village Horizon chose for the NPC, noted after its arrival
+     */
+    arrivalVillageId?: Uuid;
+  };
+  path: {
+    /**
+     * The notable
+     */
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/internal/population/embodiments/{id}';
+};
+
+export type PutEmbodimentErrors = {
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type PutEmbodimentError = PutEmbodimentErrors[keyof PutEmbodimentErrors];
+
+export type PutEmbodimentResponses = {
+  /**
+   * The embodiment
+   */
+  200: Embodiment;
+};
+
+export type PutEmbodimentResponse = PutEmbodimentResponses[keyof PutEmbodimentResponses];
+
+export type ListNotablesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+    alive?: boolean;
+    limit?: number;
+  };
+  url: '/api/admin/population/notables';
+};
+
+export type ListNotablesResponses = {
+  /**
+   * Notables, oldest first
+   */
+  200: {
+    items: Array<Notable>;
+  };
+};
+
+export type ListNotablesResponse = ListNotablesResponses[keyof ListNotablesResponses];
+
+export type ResetPopulationData = {
+  body: {
+    perVillage?: number;
+    /**
+     * Only this village starts over (a tier on one village
+     */
+    villageId?: string;
+    /**
+     * Must be true
+     */
+    confirm: boolean;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/population/reset';
+};
+
+export type ResetPopulationErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type ResetPopulationError = ResetPopulationErrors[keyof ResetPopulationErrors];
+
+export type ResetPopulationResponses = {
+  /**
+   * The engine state after the reset
+   */
+  200: unknown;
+};
+
+export type ListPostsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+  };
+  url: '/api/admin/population/posts';
+};
+
+export type ListPostsResponses = {
+  /**
+   * Posts
+   */
+  200: {
+    items: Array<{
+      villageId?: Uuid;
+      post?: string;
+      holder?: string;
+      vacantSinceYears?: number;
+    }>;
+  };
+};
+
+export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
+export type ForecastVillageData = {
+  body?: ForecastInput;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/villages/{id}/forecast';
+};
+
+export type ForecastVillageErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type ForecastVillageError = ForecastVillageErrors[keyof ForecastVillageErrors];
+
+export type ForecastVillageResponses = {
+  /**
+   * The curves
+   */
+  200: VillageForecast;
+};
+
+export type ForecastVillageResponse = ForecastVillageResponses[keyof ForecastVillageResponses];
+
+export type PutPostHolderData = {
+  body: {
+    notableId: string;
+  };
+  path: {
+    id: Uuid;
+    post: string;
+  };
+  query?: never;
+  url: '/api/admin/villages/{id}/posts/{post}';
+};
+
+export type PutPostHolderErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type PutPostHolderError = PutPostHolderErrors[keyof PutPostHolderErrors];
+
+export type PutPostHolderResponses = {
+  /**
+   * The village's posts after the change
+   */
+  200: unknown;
+};
+
+export type GetPopulationData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/population';
+};
+
+export type GetPopulationResponses = {
+  /**
+   * State
+   */
+  200: {
+    state: PopulationState;
+    defaults: {
+      [key: string]: number;
+    };
+  };
+};
+
+export type GetPopulationResponse = GetPopulationResponses[keyof GetPopulationResponses];
+
+export type UpdatePopulationData = {
+  body: {
+    /**
+     * Starting again does not replay the time it was stopped
+     */
+    enabled?: boolean;
+    seed?: number;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/population';
+};
+
+export type UpdatePopulationResponses = {
+  /**
+   * State
+   */
+  200: {
+    state: PopulationState;
+  };
+};
+
+export type UpdatePopulationResponse = UpdatePopulationResponses[keyof UpdatePopulationResponses];
+
+export type ListPopulationSettingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/population/settings';
+};
+
+export type ListPopulationSettingsResponses = {
+  /**
+   * Overrides
+   */
+  200: {
+    items: Array<PopulationSetting>;
+  };
+};
+
+export type ListPopulationSettingsResponse =
+  ListPopulationSettingsResponses[keyof ListPopulationSettingsResponses];
+
+export type PutPopulationSettingData = {
+  body: {
+    scope: 'default' | 'type' | 'village';
+    /**
+     * Village type, or village id; empty for default
+     */
+    scopeKey?: string;
+    key: string;
+    value?: number | null;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/population/settings';
+};
+
+export type PutPopulationSettingErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+};
+
+export type PutPopulationSettingError =
+  PutPopulationSettingErrors[keyof PutPopulationSettingErrors];
+
+export type PutPopulationSettingResponses = {
+  /**
+   * Saved
+   */
+  204: void;
+};
+
+export type PutPopulationSettingResponse =
+  PutPopulationSettingResponses[keyof PutPopulationSettingResponses];
+
+export type GetPopulationHistoryData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+    limit?: number;
+  };
+  url: '/api/admin/population/history';
+};
+
+export type GetPopulationHistoryResponses = {
+  /**
+   * History
+   */
+  200: {
+    items: Array<PopulationDay>;
+  };
+};
+
+export type GetPopulationHistoryResponse =
+  GetPopulationHistoryResponses[keyof GetPopulationHistoryResponses];
+
+export type GetPopulationEconomyData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+  };
+  url: '/api/admin/population/economy';
+};
+
+export type GetPopulationEconomyResponses = {
+  /**
+   * One row per village that has a fund
+   */
+  200: {
+    items: Array<VillageEconomy>;
+    powers: Array<PowerBooks>;
+  };
+};
+
+export type GetPopulationEconomyResponse =
+  GetPopulationEconomyResponses[keyof GetPopulationEconomyResponses];
 
 export type GetSimulationData = {
   body?: never;

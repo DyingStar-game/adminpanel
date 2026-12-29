@@ -12,6 +12,7 @@ import { useNebulaText } from '~/i18n';
 import { compareHealth, needHealth, type Mark } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
+import { ForecastSheet } from './ForecastSheet';
 import { Sheet } from './Sheet';
 import { StockGauge } from './StockGauge';
 
@@ -39,6 +40,7 @@ export function VillageSheet({
   const resources = useResources(!!village);
   const [adjusting, setAdjusting] = useState<VillageStock | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [foreseeing, setForeseeing] = useState(false);
   const title = mark.name ?? n('kinds.village');
   const governed = (
     <PowerChain
@@ -66,6 +68,7 @@ export function VillageSheet({
       </Sheet>
     );
   }
+  if (foreseeing) return <ForecastSheet village={village} onBack={() => setForeseeing(false)} />;
   const resource = (id: string) =>
     resources.find((r) => r.id === id) ?? { id, name: id, label: id, unit: '' };
   const stocks = [...village.stocks].sort((a, b) => compareHealth(needHealth(a), needHealth(b)));
@@ -98,7 +101,10 @@ export function VillageSheet({
         ]}
         actions={
           <>
-            <Button size="sm" asChild>
+            <Button size="sm" onClick={() => setForeseeing(true)}>
+              {n('village.foresee')}
+            </Button>
+            <Button size="sm" variant="outline" asChild>
               <Link to="/simulation" search={{ tab: 'network', village: village.id }}>
                 {n('village.settings')}
               </Link>

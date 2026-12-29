@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import {
   zFlowInput,
+  zForecastInput,
   zGetStockHistoryQuery,
   zMineralSourceInput,
   zTravelRouteInput,
   zUpdateFlowBody,
+  zUuid,
+  zVillageLever,
   zVillagePolicy,
   zVillageUpdate,
   zWarehouseCapacityInput,
@@ -66,7 +69,7 @@ const zLabel = z.string().trim().min(1).max(128);
 
 /** A new flow of a village (`POST /api/admin/flows`): units per game hour, negative to consume. */
 export const zPanelFlow = zFlowInput.extend({ label: zLabel.optional() }).strict();
-export type PanelFlow = z.infer<typeof zPanelFlow>;
+export type PanelFlow = z.input<typeof zPanelFlow>;
 
 /**
  * A change of a flow (`PUT /api/admin/flows/{id}`): its rate, its label (`null` clears it, as
@@ -129,3 +132,26 @@ export const zPanelStockHistoryQuery = zGetStockHistoryQuery.refine(
   (query) => query.village !== undefined || query.warehouse !== undefined,
   { message: 'village or warehouse is required' },
 );
+
+/**
+ * What a forecast tries (`POST /api/admin/villages/{id}/forecast`, the service's ADR 0024): only the
+ * settings a forecast knows, and amounts from 0. Nothing is saved.
+ */
+const zLeverValues = z.partialRecord(zVillageLever, z.number().min(0).max(1_000_000));
+export const zPanelForecast = zForecastInput
+  .extend({
+    settings: zLeverValues.optional(),
+    deliveries: z.record(zUuid, z.number().min(0).max(1_000_000_000)).optional(),
+  })
+  .strict();
+export type PanelForecast = z.input<typeof zPanelForecast>;
+
+/** The settings of one village's economy to save, one at least (`PUT /api/admin/population/settings`). */
+export const zPanelVillageSettings = z
+  .object({
+    settings: zLeverValues.refine((values) => Object.keys(values).length > 0, {
+      message: 'At least one setting is required',
+    }),
+  })
+  .strict();
+export type PanelVillageSettings = z.infer<typeof zPanelVillageSettings>;

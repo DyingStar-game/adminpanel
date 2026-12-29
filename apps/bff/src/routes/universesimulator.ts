@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import {
   zCancelOrderPath,
   zDeleteFlowPath,
   zDeleteTravelRoutePath,
   zDeleteVillagePolicyPath,
   zDeleteWarehouseCapacityPath,
+  zForecastVillagePath,
   zGetDashboardQuery,
   zGetIncomingQuery,
   zGetLocalPricesQuery,
@@ -24,10 +26,12 @@ import {
   zListWarehouseCapacitiesQuery,
   zPanelFlow,
   zPanelFlowChange,
+  zPanelForecast,
   zPanelMineralSource,
   zPanelRoute,
   zPanelStockHistoryQuery,
   zPanelVillagePolicy,
+  zPanelVillageSettings,
   zPanelVillageUpdate,
   zPanelWorldFile,
   zPanelWarehouseCapacity,
@@ -50,6 +54,23 @@ import type { ItemsService } from '../services/items';
 
 /** `?body=`: the persistence UUID of the planet whose map frame places the villages. */
 const NetworkQuery = zGetNetworkQuery.extend({ body: UuidSchema.optional() });
+
+/** `?try=`: what a forecast tries, as JSON. A read, so a GET: the record of writes stays one of writes. */
+const ForecastQuery = z.object({
+  try: z
+    .string()
+    .max(20_000)
+    .default('{}')
+    .transform((text, ctx) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'JSON expected' });
+        return z.NEVER;
+      }
+    })
+    .pipe(zPanelForecast),
+});
 
 type Placed = { id: string; x?: number | null; y?: number | null; z?: number | null };
 
@@ -139,6 +160,19 @@ export function universesimulatorRoutes(
       .get('/villages/:id', validate('param', zGetVillagePath), async (c) =>
         c.json(await simulation.village(token(c.var.session), c.req.valid('param').id)),
       )
+      .get(
+        '/villages/:id/forecast',
+        validate('param', zForecastVillagePath),
+        validate('query', ForecastQuery),
+        async (c) =>
+          c.json(
+            await simulation.forecast(
+              token(c.var.session),
+              c.req.valid('param').id,
+              c.req.valid('query').try,
+            ),
+          ),
+      )
       .get('/warehouses/:id', validate('param', zGetWarehousePath), async (c) =>
         c.json(await simulation.warehouse(token(c.var.session), c.req.valid('param').id)),
       )
@@ -212,6 +246,24 @@ export function universesimulatorRoutes(
               c.req.valid('json'),
             ),
           ),
+      )
+      // One call a setting, in turn: a refusal stops there, and the answer says why.
+      .put(
+        '/villages/:id/settings',
+        manage,
+        validate('param', zUpdateVillagePath),
+        validate('json', zPanelVillageSettings),
+        async (c) => {
+          for (const [key, value] of Object.entries(c.req.valid('json').settings)) {
+            await simulation.saveVillageSetting(
+              token(c.var.session),
+              c.req.valid('param').id,
+              key,
+              value,
+            );
+          }
+          return c.body(null, 204);
+        },
       )
       .put('/village-policies', manage, validate('json', zPanelVillagePolicy), async (c) =>
         c.json(await simulation.saveVillagePolicy(token(c.var.session), c.req.valid('json'))),

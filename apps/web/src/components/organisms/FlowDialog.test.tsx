@@ -39,6 +39,7 @@ describe('FlowDialog', () => {
           villageId: ids.f0001,
           resourceId: ids.food,
           ratePerHour: -12.5,
+          perThousand: false,
           source: 'population',
           label: 'Dockers',
         },

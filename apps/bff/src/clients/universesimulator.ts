@@ -6,6 +6,7 @@ import {
   zDeleteVillagePolicyResponse,
   zDeleteWarehouseCapacityResponse,
   zForceTickResponse,
+  zForecastVillageResponse,
   zGetDashboardResponse,
   zGetIncomingResponse,
   zGetLocalPricesResponse,
@@ -28,6 +29,7 @@ import {
   zListVillagesResponse,
   zListWarehouseCapacitiesResponse,
   zPauseSimulationResponse,
+  zPutPopulationSettingResponse,
   zResumeSimulationResponse,
   zUpdateFlowResponse,
   zUpdateVillageResponse,
@@ -37,6 +39,7 @@ import {
   zUpsertWarehouseCapacityResponse,
   type PanelFlow,
   type PanelFlowChange,
+  type PanelForecast,
   type PanelMineralSource,
   type PanelRoute,
   type PanelVillagePolicy,
@@ -128,6 +131,16 @@ export function createUniversesimulatorClient({
     /** Thresholds and target levels per village and resource. */
     villagePolicies: (token: Token, query: Query) =>
       get(token, admin('/village-policies'), zListVillagePoliciesResponse, query),
+    /** The village over the days to come, with what is tried beside it: reads, saves nothing. */
+    forecast: (token: Token, villageId: string, body: PanelForecast) =>
+      call('POST', token, admin(`/villages/${id(villageId)}/forecast`), zForecastVillageResponse, {
+        body,
+      }),
+    /** One setting of one village's economy, over those of its type and of the planet. */
+    saveVillageSetting: (token: Token, villageId: string, key: string, value: number) =>
+      call('PUT', token, admin('/population/settings'), zPutPopulationSettingResponse, {
+        body: { scope: 'village', scopeKey: villageId, key, value },
+      }),
     saveVillagePolicy: (token: Token, body: PanelVillagePolicy) =>
       call('PUT', token, admin('/village-policies'), zUpsertVillagePolicyResponse, { body }),
     deleteVillagePolicy: (token: Token, villageId: string, resourceId: string) =>

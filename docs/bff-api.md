@@ -164,6 +164,7 @@ default.
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |
 | GET | `/api/simulation/villages/:id` | `simulation.view` | A village: summed stocks, its warehouses with their own stocks (main marked), thresholds, flows, capacities, mineral sources, local prices, incoming legs |
+| GET | `/api/simulation/villages/:id/forecast?try` | `simulation.view` | The village over the days to come: `{ levers, goods, current, tried }`. `try`: JSON `{ days?, settings?, deliveries? }` (`zPanelForecast`); nothing is saved |
 | GET | `/api/simulation/warehouses/:id` | `simulation.view` | A warehouse: its village, stocks, capacities |
 | GET | `/api/simulation/orders?status&kind&resource&village&limit&offset` | `simulation.view` | Supply orders with their legs, newest first; `village`: the path goes through it |
 | GET | `/api/simulation/orders/:id` | `simulation.view` | One order |
@@ -178,6 +179,7 @@ default.
 | POST | `/api/simulation/simulation/pause` · `/resume` · `/tick` | `simulation.manage` | Pause, resume, run a tick now |
 | POST | `/api/simulation/orders/:id/cancel` | `simulation.manage` | 204; cancels its mission and releases its hold |
 | PUT | `/api/simulation/villages/:id` | `simulation.manage` | `{ mainWarehouseId?, active? }`, at least one; the main warehouse must be one of the village's |
+| PUT | `/api/simulation/villages/:id/settings` | `simulation.manage` | 204; `{ settings }`: settings of this village's economy, one at least (`zPanelVillageSettings`), saved in turn: a refusal stops there |
 | PUT | `/api/simulation/village-policies` | `simulation.manage` | Upsert `{ villageId, resourceId, minThreshold, targetLevel }`: whole numbers, `0 ≤ minThreshold ≤ targetLevel` (`code.ts` › `zPanelVillagePolicy`) |
 | DELETE | `/api/simulation/village-policies/:village/:resource` | `simulation.manage` | 204 |
 | PUT | `/api/simulation/warehouse-capacities` | `simulation.manage` | Upsert `{ warehouseId, resourceId, capacity }`: whole units ≥ 0, or `null` for no limit (required) |

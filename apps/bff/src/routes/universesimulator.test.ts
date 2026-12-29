@@ -253,6 +253,40 @@ describe('universesimulator configuration: villages, policies, capacities, flows
     ]);
   });
 
+  it('forecasts a village without recording a write, and saves its settings one by one', async () => {
+    const { request, universesimulator, audited } = buildApp();
+    const ask = (tried: unknown) =>
+      request(
+        `/api/simulation/villages/${sim.m0002}/forecast?try=${encodeURIComponent(JSON.stringify(tried))}`,
+      );
+    const plain = await request(`/api/simulation/villages/${sim.m0002}/forecast`);
+    expect(await plain.json()).toMatchObject({ villageId: sim.m0002, days: 7, tried: null });
+    const tried = await ask({ days: 3, settings: { pay_itinerant_day: 90 } });
+    expect(((await tried.json()) as { tried: unknown[] }).tried).toHaveLength(73);
+    expect(audited).toEqual([]);
+    for (const wrong of [{ days: 31 }, { settings: { step_hours: 2 } }, { deliveries: { x: 1 } }]) {
+      expect((await ask(wrong)).status).toBe(400);
+    }
+    expect((await request(`/api/simulation/villages/${sim.m0002}/forecast?try=no`)).status).toBe(
+      400,
+    );
+
+    const path = `/api/simulation/villages/${sim.m0002}/settings`;
+    const settings = { pay_itinerant_day: 90, lodging_itinerant_night: 10 };
+    expect((await request(path, json('PUT', { settings }))).status).toBe(204);
+    expect(universesimulator.writes.map((w) => w.body)).toEqual(
+      Object.entries(settings).map(([key, value]) => ({
+        scope: 'village',
+        scopeKey: sim.m0002,
+        key,
+        value,
+      })),
+    );
+    expect(audited).toHaveLength(1);
+    expect((await request(path, json('PUT', { settings: {} }))).status).toBe(400);
+    expect((await request(path, json('PUT', { settings: { crowd_economy: 0 } }))).status).toBe(400);
+  });
+
   it("sets a village's main warehouse, refused by the service for another village's", async () => {
     const { request } = buildApp();
 

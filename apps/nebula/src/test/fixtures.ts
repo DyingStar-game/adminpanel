@@ -1,5 +1,6 @@
 import type { SimulationResource } from '@dyingstar-admin/contracts/universesimulator';
 import type { Body } from '~/lib/bodies';
+import type { Forecast, ForecastPoint } from '~/lib/forecast';
 import type { Mark, Network, NetworkVillage } from '~/lib/marks';
 
 type Stock = NetworkVillage['stocks'][number];
@@ -75,3 +76,24 @@ export function fakeContext() {
   }) as unknown as CanvasRenderingContext2D;
   return { context, texts };
 }
+
+export const forecastPoint = (hour: number, over: Partial<ForecastPoint> = {}): ForecastPoint => ({
+  hour,
+  population: 250,
+  fund: 1000,
+  activity: 1,
+  hardship: 0,
+  stocks: [],
+  ...over,
+});
+
+export const forecast = (over: Partial<Forecast> = {}): Forecast => ({
+  villageId: 'a',
+  days: 7,
+  paid: true,
+  levers: {},
+  goods: [],
+  current: [forecastPoint(0), forecastPoint(1)],
+  tried: null,
+  ...over,
+});

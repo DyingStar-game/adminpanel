@@ -79,7 +79,27 @@ export interface WarehouseLevel {
   held: number;
 }
 
+/** What the settings of a village's economy are worth in the fixtures. */
+export const villageLevers: Record<string, number> = {
+  crowd_activity_floor: 0.4,
+  crowd_fund_days: 30,
+  crowd_spend_share_day: 0.25,
+  executive_import_share: 0.6,
+  lodging_itinerant_night: 15,
+  lodging_refugee_month: 600,
+  lodging_resident_month: 1200,
+  pay_executive_day: 900,
+  pay_foreman_hour: 18,
+  pay_itinerant_day: 60,
+  pay_refugee_coupon_share: 0.5,
+  pay_refugee_day: 60,
+  pay_worker_hour: 12,
+  work_hours_per_day: 10,
+};
+
 export interface UniversesimulatorDataset {
+  /** Settings saved for one village, by village id. */
+  villageSettings: Record<string, Record<string, number>>;
   federation: Federation;
   entities: Entity[];
   resources: Resource[];
@@ -225,6 +245,8 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
     villageId,
     resourceId,
     ratePerHour,
+    storedRatePerHour: ratePerHour,
+    perThousand: false,
     carry: 0,
     source,
     label,
@@ -291,10 +313,12 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
   });
 
   return {
+    villageSettings: {},
     federation: {
       id: s.federation,
       code: 'ARES',
       name: 'ARES',
+      kind: 'corporation',
       politicalEntityId: s.ares,
       planetInternalName: 'tarsis_3',
       planetPoiUuid: null,
@@ -1086,6 +1110,64 @@ export function createUniversesimulatorMock(
       if (typeof body.active === 'boolean') village.active = body.active;
       return HttpResponse.json(village);
     }),
+    // A forecast by a rule of thumb: the fund grows with the itinerants' pay, the goods run out.
+    http.post(`${admin}/villages/:id/forecast`, async ({ request, params }) => {
+      seen(request);
+      const village = data.villages.find((v) => v.id === params.id);
+      if (!village) return notFound('village');
+      const body = (await request.json()) as {
+        days?: number;
+        settings?: Record<string, number>;
+        deliveries?: Record<string, number>;
+      };
+      const days = body.days ?? 7;
+      const levers = { ...villageLevers, ...data.villageSettings[village.id] };
+      const flow = data.flows.find((f) => f.villageId === village.id && f.ratePerHour < 0);
+      const goods = flow
+        ? [
+            {
+              resourceId: flow.resourceId,
+              ratePerHour: flow.ratePerHour,
+              available: 480,
+              capacity: null,
+            },
+          ]
+        : [];
+      const curve = (pay: number, brought: number) =>
+        Array.from({ length: days * 24 + 1 }, (_, hour) => ({
+          hour,
+          population: village.population,
+          fund: 1000 + Math.round(pay * hour),
+          activity: 1,
+          hardship: 0,
+          stocks: goods.map((g) =>
+            Math.max(0, Math.floor(g.available + (g.ratePerHour + brought / 24) * hour)),
+          ),
+        }));
+      const tried = Object.keys({ ...body.settings, ...body.deliveries }).length > 0;
+      return HttpResponse.json({
+        villageId: village.id,
+        days,
+        paid: true,
+        levers,
+        goods,
+        current: curve(levers.pay_itinerant_day ?? 0, 0),
+        tried: tried
+          ? curve(
+              body.settings?.pay_itinerant_day ?? levers.pay_itinerant_day ?? 0,
+              (flow && body.deliveries?.[flow.resourceId]) ?? 0,
+            )
+          : null,
+      });
+    }),
+    http.put(`${admin}/population/settings`, async ({ request }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      if (!body || !isVillage(body.scopeKey)) return badRequest('unknown village');
+      (data.villageSettings[body.scopeKey as string] ??= {})[body.key as string] =
+        body.value as number;
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get(`${admin}/village-policies`, ({ request }) => {
       seen(request);
       const village = new URL(request.url).searchParams.get('village');
@@ -1197,6 +1279,8 @@ export function createUniversesimulatorMock(
         villageId: body.villageId as string,
         resourceId: body.resourceId as string,
         ratePerHour: body.ratePerHour as number,
+        storedRatePerHour: body.ratePerHour as number,
+        perThousand: body.perThousand === true,
         carry: 0,
         source,
         label: typeof body.label === 'string' && body.label ? body.label : null,
@@ -1329,6 +1413,8 @@ export function createUniversesimulatorMock(
       return HttpResponse.json({
         federationId: first.federationId,
         politicalEntityId: first.politicalEntityId,
+        companies: 0,
+        officesAdopted: 0,
         entitiesCreated: 0,
         entitiesFound: data.villages.length + 1,
         resources: data.resources.length,
