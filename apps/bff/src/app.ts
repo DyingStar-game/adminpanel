@@ -36,6 +36,7 @@ import { missionRoutes } from './routes/mission';
 import { socialRoutes } from './routes/social';
 import { terrainRoutes } from './routes/terrain';
 import { weatherRoutes } from './routes/weather';
+import { eventsRoutes } from './routes/events';
 import { universesimulatorRoutes } from './routes/universesimulator';
 import type { DefinitionsService } from './services/definitions';
 import { createItemsService } from './services/items';
@@ -227,6 +228,8 @@ export function createApp({
       requirePermission('simulation.view'),
     );
     api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
+    api.use('/events/*', auditWrites('universesimulator', audit), requirePermission('events.view'));
+    api.route('/events', eventsRoutes(universesimulator));
   }
   if (npc) {
     // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on

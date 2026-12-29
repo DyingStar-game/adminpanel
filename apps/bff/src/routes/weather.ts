@@ -15,6 +15,7 @@ import { DUST_WALL, dustWallOn, placeOf, toWall } from '../services/dustWalls';
 import type { ItemsService } from '../services/items';
 
 const BodyParam = z.object({ uuid: z.string().min(1) });
+const WallParam = BodyParam.extend({ wall: z.string().min(1) });
 /** More walls than this at once would hide a whole body. */
 const MOST_WALLS = 100;
 
@@ -48,7 +49,7 @@ export const weatherRoutes = (weather: WeatherClient, items: ItemsService | unde
     })
     .post(
       '/:uuid/dust-walls',
-      requirePermission('persistence.write'),
+      requirePermission('weather.dustWall'),
       validate('param', BodyParam),
       validate('json', CallDustWallSchema),
       async (c) => {
@@ -66,5 +67,21 @@ export const weatherRoutes = (weather: WeatherClient, items: ItemsService | unde
         const wall = toWall(await items.create(item));
         if (!wall) throw new ApiError(502, ErrorCode.upstreamError, 'The wall was not kept whole');
         return c.json<DustWallCalled>({ wall, reachesAt }, 201);
+      },
+    )
+    .delete(
+      '/:uuid/dust-walls/:wall',
+      requirePermission('weather.dustWall'),
+      validate('param', WallParam),
+      async (c) => {
+        if (!items) throw notFound('No persistence service');
+        const { uuid, wall } = c.req.valid('param');
+        // This right is over walls alone, not over whatever object has that id.
+        const item = await items.get(wall);
+        if (item.object_type !== DUST_WALL || item.object_data.parent_id !== uuid) {
+          throw notFound('No such wall of dust on this body');
+        }
+        await items.remove(wall);
+        return c.body(null, 204);
       },
     );

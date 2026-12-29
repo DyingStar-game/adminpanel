@@ -26,9 +26,10 @@ export function EventRow({
 }) {
   const { n, locale } = useNebulaText();
   const kind = inLanguage(event.kind.name, locale);
-  const name = event.subject
+  const what = event.subject
     ? n('events.about', { kind, subject: inLanguage(event.subject, locale) })
     : kind;
+  const name = event.planned ? `${what} · ${n('events.planned')}` : what;
   const row = (
     <>
       <EventSign family={event.kind.family} />

@@ -56,7 +56,7 @@ export function useDustWalls(bodyId: string) {
       onSuccess,
     }),
     callOff: useMutation({
-      mutationFn: (wall: string) => apiSend('DELETE', `/api/items/${wall}`),
+      mutationFn: (wall: string) => apiSend('DELETE', `/api/weather/${bodyId}/dust-walls/${wall}`),
       onSuccess,
     }),
   };

@@ -8,7 +8,6 @@ import {
   zDeleteWarehouseCapacityPath,
   zForecastVillagePath,
   zGetDashboardQuery,
-  zGetEventsQuery,
   zGetIncomingQuery,
   zGetLocalPricesQuery,
   zGetNetworkQuery,
@@ -156,9 +155,6 @@ export function universesimulatorRoutes(
         const network = await simulation.network(token(c.var.session), query);
         return c.json({ ...network, ...(await locate(network.villages, body, items)) });
       })
-      .get('/events', validate('query', fromQuery(zGetEventsQuery)), async (c) =>
-        c.json(await simulation.events(token(c.var.session), c.req.valid('query'))),
-      )
       .get('/past', validate('query', fromQuery(zGetPastQuery)), async (c) =>
         c.json(await simulation.past(token(c.var.session), c.req.valid('query'))),
       )

@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { directionOf } from '@dyingstar-admin/schemas';
 import type { Events } from '@dyingstar-admin/contracts/universesimulator';
-import { body, BREAKDOWN, CONVOY, happening, mark } from '~/test/fixtures';
-import { announce, chosen, happenings, spread, tally, underWay, villageHour } from './events';
+import { body, BREAKDOWN, CONVOY, eventKind, happening, mark } from '~/test/fixtures';
+import {
+  announce,
+  chosen,
+  happenings,
+  openings,
+  spread,
+  tally,
+  underWay,
+  villageHour,
+} from './events';
 import { clockOf } from './sky';
 
 const NOW = 1_798_585_000;
@@ -19,10 +28,11 @@ const event = (over: Partial<Events['events'][number]> = {}): Events['events'][n
   to: null,
   villageHour: null,
   subject: null,
+  planned: null,
   ...over,
 });
 const told = (events: Events['events'], family = 'people'): Events => ({
-  kinds: [{ id: 'festival', family, name, foreseen: true }],
+  kinds: [{ id: 'festival', family, name, foreseen: true, plan: null }],
   events,
 });
 const all = (events?: Events, walls: Parameters<typeof happenings>[1] = []) =>
@@ -126,6 +136,7 @@ it('stays quick with fifty kinds over five thousand villages', () => {
     family: ['security', 'people', 'technical', 'space'][i % 4] ?? '',
     name,
     foreseen: true,
+    plan: null,
   }));
   const marks = Array.from({ length: 5000 }, (_, i) =>
     mark({ id: `v${i}`, at: directionOf(i / 100, 0) }),
@@ -148,4 +159,48 @@ it('stays quick with fifty kinds over five thousand villages', () => {
   expect(performance.now() - start).toBeLessThan(1000);
   expect(made).toHaveLength(50_000);
   expect(of.size).toBeGreaterThan(0);
+});
+
+describe('openings', () => {
+  const plan = (over = {}) => ({
+    allowed: true,
+    ahead: 2 * HOUR,
+    apart: 24 * HOUR,
+    farthest: 720 * HOUR,
+    villageHour: null,
+    effect: name,
+    ...over,
+  });
+  const until = NOW + 14 * 24 * HOUR;
+  const hours = (of: ReturnType<typeof eventKind>, others: Parameters<typeof openings>[1] = []) =>
+    openings(of, others, a.at, clock, NOW, until).map((at) => (at - NOW) / HOUR);
+
+  it('starts when the game can be told, and stays apart from the others of its kind', () => {
+    const visit = eventKind('visit', { plan: plan() });
+    expect(hours(visit)).toEqual([2, 8, 14, 26, 50, 74]);
+    const others = [
+      happening({ kind: visit, from: NOW + 30 * HOUR, to: NOW + 40 * HOUR }),
+      happening({ kind: CONVOY, from: NOW + 74 * HOUR, to: NOW + 80 * HOUR }),
+    ];
+    expect(hours(visit, others)).toEqual([2, 74, 170]);
+  });
+
+  it('leaves no room beside one that waits for someone, nor to a kind nobody plans', () => {
+    const breakdown = eventKind('breakdown', { plan: plan({ ahead: 0, apart: 0 }) });
+    expect(hours(breakdown)[0]).toBe(0);
+    expect(hours(breakdown, [happening({ kind: breakdown, from: NOW - HOUR })])).toEqual([]);
+    expect(hours(CONVOY)).toEqual([]);
+  });
+
+  it("comes at its hour of the village's day", () => {
+    const convoy = eventKind('convoy', { plan: plan({ ahead: 48 * HOUR, villageHour: 10 }) });
+    const moments = openings(convoy, [], a.at, clock, NOW, until);
+    expect(moments.length).toBeGreaterThan(1);
+    for (const at of moments) {
+      expect(at).toBeGreaterThanOrEqual(NOW + 48 * HOUR);
+      expect(clock.hourAt(a.at, at)).toBeCloseTo(10, 0);
+      // Told back by the simulator, it is the same moment, to the minute.
+      expect(Math.abs(villageHour(10, at, a.at, clock) - at)).toBeLessThan(60);
+    }
+  });
 });

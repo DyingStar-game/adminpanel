@@ -197,11 +197,27 @@ export const zEventText = z.object({
   fr: z.string(),
 });
 
+export const zEventPlan = z.object({
+  allowed: z.boolean(),
+  ahead: z.int(),
+  apart: z.int(),
+  farthest: z.int(),
+  villageHour: z.number().nullable(),
+  effect: zEventText,
+});
+
 export const zEventKind = z.object({
   id: z.string(),
   family: z.string(),
   name: zEventText,
   foreseen: z.boolean(),
+  plan: zEventPlan.nullable(),
+});
+
+export const zNewEvent = z.object({
+  villageId: zUuid,
+  kind: z.string(),
+  from: z.int().optional(),
 });
 
 export const zVillageEvent = z.object({
@@ -217,6 +233,7 @@ export const zVillageEvent = z.object({
     })
     .nullable(),
   subject: zEventText.nullable(),
+  planned: zUuid.nullable(),
 });
 
 /**
@@ -1395,6 +1412,24 @@ export const zGetEventsQuery = z.object({
  * Events
  */
 export const zGetEventsResponse = zEvents;
+
+export const zPlanEventBody = zNewEvent;
+
+/**
+ * Planned
+ */
+export const zPlanEventResponse = zVillageEvent;
+
+export const zCancelEventPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Called off
+ */
+export const zCancelEventResponse = z.void();
 
 export const zGetPastQuery = z.object({
   federation: z

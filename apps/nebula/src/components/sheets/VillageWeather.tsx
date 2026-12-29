@@ -9,12 +9,12 @@ import { ConfirmButton } from '../ConfirmButton';
 
 const KMH = 3.6;
 
-/** The weather over a village, and the one act on it: a wall of dust, called or called off. */
+/** The weather over a village; a wall of dust that comes to it is called off here. */
 export function VillageWeather({ mark, body }: { mark: Mark; body: Body }) {
   const { n, locale } = useNebulaText();
   const can = useCan();
   const { data: weather } = useWeather(body.id);
-  const { call, callOff } = useDustWalls(body.id);
+  const { callOff } = useDustWalls(body.id);
   if (!weather?.grid) return null;
   const { lat, lon } = latLonOf(mark.at);
   const air = airAt(weather.grid, lat, lon);
@@ -28,7 +28,6 @@ export function VillageWeather({ mark, body }: { mark: Mark; body: Body }) {
     })
     .sort((a, b) => a.inSeconds - b.inSeconds)[0];
   const minutes = coming ? Math.ceil(coming.inSeconds / 60) : 0;
-  const failed = call.isError || callOff.isError;
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{n('weather.title')}</h3>
@@ -45,22 +44,12 @@ export function VillageWeather({ mark, body }: { mark: Mark; body: Body }) {
           {minutes > 0 ? n('weather.coming', { count: minutes }) : n('weather.here')}
         </p>
       )}
-      {failed && (
+      {callOff.isError && (
         <p role="alert" className="text-sm text-destructive">
           {n('weather.failed')}
         </p>
       )}
-      {!coming && can('persistence.write') && (
-        <ConfirmButton
-          label={n('weather.call')}
-          effect={n('weather.callEffect', { place: mark.name ?? '' })}
-          confirm={n('weather.callConfirm')}
-          cancel={n('weather.cancel')}
-          pending={call.isPending}
-          onConfirm={() => call.mutate(mark.id)}
-        />
-      )}
-      {coming && can('persistence.delete') && (
+      {coming && can('weather.dustWall') && (
         <ConfirmButton
           label={n('weather.callOff')}
           effect={n('weather.callOffEffect')}

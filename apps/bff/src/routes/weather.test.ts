@@ -179,4 +179,16 @@ describe('weather', () => {
     expect((await call('m1')).status).toBe(404);
     expect((await call('p1', 'nobody')).status).toBe(404);
   });
+
+  it('makes a wall vanish, and nothing else', async () => {
+    const { app, call, read } = setup();
+    const { wall } = DustWallCalledSchema.parse(await (await call('p1')).json());
+    const remove = (id: string, of = 'p1') =>
+      app.request(`/api/weather/${of}/dust-walls/${id}`, { method: 'DELETE' });
+    expect((await remove('v1')).status).toBe(404);
+    expect((await remove(wall.id, 'm1')).status).toBe(404);
+    expect((await read()).walls).toHaveLength(1);
+    expect((await remove(wall.id)).status).toBe(204);
+    expect((await read()).walls).toEqual([]);
+  });
 });

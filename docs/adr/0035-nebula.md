@@ -175,3 +175,12 @@ that signs and names stay in front. Every new thing drawn follows that look.
   would put a sign over every village.
 - **What happens at an hour of the village's day follows its own sun**, as in the game.
 - Fifty thousand events of fifty kinds over five thousand villages are a test.
+
+### Planning events (2026-12-29)
+
+- **From the sheet of a village**: what, when, then the effect before the second click; it is called off
+  there until it begins. The kinds, who may, the moments and the effects are told by the simulator (its
+  ADR 0028); a wall of dust is offered in the same place.
+- **Rights** (maintainer): narrators plan what moves no money (wall of dust, inspection, convoy);
+  breakdowns are for admins. `/api/events` is apart from `/api/simulation`, which narrators do not have.
+- **Moments that cannot be are not offered**; the simulator checks again, and its refusal is said.

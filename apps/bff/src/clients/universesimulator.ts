@@ -1,4 +1,5 @@
 import {
+  zCancelEventResponse,
   zCancelOrderResponse,
   zCreateFlowResponse,
   zDeleteFlowResponse,
@@ -32,6 +33,7 @@ import {
   zListVillagesResponse,
   zListWarehouseCapacitiesResponse,
   zPauseSimulationResponse,
+  zPlanEventResponse,
   zPutPopulationSettingResponse,
   zResumeSimulationResponse,
   zUpdateFlowResponse,
@@ -40,6 +42,7 @@ import {
   zUpsertTravelRouteResponse,
   zUpsertVillagePolicyResponse,
   zUpsertWarehouseCapacityResponse,
+  type NewEvent,
   type PanelFlow,
   type PanelFlowChange,
   type PanelForecast,
@@ -83,6 +86,10 @@ export function createUniversesimulatorClient({
     network: (token: Token, query: Query) => get(token, admin('/network'), zRefiningNetwork, query),
     /** What the villages live through now and in the days to come. */
     events: (token: Token, query: Query) => get(token, admin('/events'), zGetEventsResponse, query),
+    planEvent: (token: Token, body: NewEvent) =>
+      call('POST', token, admin('/events'), zPlanEventResponse, { body }),
+    cancelEvent: (token: Token, eventId: string) =>
+      call('DELETE', token, admin(`/events/${id(eventId)}`), zCancelEventResponse),
     /** The villages over the last days, at round instants. */
     past: (token: Token, query: Query) => get(token, admin('/past'), zGetPastResponse, query),
     /** The road of the game each active route follows; `ways: null` when none are known. */

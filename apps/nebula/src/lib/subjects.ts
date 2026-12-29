@@ -111,7 +111,8 @@ const mission: Access = { service: 'mission', permission: 'mission.read' };
 
 /** Villages live through them whatever the question asked. */
 const EVENTS: Layer = {
-  ...simulation,
+  service: 'universesimulator',
+  permission: 'events.view',
   id: 'events',
   label: 'events.title',
   icon: CalendarClockIcon,

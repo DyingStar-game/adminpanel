@@ -262,6 +262,43 @@ export type EventKind = {
    * Its events are known days ahead
    */
   foreseen: boolean;
+  /**
+   * How people may plan one; null when they may not
+   */
+  plan: EventPlan | null;
+};
+
+export type EventPlan = {
+  /**
+   * Whether the caller may
+   */
+  allowed: boolean;
+  /**
+   * Seconds from now it may come at the soonest
+   */
+  ahead: number;
+  /**
+   * Seconds between two of them in a village; one without an end leaves no room for another
+   */
+  apart: number;
+  /**
+   * Seconds from now it may come at the latest
+   */
+  farthest: number;
+  /**
+   * The hour (0 to 24) of the village's own day it comes at, when it has one
+   */
+  villageHour: number | null;
+  effect: EventText;
+};
+
+export type NewEvent = {
+  villageId: Uuid;
+  kind: string;
+  /**
+   * Unix seconds; as soon as it may be when absent. Of a kind that comes at an hour of the village's day, the moment that hour comes
+   */
+  from?: number;
 };
 
 export type VillageEvent = {
@@ -284,6 +321,10 @@ export type VillageEvent = {
    * What it bears on (a machine), when its kind does not say it all
    */
   subject: EventText | null;
+  /**
+   * The plan it comes from, to call it off by; null when nobody planned it
+   */
+  planned: Uuid | null;
 };
 
 export type Past = {
@@ -1909,6 +1950,78 @@ export type GetEventsResponses = {
 };
 
 export type GetEventsResponse = GetEventsResponses[keyof GetEventsResponses];
+
+export type PlanEventData = {
+  body: NewEvent;
+  path?: never;
+  query?: never;
+  url: '/api/admin/events';
+};
+
+export type PlanEventErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type PlanEventError = PlanEventErrors[keyof PlanEventErrors];
+
+export type PlanEventResponses = {
+  /**
+   * Planned
+   */
+  201: VillageEvent;
+};
+
+export type PlanEventResponse = PlanEventResponses[keyof PlanEventResponses];
+
+export type CancelEventData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/events/{id}';
+};
+
+export type CancelEventErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type CancelEventError = CancelEventErrors[keyof CancelEventErrors];
+
+export type CancelEventResponses = {
+  /**
+   * Called off
+   */
+  204: void;
+};
+
+export type CancelEventResponse = CancelEventResponses[keyof CancelEventResponses];
 
 export type GetPastData = {
   body?: never;

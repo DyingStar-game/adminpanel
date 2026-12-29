@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { zGetEventsResponse } from '@dyingstar-admin/contracts/universesimulator';
-import { apiGet } from '@/lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { zGetEventsResponse, type NewEvent } from '@dyingstar-admin/contracts/universesimulator';
+import { apiGet, apiSend } from '@/lib/api';
 import type { Body } from '~/lib/bodies';
 import { happenings, type Told } from '~/lib/events';
 import type { Mark } from '~/lib/marks';
-import { clockOf } from '~/lib/sky';
+import { clockOf, type Clock } from '~/lib/sky';
 import { useView } from '~/stores/view';
 import { useAccess } from './useAccess';
 import { useLayer } from './useLayer';
@@ -14,11 +14,14 @@ import { useWeather } from './useWeather';
 /** Days foreseen: beyond, settings will have changed. */
 export const FORESEEN_DAYS = 14;
 const FRESH_MS = 60_000;
+const KEY = ['simulation', 'events', FORESEEN_DAYS];
 
 export interface Eventful extends Told {
   /** The moment they are told at, in seconds since 1970. */
   now: number;
   failed: boolean;
+  /** The days of the body they are on. */
+  clock: Clock;
 }
 
 /** What the villages of a body live through; null when nobody looks, or in the past. */
@@ -27,12 +30,12 @@ export function useEvents(
   bodies: readonly Body[],
   marks: readonly Mark[],
 ): Eventful | null {
-  const allowed = useAccess()({ service: 'universesimulator', permission: 'simulation.view' });
+  const allowed = useAccess()({ service: 'universesimulator', permission: 'events.view' });
   const shown = useLayer(['events']) !== null;
   const wanted = useView((s) => !s.moment && (shown || s.selection?.kind === 'village'));
   const { data, dataUpdatedAt, errorUpdatedAt, isError } = useQuery({
-    queryKey: ['simulation', 'events', FORESEEN_DAYS],
-    queryFn: () => apiGet(`/api/simulation/events?days=${FORESEEN_DAYS}`, zGetEventsResponse),
+    queryKey: KEY,
+    queryFn: () => apiGet(`/api/events?days=${FORESEEN_DAYS}`, zGetEventsResponse),
     enabled: allowed && wanted && !!body,
     staleTime: FRESH_MS,
     refetchInterval: FRESH_MS,
@@ -46,6 +49,23 @@ export function useEvents(
       ...happenings(data, weather?.walls ?? [], marks, clock, body.radius, now),
       now,
       failed: isError,
+      clock,
     };
   }, [wanted, body, bodies, marks, data, dataUpdatedAt, errorUpdatedAt, isError, weather]);
+}
+
+/** Plans an event, or calls it off; which kinds is for the simulator to say. */
+export function useEventPlans() {
+  const client = useQueryClient();
+  const onSettled = () => client.invalidateQueries({ queryKey: KEY });
+  return {
+    plan: useMutation({
+      mutationFn: (body: NewEvent) => apiSend('POST', '/api/events', { body }),
+      onSettled,
+    }),
+    callOff: useMutation({
+      mutationFn: (id: string) => apiSend('DELETE', `/api/events/${id}`),
+      onSettled,
+    }),
+  };
 }

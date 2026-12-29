@@ -1,6 +1,8 @@
 import type { SimulationResource } from '@dyingstar-admin/contracts/universesimulator';
 import type { Body } from '~/lib/bodies';
 import type { Forecast, ForecastPoint } from '~/lib/forecast';
+import type { Eventful } from '~/hooks/useEvents';
+import { clockOf } from '~/lib/sky';
 import type { EventKind, Happening } from '~/lib/events';
 import type { Past } from '~/lib/past';
 import type { Mark, Network, NetworkVillage } from '~/lib/marks';
@@ -117,6 +119,7 @@ export const eventKind = (id: string, over: Partial<EventKind> = {}): EventKind 
   family: 'security',
   name: { en: id, fr: id },
   foreseen: true,
+  plan: null,
   ...over,
 });
 export const INSPECTION = eventKind('Inspection');
@@ -131,5 +134,15 @@ export const happening = (over: Partial<Happening> = {}): Happening => ({
   from: 0,
   to: null,
   subject: null,
+  planned: null,
+  ...over,
+});
+
+export const eventful = (over: Partial<Eventful> = {}): Eventful => ({
+  kinds: [INSPECTION, CONVOY, BREAKDOWN],
+  events: [],
+  now: 0,
+  failed: false,
+  clock: clockOf(body(), new Map()),
   ...over,
 });

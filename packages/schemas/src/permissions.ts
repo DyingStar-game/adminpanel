@@ -75,6 +75,12 @@ export const Permission = {
   inventoryRead: 'inventory.read',
   /** Editing any POI, likewise: a discoverer's own, renamed with the approved name (ADR 0032). */
   inventoryPoiManage: 'inventory.poiManage',
+  /** What the villages live through (`universesimulator`'s events, its ADR 0027). */
+  eventsView: 'events.view',
+  /** Planning one, or calling it off; the simulator decides which kinds, by role (its ADR 0028). */
+  eventsPlan: 'events.plan',
+  /** Calling a wall of dust on a village, or making it vanish. */
+  weatherDustWall: 'weather.dustWall',
 } as const;
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
@@ -148,6 +154,20 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   [Permission.inventoryRead]: ['inventory:read'],
   // Its README's `PATCH /api/internal/pois/:poiId` (ADR 0032).
   [Permission.inventoryPoiManage]: ['inventory:poi:manage'],
+  // Mirror of `universesimulator`'s `events_layer` and `Right` (`src/auth/mod.rs`): the narration
+  // teams have its events, and nothing else of it.
+  [Permission.eventsView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
+  [Permission.eventsPlan]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
+  // The panel's own rule (maintainer, 2026-12-29): a wall is an object of the game, which who writes
+  // to persistence could already make; the narration teams and admins have this one alone.
+  [Permission.weatherDustWall]: [
+    'narrator',
+    'narration_lead',
+    'admin',
+    'supervisor',
+    'persistence:write',
+    'persistence:delete',
+  ],
 };
 
 /** Permission needed to change the status of, or escalate, a report at each escalation level. */

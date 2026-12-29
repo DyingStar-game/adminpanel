@@ -52,43 +52,27 @@ const wall = {
   diesAt: 2000,
 };
 
-it('says the weather, and calls a wall of dust once its effect was read', async () => {
+it('says the weather over the village', async () => {
   serve(air());
-  let asked: unknown;
-  server.use(
-    http.post('*/api/weather/p1/dust-walls', async ({ request }) => {
-      asked = await request.json();
-      serve(air({ walls: [{ ...wall, bornAt: 1000, lon: 0.03 }] }));
-      return HttpResponse.json({ wall, reachesAt: 1180 }, { status: 201 });
-    }),
-  );
   renderNebula(<VillageWeather mark={village} body={body} />, {
-    permissions: ['persistence.read', 'persistence.write'],
+    permissions: ['persistence.read'],
   });
   expect(
     await screen.findByText('10 °C, wind 36 km/h from the west, dust storm.'),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Call a wall of dust' }));
-  expect(asked).toBeUndefined();
-  expect(screen.getByText(/reaches M0001 in 3 minutes/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Call it' }));
-  expect(await screen.findByText(/gets here in 4 min/)).toBeInTheDocument();
-  expect(asked).toEqual({ village: 'v1' });
-  // One at a time.
-  expect(screen.queryByRole('button', { name: 'Call a wall of dust' })).not.toBeInTheDocument();
 });
 
 it('calls off the wall that is over it, and offers nothing to who may only look', async () => {
   serve(air({ walls: [wall] }));
   let gone = '';
   server.use(
-    http.delete('*/api/items/:id', ({ params }) => {
+    http.delete('*/api/weather/p1/dust-walls/:id', ({ params }) => {
       gone = String(params.id);
       return new HttpResponse(null, { status: 204 });
     }),
   );
   const { unmount } = renderNebula(<VillageWeather mark={village} body={body} />, {
-    permissions: ['persistence.read', 'persistence.delete'],
+    permissions: ['persistence.read', 'weather.dustWall'],
   });
   await userEvent.click(await screen.findByRole('button', { name: 'Call it off' }));
   await userEvent.click(screen.getByRole('button', { name: 'Make it vanish' }));

@@ -43,6 +43,8 @@ export interface EventKind {
   name: Text;
   /** Known days ahead; the others are known when they come. */
   foreseen: boolean;
+  /** How people plan one, told by the simulator; null when it does not say. */
+  plan: ToldKind['plan'];
 }
 
 /** Something a village lives through; moments in seconds since 1970. */
@@ -56,14 +58,17 @@ export interface Happening {
   to: number | null;
   /** What it bears on, such as the machine that broke down. */
   subject: Text | null;
+  /** The plan it comes from, to call it off by. */
+  planned: string | null;
 }
 
 /** Walls of dust come from the weather, not from the simulator. */
-const WALL: EventKind = {
+export const WALL: EventKind = {
   id: 'dust_wall',
   family: 'nature',
   name: { en: 'Dust wall', fr: 'Mur de poussière' },
   foreseen: false,
+  plan: null,
 };
 
 const kindOf = ({ family, ...kind }: ToldKind): EventKind => ({
@@ -93,20 +98,27 @@ export function happenings(
   const villages = new Map(marks.filter((m) => m.kind === 'village').map((m) => [m.id, m]));
   const kinds = new Map(told?.kinds.map((kind) => [kind.id, kindOf(kind)]));
   const events: Happening[] = [];
-  for (const { id, kind: kindId, villageId, subject, villageHour: hour, ...when } of told?.events ??
-    []) {
+  for (const {
+    id,
+    kind: kindId,
+    villageId,
+    subject,
+    planned,
+    villageHour: hour,
+    ...when
+  } of told?.events ?? []) {
     const [village, kind] = [villages.get(villageId), kinds.get(kindId)];
     if (!village || !kind) continue;
     const from = hour ? villageHour(hour.at, when.from, village.at, clock) : when.from;
     const to = hour ? from + (hour.lasts / 24) * clock.day : when.to;
     if (to === null || to > now)
-      events.push({ id, kind, villageId, village: village.name ?? '', from, to, subject });
+      events.push({ id, kind, villageId, village: village.name ?? '', from, to, subject, planned });
   }
   for (const wall of walls)
     for (const { id: villageId, name, at } of villages.values()) {
       const seconds = wallReaches(wall, wall.origin, at, radius, now);
       if (seconds === null || now + seconds > wall.diesAt || wall.diesAt <= now) continue;
-      const reaches = { from: now + seconds, to: wall.diesAt, subject: null };
+      const reaches = { from: now + seconds, to: wall.diesAt, subject: null, planned: null };
       const id = `${wall.id}/${villageId}`;
       events.push({ id, kind: WALL, villageId, village: name ?? '', ...reaches });
     }
@@ -162,4 +174,43 @@ export function spread(
     for (let i = first; i <= last; i++) counts[i] = (counts[i] ?? 0) + 1;
   }
   return counts;
+}
+
+/** Hours from the soonest one may choose, for what has no hour of its own. */
+const LATER_H = [0, 6, 12, 24, 48, 72, 168] as const;
+const OPENINGS = 6;
+
+/**
+ * The moments an event of a kind may be planned at in a village, the first first: never sooner than
+ * the game is told, and apart from the others of its kind, as the simulator will check. `others`:
+ * the events of that village, known until `until`.
+ */
+export function openings(
+  { id, plan }: EventKind,
+  others: readonly Happening[],
+  place: V,
+  clock: Clock,
+  now: number,
+  until: number,
+): number[] {
+  if (!plan) return [];
+  const soonest = now + plan.ahead;
+  const last = Math.min(until, now + plan.farthest);
+  const same = others.filter((e) => e.kind.id === id);
+  const free = (at: number) =>
+    same.every(
+      ({ from, to }) =>
+        to !== null && (at >= Math.max(from, to) + plan.apart || at + plan.apart <= from),
+    );
+  const candidates: number[] = [];
+  if (plan.villageHour === null) {
+    candidates.push(...LATER_H.map((hours) => soonest + hours * 3600));
+  } else {
+    let at = villageHour(plan.villageHour, soonest, place, clock);
+    if (at < soonest) at += clock.day;
+    // Days are not all as long: each hour is looked for again on its own day.
+    for (; at <= last; at += clock.day)
+      candidates.push(Math.ceil(villageHour(plan.villageHour, at, place, clock)));
+  }
+  return candidates.filter((at) => at >= soonest && at <= last && free(at)).slice(0, OPENINGS);
 }

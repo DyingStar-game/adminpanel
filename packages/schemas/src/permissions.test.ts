@@ -20,6 +20,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
         Permission.persistenceCheck,
         Permission.persistenceWrite,
         Permission.persistenceDelete,
+        Permission.weatherDustWall,
       ]);
     }
   });
@@ -43,6 +44,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.simulationView,
       Permission.npcView,
       Permission.npcModerate,
+      Permission.eventsView,
     ]);
     expect(permissionsOf(['admin'])).toEqual([
       Permission.socialModerate,
@@ -57,6 +59,9 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.npcManage,
       Permission.lawWrite,
       Permission.lawEnforce,
+      Permission.eventsView,
+      Permission.eventsPlan,
+      Permission.weatherDustWall,
     ]);
     expect(permissionsOf(['supervisor'])).toEqual([
       Permission.socialModerate,
@@ -72,12 +77,21 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.npcManage,
       Permission.lawWrite,
       Permission.lawEnforce,
+      Permission.eventsView,
+      Permission.eventsPlan,
+      Permission.weatherDustWall,
     ]);
   });
 
   it("mirrors law's Admin API: narrators write, leads put in force (ADR 0034)", () => {
-    expect(permissionsOf(['narrator'])).toEqual([Permission.lawWrite]);
-    expect(permissionsOf(['narration_lead'])).toEqual([Permission.lawWrite, Permission.lawEnforce]);
+    // Beside the laws, the events of the villages and the walls of dust (ADR 0035).
+    const events = [Permission.eventsView, Permission.eventsPlan, Permission.weatherDustWall];
+    expect(permissionsOf(['narrator'])).toEqual([Permission.lawWrite, ...events]);
+    expect(permissionsOf(['narration_lead'])).toEqual([
+      Permission.lawWrite,
+      Permission.lawEnforce,
+      ...events,
+    ]);
   });
 
   it("mirrors universesimulator's Admin API: reads moderator+, writes admin+ (ADR 0025)", () => {
