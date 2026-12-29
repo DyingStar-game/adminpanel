@@ -12,7 +12,7 @@ it('draws every shape within a metre, its faces looking outwards', () => {
       const normal = [at(3), at(4), at(5)];
       expect(Math.max(...middle.map(Math.abs)), shape).toBeLessThanOrEqual(0.5001);
       expect(Math.hypot(...normal), shape).toBeCloseTo(1);
-      // A person has a neck, the only hollow of them all.
+      // A person is made of several blocks.
       if (shape === 'person') continue;
       // Around their own middle these shapes are convex: outwards is away from it.
       const out = middle.reduce(

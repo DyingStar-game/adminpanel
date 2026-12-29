@@ -58,3 +58,15 @@ it('puts someone the game has there where it has them, in the colour of their si
   const elsewhere = { at: [0, 1, 0] as [number, number, number], color: '#ff0000' };
   expect(named(town, 6e6, [elsewhere], 0.2)).toHaveLength(0);
 });
+
+it('has them look where they walk', () => {
+  const [now, later] = [0, 0.5].map((t) => peopleOf(town, 250, t, 0.2)) as [
+    Float32Array,
+    Float32Array,
+  ];
+  // The first, unless a corner was turned: their basis' z column is the way they went.
+  const step = [9, 11].map((k) => (later[k] ?? 0) - (now[k] ?? 0));
+  const looks = [6, 8].map((k) => now[k] ?? 0);
+  const along = (step[0] ?? 0) * (looks[0] ?? 0) + (step[1] ?? 0) * (looks[1] ?? 0);
+  expect(along).toBeGreaterThan(0);
+});

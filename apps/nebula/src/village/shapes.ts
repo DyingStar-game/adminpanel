@@ -51,14 +51,30 @@ const ROCK = [
   [0.26, 0.36],
   [0.5, 0.14],
 ] as const;
-/** A pawn: shoulders, a neck, a head. */
+/**
+ * Someone, looking to +z, as six blocks: their middle, then their size. The shader dresses them by
+ * height and swings what hangs from hips and shoulders (`townPainter.ts`).
+ */
 const PERSON = [
-  [-0.5, 0.3],
-  [0.08, 0.5],
-  [0.2, 0.2],
-  [0.34, 0.33],
-  [0.5, 0.1],
+  [-0.15, -0.27, 0, 0.24, 0.46, 0.3],
+  [0.15, -0.27, 0, 0.24, 0.46, 0.3],
+  [0, 0.14, 0, 0.62, 0.36, 0.38],
+  [-0.41, 0.12, 0, 0.17, 0.38, 0.24],
+  [0.41, 0.12, 0, 0.17, 0.38, 0.24],
+  [0, 0.42, 0, 0.42, 0.16, 0.42],
 ] as const;
+
+function person(): Float32Array {
+  const block = cornersOf('box');
+  const out: number[] = [];
+  for (const [x, y, z, width, height, depth] of PERSON) {
+    for (let i = 0; i < block.length; i += CORNER_FLOATS) {
+      const [a = 0, b = 0, c = 0, ...facing] = block.subarray(i, i + CORNER_FLOATS);
+      out.push(x + a * width, y + b * height, z + c * depth, ...facing);
+    }
+  }
+  return new Float32Array(out);
+}
 
 /** A round thing from its rings; `uneven` says how far a corner leaves its ring. */
 function turned(rings: readonly (readonly [number, number])[], sides: number, uneven = 0) {
@@ -97,7 +113,7 @@ export function cornersOf(shape: Shape): Float32Array {
     [-0.5, -0.5],
   ] as const;
   if (shape === 'rock') return turned(ROCK, 7, 0.3);
-  if (shape === 'person') return turned(PERSON, 8);
+  if (shape === 'person') return person();
   if (shape === 'box') return new Float32Array(raised(square, 1));
   if (shape === 'cylinder') return new Float32Array(raised(circle, 1));
   if (shape === 'cone') return new Float32Array(raised(circle, 0));

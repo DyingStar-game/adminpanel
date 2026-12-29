@@ -14,7 +14,7 @@ uniform vec3 origin, axisX, axisY, axisZ;
 vec4 seen(vec3 p) { return vec4(origin + axisX * p.x + axisY * p.y + axisZ * p.z, 1.0); }`;
 
 const SOLID_VERTEX = `#version 300 es
-layout(location = 0) in vec3 corner;
+layout(location = 0) in vec3 corner0;
 layout(location = 1) in vec3 facing;
 layout(location = 2) in vec3 baseX;
 layout(location = 3) in vec3 baseY;
@@ -24,11 +24,20 @@ layout(location = 6) in vec4 tone;
 uniform vec3 sun;
 uniform bool shadow;
 uniform float least;
+uniform bool person;
 out vec3 at, normal, spot;
 flat out vec3 size;
 out vec4 color;
 ${VIEW}
+/** Steps in a metre: legs and arms follow the ground covered, so nobody slides. */
+const float STRIDE = 4.2;
 void main() {
+  vec3 corner = corner0;
+  if (person) {
+    float swing = sin(dot(middle, normalize(baseZ)) * STRIDE) * sign(corner.x);
+    if (abs(corner.x) > 0.31) corner.z -= swing * max(0.0, 0.31 - corner.y) * 0.9;
+    else if (corner.y < -0.04) corner.z += swing * (-0.04 - corner.y) * 1.1;
+  }
   // From far, a rock keeps a size one can see.
   float grown = max(1.0, least / length(baseX));
   at = middle + (baseX * corner.x + baseY * corner.y + baseZ * corner.z) * grown;
@@ -52,6 +61,7 @@ in vec4 color;
 uniform vec3 sun;
 uniform bool shadow;
 uniform float day, windows, glow, cut;
+uniform bool person;
 uniform vec3 eye;
 out vec4 pixel;
 float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -65,7 +75,14 @@ void main() {
   float lamp = max(dot(n, normalize(vec3(-0.45, 0.8, 0.4))), 0.0);
   float light = 0.34 + 0.24 * lamp + day * (0.12 + 0.6 * max(dot(n, sun), 0.0));
   light *= 0.72 + 0.28 * smoothstep(0.0, 4.0, at.y);
-  vec3 paint = pow(color.rgb, vec3(1.15)) * vec3(1.05, 1.0, 0.93);
+  vec3 dress = color.rgb;
+  if (person) {
+    // A coat of their colour, dark trousers, a face.
+    float height = spot.y / size.y;
+    if (height > 0.33) dress = vec3(0.86, 0.68, 0.55);
+    else if (height < -0.03) dress = color.rgb * 0.38;
+  }
+  vec3 paint = pow(dress, vec3(1.15)) * vec3(1.05, 1.0, 0.93);
   // What one looks for stays bright at night.
   vec3 seen = paint * mix(light, 1.0, glow);
   // The walls end in a bright line where they are cut.
@@ -138,7 +155,7 @@ const LAMPS = 0.45;
 /** Small things among large ones: their least size on the screen, how bright they stay. */
 const STANDS_OUT: Partial<Record<Shape, { pixels: number; glow: number }>> = {
   rock: { pixels: 9, glow: 0.8 },
-  person: { pixels: 0, glow: 0.75 },
+  person: { pixels: 0, glow: 0.65 },
 };
 /** Closer than this, walls have windows (metres per pixel). */
 const WINDOWS_FROM = 0.9;
@@ -295,6 +312,7 @@ export class TownPainter {
       const { pixels = 0, glow = lamps } = STANDS_OUT[shape] ?? {};
       gl.uniform1f(at('least'), pixels * metresPerPixel);
       gl.uniform1f(at('glow'), glow);
+      gl.uniform1i(at('person'), shape === 'person' ? 1 : 0);
       gl.uniform1f(at('cut'), shape === 'person' ? cut + OVER_CUT : cut);
       gl.bindVertexArray(array);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, count);

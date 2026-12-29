@@ -13,6 +13,19 @@ const COATS = [
   [0.86, 0.86, 0.86],
 ] as const;
 
+/** The basis of someone this large, looking to `x`, `z`. */
+const facing = (width: number, height: number, x: number, z: number) => [
+  z * width,
+  0,
+  -x * width,
+  0,
+  height,
+  0,
+  x * width,
+  0,
+  z * width,
+];
+
 /**
  * People along the streets of a town, as solids. The population is the simulation's; each one's
  * place is a drawing. Nobody when the town has no street to walk.
@@ -43,10 +56,11 @@ export function peopleOf(
     let along = luck('street') * total;
     const street = streets.find((s) => (along -= s.length) < 0) ?? streets[0];
     if (!street) break;
-    // There and back again.
+    // There and back again, looking where they go.
     const lap =
       (luck('start') * 2 * street.length + seconds * PACE * (0.7 + 0.6 * luck('pace'))) %
       (2 * street.length);
+    const way = lap < street.length ? 1 : -1;
     const at = lap < street.length ? lap : 2 * street.length - lap;
     const next = Math.max(
       1,
@@ -63,7 +77,14 @@ export function peopleOf(
     const [x, z] = [a[0] + dx * t - (dz / size) * side, a[1] + dz * t + (dx / size) * side];
     const coat = COATS[Math.floor(luck('coat') * COATS.length)] ?? COATS[0];
     out.set(
-      [width, 0, 0, 0, height, 0, 0, 0, width, x, height / 2, z, ...coat, 1],
+      [
+        ...facing(width, height, way * (dx / size), way * (dz / size)),
+        x,
+        height / 2,
+        z,
+        ...coat,
+        1,
+      ],
       i * SOLID_FLOATS,
     );
   }
@@ -98,7 +119,7 @@ export function named(
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
       if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
       const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
-      return [width, 0, 0, 0, height, 0, 0, 0, width, x, up + height / 2, z, ...coat, 1];
+      return [...facing(width, height, 0, 1), x, up + height / 2, z, ...coat, 1];
     }),
   );
 }
