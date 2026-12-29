@@ -1,5 +1,7 @@
+import { HistoryIcon } from 'lucide-react';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
+import { PAST_PERIODS } from '~/lib/past';
 import { subjectOf } from '~/lib/subjects';
 import { useView } from '~/stores/view';
 import { DockIcon } from './DockIcon';
@@ -13,15 +15,26 @@ export function DockTools({ bodyId }: { bodyId: string }) {
   const access = useAccess();
   const subject = subjectOf(useView((s) => s.subject));
   const tools = subject.tools.filter(access);
-  const layers = (subject.layers ?? []).filter(access);
-  if (tools.length === 0 && layers.length === 0) return null;
+  const { moment, goBack } = useView();
+  const layers = (subject.layers ?? []).filter((l) => access(l) && !(moment && l.live));
+  const past = subject.past && access(subject);
+  if (tools.length === 0 && layers.length === 0 && !past) return null;
   return (
     <Panel
       aria-label={n('subjects.tools', { subject: n(`subjects.${subject.id}`) })}
       className="relative flex items-center gap-0.5 p-1"
     >
       <LayerPicker layers={layers} />
-      {layers.length > 0 && tools.length > 0 && (
+      {past && (
+        <DockIcon icon={HistoryIcon} label={n('past.goBack')} active={!!moment}>
+          <button
+            type="button"
+            aria-pressed={!!moment}
+            onClick={() => goBack(moment ? null : { days: PAST_PERIODS[1], frame: null })}
+          />
+        </DockIcon>
+      )}
+      {(past || layers.length > 0) && tools.length > 0 && (
         <span aria-hidden className="mx-1 h-6 w-px bg-line-strong" />
       )}
       {tools.map(({ icon, label, ...tool }) => (

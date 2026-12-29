@@ -84,13 +84,6 @@ export function curvesOf(forecast: Forecast): Curve[] {
 export const valueOf = (point: ForecastPoint, curve: Curve): number =>
   curve.kind === 'stock' ? (point.stocks[curve.index] ?? 0) : point[curve.kind];
 
-/** The point nearest to an hour (they are evenly spread, but for the last). */
-export const pointAt = (points: ForecastPoint[], hour: number): ForecastPoint | undefined =>
-  points.reduce<ForecastPoint | undefined>(
-    (best, p) => (!best || Math.abs(p.hour - hour) < Math.abs(best.hour - hour) ? p : best),
-    undefined,
-  );
-
 export type Outlook =
   | { kind: 'runsOut'; resourceId: string; hour: number; activity: number }
   | { kind: 'hardship'; share: number }

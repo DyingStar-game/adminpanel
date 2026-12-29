@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zVillageLever } from '@dyingstar-admin/contracts/universesimulator';
 import { forecast, forecastPoint as point } from '~/test/fixtures';
-import { changed, curvesOf, deliveryScale, LEVERS, outlook, pointAt, valueOf } from './forecast';
+import { changed, curvesOf, deliveryScale, LEVERS, outlook } from './forecast';
 
 const burning = [{ resourceId: 'ingot', ratePerHour: -500, available: 1000, capacity: null }];
 
@@ -58,11 +58,5 @@ describe('what a forecast says', () => {
       kind: 'hardship',
       share: 0.3,
     });
-  });
-
-  it('reads the point nearest to an hour', () => {
-    const at = pointAt([point(0), point(4, { fund: 7 }), point(6)], 4.4);
-    expect(at && valueOf(at, { kind: 'fund' })).toBe(7);
-    expect(pointAt([], 1)).toBeUndefined();
   });
 });

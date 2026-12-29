@@ -1,21 +1,30 @@
 import { cn } from '@/lib/cn';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
+import type { Network } from '~/lib/marks';
 import { SUBJECTS } from '~/lib/subjects';
 import { useView } from '~/stores/view';
 import { DockTools } from './DockTools';
 import { Panel } from './Panel';
+import { TimeBar } from './TimeBar';
 
 /**
  * The subjects, one at a time, and over them what the chosen one offers, as in a management game.
  * A subject shows only if the account may read it, or a tool of it.
  */
-export function SubjectDock({ bodyId }: { bodyId: string }) {
+export function SubjectDock({
+  bodyId,
+  network,
+}: {
+  bodyId: string;
+  network?: Network | undefined;
+}) {
   const { n } = useNebulaText();
   const access = useAccess();
-  const { subject, setSubject } = useView();
+  const { subject, setSubject, moment } = useView();
   return (
     <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 *:pointer-events-auto">
+      {moment && <TimeBar moment={moment} network={network} />}
       <DockTools bodyId={bodyId} />
       <Panel aria-label={n('subjects.label')} className="relative flex gap-0.5 p-1">
         {SUBJECTS.filter((s) => access(s) || s.tools.some(access)).map(({ id, icon: Icon }) => (

@@ -16,6 +16,7 @@ import type {
   Simulation,
   StockHistory,
   TickReport,
+  Past,
   Road,
   TravelRoute,
   Village,
@@ -688,6 +689,31 @@ export function villageStocksOf(data: UniversesimulatorDataset): Map<string, Vil
  * `history::stock_history`: one snapshot per hour over the last day, around today's level, of a
  * village (its warehouses summed) or of one warehouse; the village's policy for a village.
  */
+/** The last day of the villages, hour by hour, from the same rule as one stock's history. */
+function pastOf(data: UniversesimulatorDataset, only: string | null, now: number): Past {
+  const history = (village: string, resourceId: string) =>
+    stockHistoryOf(data, { village }, resourceId, now - 24 * HOUR, now).points;
+  const times = Array.from({ length: 24 }, (_, i) => new Date(now - (23 - i) * HOUR).toISOString());
+  return {
+    stepMinutes: 60,
+    times,
+    villages: data.villages
+      .filter((v) => !only || v.id === only)
+      .map((v) => {
+        const depots = data.warehouses.filter((w) => w.villageId === v.id).map((w) => w.id);
+        const held = data.levels.filter((l) => depots.includes(l.warehouseId));
+        return {
+          villageId: v.id,
+          population: times.map(() => v.population),
+          stocks: [...new Set(held.map((l) => l.resourceId))].map((resourceId) => ({
+            resourceId,
+            available: history(v.id, resourceId).map((p) => p.quantity - p.held),
+          })),
+        };
+      }),
+  };
+}
+
 function stockHistoryOf(
   data: UniversesimulatorDataset,
   target: { village?: string | null; warehouse?: string | null },
@@ -890,6 +916,11 @@ export function createUniversesimulatorMock(
         activeMissions: published.length,
         alerts,
       });
+    }),
+    http.get(`${admin}/past`, ({ request }) => {
+      seen(request);
+      const village = new URL(request.url).searchParams.get('village');
+      return HttpResponse.json(pastOf(data, village, Date.now()));
     }),
     http.get(`${admin}/roads`, ({ request }) => {
       seen(request);

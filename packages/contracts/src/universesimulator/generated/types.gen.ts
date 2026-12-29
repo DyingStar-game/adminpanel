@@ -238,6 +238,33 @@ export type Road = {
   line: Array<number>;
 };
 
+export type Past = {
+  stepMinutes: number;
+  /**
+   * Oldest first, from the first thing written down; empty when there is none
+   */
+  times: Array<string>;
+  villages: Array<PastVillage>;
+};
+
+/**
+ * One value for each instant; null when nothing was written down around it
+ */
+export type PastVillage = {
+  villageId: Uuid;
+  /**
+   * The count of the instant's day
+   */
+  population: Array<number | null>;
+  stocks: Array<{
+    resourceId: Uuid;
+    /**
+     * Quantity less what was held for deliveries, over its active warehouses
+     */
+    available: Array<number | null>;
+  }>;
+};
+
 export type TravelRouteInput = {
   fromVillageId: Uuid;
   toVillageId: Uuid;
@@ -1808,6 +1835,35 @@ export type GetRoadsResponses = {
 };
 
 export type GetRoadsResponse = GetRoadsResponses[keyof GetRoadsResponses];
+
+export type GetPastData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Federation id (default the first one)
+     */
+    federation?: string;
+    /**
+     * That one only
+     */
+    village?: Uuid;
+    /**
+     * No further than the history kept (`SIM_HISTORY_DAYS`)
+     */
+    days?: number;
+  };
+  url: '/api/admin/past';
+};
+
+export type GetPastResponses = {
+  /**
+   * The past
+   */
+  200: Past;
+};
+
+export type GetPastResponse = GetPastResponses[keyof GetPastResponses];
 
 export type GetStockHistoryData = {
   body?: never;

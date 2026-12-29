@@ -1,3 +1,4 @@
+import { formatQuantity } from '@/lib/simulation';
 import type { NebulaText } from '~/i18n';
 
 /** "3 min ago", in the viewer's language. */
@@ -36,3 +37,22 @@ export const formatMass = (kilos: number, locale: string) =>
   kilos >= 1000
     ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: kilos < 10_000 ? 1 : 0 }).format(kilos / 1000)} t`
     : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(kilos)} kg`;
+
+/** A length of time one reads at a glance: hours, then days. */
+export function hoursText(n: NebulaText, hours: number, locale: string): string {
+  const [unit, value] =
+    hours < 48
+      ? (['hours', Math.round(hours)] as const)
+      : (['days', Math.round(hours / 2.4) / 10] as const);
+  return n(`forecast.units.${unit}`, { value: formatQuantity(value, locale) });
+}
+
+/** "Tue 29 Dec, 14:00", in the viewer's language and time. */
+export const momentText = (iso: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));

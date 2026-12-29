@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { forecastPoint as point } from '~/test/fixtures';
-import { ForecastChart } from './ForecastChart';
+import { TimeChart } from './TimeChart';
 
 const end = point(24, { fund: 2000 });
 const better = point(24, { fund: 5000 });
@@ -17,22 +17,12 @@ const props = {
 
 it('says the figure read, and what it would have been', () => {
   const { rerender, container } = render(
-    <ForecastChart
-      {...props}
-      current={current}
-      tried={null}
-      read={{ current: end, tried: null }}
-    />,
+    <TimeChart {...props} current={current} tried={null} read={{ current: end, tried: null }} />,
   );
   expect(screen.getByRole('img', { name: 'Fund: 2000' })).toBeInTheDocument();
   expect(container.querySelectorAll('path')).toHaveLength(1);
   rerender(
-    <ForecastChart
-      {...props}
-      current={current}
-      tried={tried}
-      read={{ current: end, tried: better }}
-    />,
+    <TimeChart {...props} current={current} tried={tried} read={{ current: end, tried: better }} />,
   );
   expect(screen.getByRole('img', { name: 'Fund: 2000 → 5000' })).toBeInTheDocument();
   expect(container.querySelectorAll('path')).toHaveLength(2);
@@ -41,7 +31,7 @@ it('says the figure read, and what it would have been', () => {
 it('gives the hour under the pointer, and lets it go', () => {
   const onHour = vi.fn();
   render(
-    <ForecastChart
+    <TimeChart
       {...props}
       onHour={onHour}
       current={current}

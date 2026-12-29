@@ -6,9 +6,10 @@ import { useLiveInterval } from '@/hooks/useLive';
 import { useSimulationDashboard, useSimulationNetwork } from '@/hooks/useSimulation';
 import { apiGet } from '@/lib/api';
 import { toBody, type Body } from '~/lib/bodies';
-import { buildMarks, type NpcStates } from '~/lib/marks';
+import { buildMarks, isPlace, type NpcStates } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { useAccess } from './useAccess';
+import { useNetworkThen } from './usePast';
 import { usePolitics } from './usePolitics';
 import { useRoads } from './useRoads';
 
@@ -92,20 +93,27 @@ export function useWorld(bodyId: string | null) {
   });
   const simulated = access({ service: 'universesimulator', permission: 'simulation.view' });
   const readsNetwork = useSimulationNetwork(undefined, simulated);
-  const network = readsNetwork.data;
+  const now = readsNetwork.data;
+  const then = useNetworkThen(now);
+  const network = then?.network ?? now;
   // Only the body the villages are on has roads between them.
   const home = useSimulatedBody();
   const ways = useRoads(simulated && !!bodyId && bodyId === home);
   const states = useNpcStates();
-  const politics = usePolitics(network);
+  const politics = usePolitics(now);
   const points = map.data?.body.object_uuid === bodyId ? map.data : undefined;
-  const marks = useMemo(
-    () => buildMarks(points, network, states, resource),
-    [points, network, states, resource],
-  );
+  const marks = useMemo(() => {
+    const all = buildMarks(points, network, states, resource);
+    // Where things that move were is not written down: only places are shown in the past.
+    return then ? all.filter(isPlace) : all;
+  }, [points, network, then, states, resource]);
   return {
     marks,
     network,
+    /** The network of the present, whatever the instant looked at. */
+    now,
+    /** The instant looked at, when one went back in time. */
+    then: then?.time ?? null,
     ways,
     states,
     ...politics,

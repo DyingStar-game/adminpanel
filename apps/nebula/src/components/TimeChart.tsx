@@ -1,14 +1,19 @@
 import type { PointerEvent } from 'react';
 import { lineChartGeometry } from '@/lib/simulation';
-import type { ForecastPoint } from '~/lib/forecast';
 
 const BOX = { width: 252, height: 48, padding: { left: 2, right: 6, top: 6, bottom: 4 } };
 
-interface ForecastChartProps {
+/** Hours from now: past ones are negative. */
+interface Timed {
+  hour: number;
+}
+
+interface TimeChartProps<P extends Timed> {
   title: string;
-  current: ForecastPoint[];
-  tried: ForecastPoint[] | null;
-  value: (point: ForecastPoint) => number;
+  current: P[];
+  /** A second line, set against the first. */
+  tried?: P[] | null;
+  value: (point: P) => number;
   format: (value: number) => string;
   /** Values the scale always holds, such as 0 and 1 for a share. */
   bounds?: number[];
@@ -16,24 +21,24 @@ interface ForecastChartProps {
   hour: number | null;
   onHour: (hour: number | null) => void;
   /** The point read, on each line. */
-  read: { current: ForecastPoint; tried: ForecastPoint | null };
+  read: { current: P; tried?: P | null };
 }
 
-/** One figure over the days to come: today's settings in grey, those tried in colour. */
-export function ForecastChart({
+/** One figure over time; with a second line, the first goes grey. */
+export function TimeChart<P extends Timed>({
   title,
   current,
-  tried,
+  tried = null,
   value,
   format,
   bounds = [],
   hour,
   onHour,
   read,
-}: ForecastChartProps) {
-  const series = (points: ForecastPoint[]) => points.map((p) => ({ t: p.hour, v: value(p) }));
+}: TimeChartProps<P>) {
+  const series = (points: P[]) => points.map((p) => ({ t: p.hour, v: value(p) }));
   // Both lines on one scale: the other line's values are its references.
-  const scale = (points: ForecastPoint[], other: ForecastPoint[]) =>
+  const scale = (points: P[], other: P[]) =>
     lineChartGeometry(series(points), [...bounds, ...other.map(value)], BOX);
   const now = scale(current, tried ?? []);
   const then = tried && scale(tried, current);
@@ -45,7 +50,7 @@ export function ForecastChart({
     onHour(now.tMin + Math.min(1, Math.max(0, share)) * (now.tMax - now.tMin));
   };
   const before = format(value(read.current));
-  const after = read.tried && format(value(read.tried));
+  const after = read.tried ? format(value(read.tried)) : null;
   return (
     <figure className="flex flex-col gap-1">
       <figcaption className="flex items-baseline justify-between gap-2 text-sm">

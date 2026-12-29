@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ids, simulationIds as sim } from '@dyingstar-admin/testing';
+import { zGetPastResponse } from '@dyingstar-admin/contracts/universesimulator';
 import { BodyMapResponseSchema, SimulationNetworkExtrasSchema } from '@dyingstar-admin/schemas';
 import { fakeProvider, ORIGIN, setup, signIn, tokens } from '../test/auth';
 import { buildApp } from '../test/harness';
@@ -48,6 +49,17 @@ describe('universesimulator routes (ADR 0025)', () => {
     const way = { routeId: sim.m0002, metres: 21_500, line: [24.6, 39.5, 24.7, 39.6] };
     universesimulator.data.roads = [way];
     expect(await roads()).toEqual({ ways: [way] });
+  });
+
+  it('gives the last days of every village, or of one', async () => {
+    const { request } = buildApp();
+    const past = async (query: string) =>
+      zGetPastResponse.parse(await (await request(`/api/simulation/past?${query}`)).json());
+    const all = await past('days=1');
+    expect(all.villages.length).toBeGreaterThan(1);
+    expect(all.villages[0]?.population).toHaveLength(all.times.length);
+    expect((await past(`days=1&village=${sim.m0002}`)).villages).toHaveLength(1);
+    expect((await request('/api/simulation/past?days=0')).status).toBe(400);
   });
 
   it('reads the Admin views, villages being the nodes', async () => {

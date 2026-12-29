@@ -27,6 +27,9 @@ export const MARK_KINDS = [
 ] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
 
+const MOVING: readonly MarkKind[] = ['npc', 'player', 'vehicle', 'herd', 'storm'];
+export const isPlace = ({ kind }: Mark) => !MOVING.includes(kind);
+
 export interface Mark {
   id: string;
   kind: MarkKind;

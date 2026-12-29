@@ -81,6 +81,8 @@ export interface Layer extends Access {
   id: LayerId;
   label: NebulaKey;
   icon: LucideIcon;
+  /** Nothing of it is written down: it has no past. */
+  live?: true;
 }
 
 export interface Subject extends Access {
@@ -91,6 +93,8 @@ export interface Subject extends Access {
   routes: 'plain' | 'strong' | null;
   tools: readonly Tool[];
   layers?: readonly Layer[];
+  /** One may go back in time over it. */
+  past?: true;
   /** The layer it opens with; none unless said. */
   layer?: LayerId;
 }
@@ -162,9 +166,10 @@ export const SUBJECTS: readonly Subject[] = [
     ...simulation,
     marks: ['village', 'depot', 'mine', 'vehicle', 'rock'],
     routes: 'strong',
+    past: true,
     layers: [
       { ...simulation, id: 'shortage', label: 'heat.shortage', icon: PackageXIcon },
-      { ...simulation, id: 'transport', label: 'heat.transport', icon: TruckIcon },
+      { ...simulation, id: 'transport', label: 'heat.transport', icon: TruckIcon, live: true },
     ],
     tools: [
       {

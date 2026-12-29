@@ -10,9 +10,11 @@ import { formatQuantity } from '@/lib/simulation';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { compareHealth, needHealth, type Mark } from '~/lib/marks';
+import { momentText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
 import { ForecastSheet } from './ForecastSheet';
+import { PastSheet } from './PastSheet';
 import { Sheet } from './Sheet';
 import { StockGauge } from './StockGauge';
 
@@ -40,7 +42,7 @@ export function VillageSheet({
   const resources = useResources(!!village);
   const [adjusting, setAdjusting] = useState<VillageStock | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const [foreseeing, setForeseeing] = useState(false);
+  const [over, setOver] = useState<'past' | 'future' | null>(null);
   const title = mark.name ?? n('kinds.village');
   const governed = (
     <PowerChain
@@ -68,7 +70,11 @@ export function VillageSheet({
       </Sheet>
     );
   }
-  if (foreseeing) return <ForecastSheet village={village} onBack={() => setForeseeing(false)} />;
+  const back = () => setOver(null);
+  if (over === 'future') return <ForecastSheet village={village} onBack={back} />;
+  // Its curves are read against what it needs today.
+  const today = world.now?.villages.find((v) => v.id === village.id);
+  if (over === 'past') return <PastSheet village={today ?? village} onBack={back} />;
   const resource = (id: string) =>
     resources.find((r) => r.id === id) ?? { id, name: id, label: id, unit: '' };
   const stocks = [...village.stocks].sort((a, b) => compareHealth(needHealth(a), needHealth(b)));
@@ -77,16 +83,18 @@ export function VillageSheet({
       .filter((s) => needHealth(s) === health)
       .map((s) => resource(s.resourceId).label)
       .join(', ');
-  const sentence = short('empty')
+  const state = short('empty')
     ? n('village.empty', { resources: short('empty') })
     : short('below')
       ? n('village.below', { resources: short('below') })
-      : n('village.allGood');
+      : n(stocks.length || !world.then ? 'village.allGood' : 'past.nothing');
+  const sentence = world.then ? `${momentText(world.then, locale)}. ${state}` : state;
   const routes = (world.network?.routes ?? []).filter(
     (r) => r.active && (r.fromVillageId === village.id || r.toVillageId === village.id),
   );
   const incoming = (world.network?.activeLegs ?? []).filter((l) => l.toVillageId === village.id);
-  const manages = can('simulation.manage');
+  // Nothing is changed from the past.
+  const manages = can('simulation.manage') && !world.then;
   const names = new Map(world.network?.villages.map((v) => [v.id, v.name]));
   return (
     <>
@@ -95,14 +103,20 @@ export function VillageSheet({
         title={title}
         sentence={sentence}
         figures={[
-          { value: formatQuantity(village.population, locale), label: n('village.people') },
+          // Not counted yet, back then: left out rather than said to be nobody.
+          ...(village.population || !world.then
+            ? [{ value: formatQuantity(village.population, locale), label: n('village.people') }]
+            : []),
           { value: routes.length, label: n('village.routes') },
-          { value: incoming.length, label: n('village.incoming') },
+          ...(world.then ? [] : [{ value: incoming.length, label: n('village.incoming') }]),
         ]}
         actions={
           <>
-            <Button size="sm" onClick={() => setForeseeing(true)}>
+            <Button size="sm" onClick={() => setOver('future')}>
               {n('village.foresee')}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setOver('past')}>
+              {n('past.title')}
             </Button>
             <Button size="sm" variant="outline" asChild>
               <Link to="/simulation" search={{ tab: 'network', village: village.id }}>
@@ -120,7 +134,11 @@ export function VillageSheet({
       >
         <section className="flex flex-col gap-4">
           <h3 className="text-sm font-medium">{n('village.stocks')}</h3>
-          {stocks.length === 0 && <p className="text-sm text-fg-3">{n('village.noStock')}</p>}
+          {stocks.length === 0 && (
+            <p className="text-sm text-fg-3">
+              {n(world.then ? 'past.nothing' : 'village.noStock')}
+            </p>
+          )}
           {stocks.slice(0, STOCKS).map((stock) => (
             <StockGauge
               key={stock.resourceId}

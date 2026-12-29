@@ -59,7 +59,8 @@ function summary(n: NebulaText, subject: SubjectId, marks: readonly Mark[], worl
   if (subject === 'economy') {
     const short = marks.filter((m) => m.health === 'empty' || m.health === 'below').length;
     const carried = n('summary.trade', { count: world.network?.activeLegs.length ?? 0 });
-    return `${short ? n('summary.villages', { count: short }) : n('summary.villagesOk')}. ${carried}.`;
+    const stocks = `${short ? n('summary.villages', { count: short }) : n('summary.villagesOk')}.`;
+    return world.then ? stocks : `${stocks} ${carried}.`;
   }
   if (subject === 'territory') {
     const powers = n('summary.territory', { count: world.hierarchy.powers.length });

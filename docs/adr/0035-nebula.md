@@ -150,3 +150,15 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **Saving is for this village only**, in two clicks, the changes written out.
 - A new setting is one more entry in `lib/forecast.ts`; a test fails while the simulator's contract
   has one that is missing there.
+
+### The past (2026-12-29)
+
+- **Over the economy one goes back in time**: a bar gives the instant, how many villages were short at
+  each, and plays them. The map, the list and the sheets are drawn from a network put back as it was
+  (`lib/past.ts`): they do not know the past exists, but for what they must not say of it.
+- **Everything comes at once** (the simulator's ADR 0026, at most 96 instants), so moving through time
+  asks nothing.
+- **What was not written down is left out, not guessed**: goods on the road, NPCs, players, why
+  something was missing. Needs are today's, and the bar says so.
+- **Nothing is changed from the past**, and "À traiter" keeps to the present.
+- A village's sheet shows its curves (`PastSheet`), with the chart of the forecasts.

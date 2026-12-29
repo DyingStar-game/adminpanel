@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { MarkKind } from '~/lib/marks';
+import type { Moment } from '~/lib/past';
 import type { PoliticalLevel } from '~/lib/powers';
 import { SUBJECT_IDS, type LayerId, type SubjectId } from '~/lib/subjects';
 
@@ -19,6 +20,8 @@ interface ViewState {
   level: PoliticalLevel | null;
   /** Dots moving on the map (`lib/traffic.ts`). */
   life: boolean;
+  /** Where one went back to in time, over the economy; null in the present. */
+  moment: Moment | null;
   /** An NPC waiting for the place to be sent to: the next place picked is it. */
   sending: { id: string; name: string } | null;
   /** Where the camera should go; taken by the map once. */
@@ -38,6 +41,7 @@ interface ViewState {
   setLayer: (layer: LayerId | null) => void;
   setLevel: (level: PoliticalLevel | null) => void;
   setLife: (life: boolean) => void;
+  goBack: (moment: Moment | null) => void;
   send: (npc: { id: string; name: string } | null) => void;
   arrived: () => void;
 }
@@ -52,14 +56,20 @@ export const useView = create<ViewState>()((set) => ({
   layers: {},
   level: null,
   life: !reducedMotion(),
+  moment: null,
   sending: null,
   target: null,
   enterBody: (bodyId) => set({ bodyId, selection: null }),
-  leaveBody: () => set({ bodyId: null, selection: null, sending: null, target: null }),
-  setSubject: (subject) => set({ subject, selection: null }),
+  leaveBody: () =>
+    set({ bodyId: null, selection: null, moment: null, sending: null, target: null }),
+  setSubject: (subject) => set({ subject, selection: null, moment: null }),
   select: (selection) => set({ selection }),
   goTo: (selection, subject) =>
-    set({ selection, target: { markId: selection.id }, ...(subject ? { subject } : {}) }),
+    set({
+      selection,
+      target: { markId: selection.id },
+      ...(subject ? { subject, moment: null } : {}),
+    }),
   seeAll: () => set({ target: 'everything' }),
   setResource: (resource) => set({ resource }),
   follow: (resource) =>
@@ -67,6 +77,7 @@ export const useView = create<ViewState>()((set) => ({
   setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
   setLevel: (level) => set({ level }),
   setLife: (life) => set({ life }),
+  goBack: (moment) => set({ moment }),
   send: (sending) => set({ sending }),
   arrived: () => set({ target: null }),
 }));

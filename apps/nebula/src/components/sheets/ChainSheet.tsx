@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { formatAutonomy, formatQuantity, HEALTH_COLORS } from '@/lib/simulation';
 import { useResources } from '~/hooks/useResources';
 import type { World } from '~/hooks/useWorld';
-import { useNebulaText } from '~/i18n';
+import { useNebulaText, type NebulaKey } from '~/i18n';
 import { buildChain, buildFlow, STEPS, type Chain, type Shortage, type Step } from '~/lib/chain';
 import { needHealth, type Network } from '~/lib/marks';
 import { useView } from '~/stores/view';
@@ -20,19 +20,18 @@ const ROWS = 50;
 export function ChainSheet({ id, world }: { id: string; world: World }) {
   const sources = useMineralSources();
   const { network } = world;
+  // The causes are found in what is on the road, which is not written down.
+  if (world.then) return <Waiting said="past.noCause" />;
   // Without the mines every cause would be a guess: nothing is said before they are read.
-  if (!network || !sources.data) return <Waiting failed={sources.isError} />;
+  if (!network || !sources.data)
+    return <Waiting said={sources.isError ? 'chain.failed' : undefined} />;
   return <Loaded id={id} network={network} sources={sources.data.items} />;
 }
 
-function Waiting({ failed }: { failed: boolean }) {
+function Waiting({ said }: { said: NebulaKey | undefined }) {
   const { n } = useNebulaText();
   return (
-    <Sheet
-      kind={n('kinds.resource')}
-      title={n('chain.title')}
-      sentence={failed ? n('chain.failed') : '…'}
-    />
+    <Sheet kind={n('kinds.resource')} title={n('chain.title')} sentence={said ? n(said) : '…'} />
   );
 }
 

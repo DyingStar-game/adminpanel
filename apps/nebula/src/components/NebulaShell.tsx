@@ -43,11 +43,12 @@ export function NebulaShell() {
   const { bodies, ready, failed } = useBodies();
   const body = bodies.find((b) => b.id === bodyId);
   const world = useWorld(bodyId);
-  const { attention, total } = useAttention(world.network);
+  const { attention, total } = useAttention(world.now);
   const simulation = useSimulationState(
     access({ service: 'universesimulator', permission: 'simulation.view' }),
   );
-  const running = !simulation.data?.state.paused;
+  // Goods on the road are the present's: nothing moves in the past.
+  const running = !simulation.data?.state.paused && !world.then;
   const [destination, setDestination] = useState<Mark | null>(null);
 
   // The address of the view, to share or to come back to. Written by the router: writing it
@@ -112,8 +113,8 @@ export function NebulaShell() {
         {body && (
           <>
             <SubjectPanel world={world} />
-            <SubjectDock bodyId={body.id} />
-            <LifeLegend running={running} roads={!!world.ways} />
+            <SubjectDock bodyId={body.id} network={world.now} />
+            {!world.then && <LifeLegend running={running} roads={!!world.ways} />}
             {selection && <ThingSheet body={body} world={world} sun={sun} />}
             {sending && (
               <SendNpc

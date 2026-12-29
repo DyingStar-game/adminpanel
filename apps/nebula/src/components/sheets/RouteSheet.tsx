@@ -38,7 +38,7 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
     way && !byRoad && n('route.road', { distance: formatDistance(way.metres, locale) }),
     // Nothing is said of the roads while they are not known.
     !way && world.ways && route.active && n('route.noRoad'),
-    `${n('route.carried', { count: carried })}.`,
+    !world.then && `${n('route.carried', { count: carried })}.`,
   ];
   return (
     <>

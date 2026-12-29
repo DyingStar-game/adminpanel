@@ -12,6 +12,7 @@ import {
   zGetLocalPricesQuery,
   zGetNetworkQuery,
   zGetOrderPath,
+  zGetPastQuery,
   zGetPriceHistoryQuery,
   zGetVillagePath,
   zGetWarehousePath,
@@ -154,6 +155,9 @@ export function universesimulatorRoutes(
         const network = await simulation.network(token(c.var.session), query);
         return c.json({ ...network, ...(await locate(network.villages, body, items)) });
       })
+      .get('/past', validate('query', fromQuery(zGetPastQuery)), async (c) =>
+        c.json(await simulation.past(token(c.var.session), c.req.valid('query'))),
+      )
       .get('/roads', async (c) => c.json(await simulation.roads(token(c.var.session))))
       .get('/villages', validate('query', fromQuery(zListVillagesQuery)), async (c) =>
         c.json(await simulation.villages(token(c.var.session), c.req.valid('query'))),

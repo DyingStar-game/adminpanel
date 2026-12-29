@@ -16,16 +16,18 @@ import {
   NOTHING,
   outlook,
   PERIODS,
-  pointAt,
   valueOf,
   type Curve,
   type Forecast,
   type Lever,
   type Unit,
 } from '~/lib/forecast';
+import { pointAt } from '~/lib/points';
+import { hoursText } from '~/lib/words';
 import { ConfirmButton } from '../ConfirmButton';
-import { ForecastChart } from '../ForecastChart';
+import { TimeChart } from '../TimeChart';
 import { LeverSlider } from '../LeverSlider';
+import { PeriodPicker } from '../PeriodPicker';
 import { Sheet } from './Sheet';
 
 const SHARE = [0, 1];
@@ -59,8 +61,7 @@ export function ForecastSheet({
     unit === 'share'
       ? share(value)
       : n(`forecast.units.${unit}`, { value: formatQuantity(value, locale) });
-  const after = (hours: number) =>
-    hours < 48 ? inUnit('hours')(Math.round(hours)) : inUnit('days')(Math.round(hours / 2.4) / 10);
+  const after = (hours: number) => hoursText(n, hours, locale);
   const formatOf = (curve: Curve) =>
     curve.kind === 'stock'
       ? quantity(curve.resourceId)
@@ -130,19 +131,12 @@ export function ForecastSheet({
             <ArrowLeftIcon aria-hidden />
             {n('forecast.leave')}
           </Button>
-          <div role="group" aria-label={n('forecast.period')} className="flex gap-1">
-            {PERIODS.map((count) => (
-              <Button
-                key={count}
-                size="sm"
-                variant={count === days ? 'secondary' : 'ghost'}
-                aria-pressed={count === days}
-                onClick={() => setDays(count)}
-              >
-                {n('forecast.days', { count })}
-              </Button>
-            ))}
-          </div>
+          <PeriodPicker
+            label={n('forecast.period')}
+            periods={PERIODS}
+            value={days}
+            onChange={setDays}
+          />
         </>
       }
       footer={n('forecast.estimate')}
@@ -163,7 +157,7 @@ export function ForecastSheet({
             </p>
             <div className="grid grid-cols-2 gap-x-5 gap-y-3">
               {curvesOf(data).map((curve) => (
-                <ForecastChart
+                <TimeChart
                   key={curve.kind === 'stock' ? curve.resourceId : curve.kind}
                   title={titleOf(curve)}
                   current={data.current}

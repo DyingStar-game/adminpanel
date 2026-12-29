@@ -1,6 +1,7 @@
 import type { SimulationResource } from '@dyingstar-admin/contracts/universesimulator';
 import type { Body } from '~/lib/bodies';
 import type { Forecast, ForecastPoint } from '~/lib/forecast';
+import type { Past } from '~/lib/past';
 import type { Mark, Network, NetworkVillage } from '~/lib/marks';
 
 type Stock = NetworkVillage['stocks'][number];
@@ -95,5 +96,17 @@ export const forecast = (over: Partial<Forecast> = {}): Forecast => ({
   goods: [],
   current: [forecastPoint(0), forecastPoint(1)],
   tried: null,
+  ...over,
+});
+
+/** Three instants, two hours apart, of villages and what they held of `ore`. */
+export const past = (held: Record<string, (number | null)[]>, over: Partial<Past> = {}): Past => ({
+  stepMinutes: 120,
+  times: ['2026-12-29T10:00:00Z', '2026-12-29T12:00:00Z', '2026-12-29T14:00:00Z'],
+  villages: Object.entries(held).map(([villageId, available]) => ({
+    villageId,
+    population: [null, 300, 400],
+    stocks: [{ resourceId: 'ore', available }],
+  })),
   ...over,
 });

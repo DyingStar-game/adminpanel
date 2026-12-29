@@ -192,6 +192,26 @@ export const zRoads = z.object({
   ways: z.array(zRoad).nullable(),
 });
 
+/**
+ * One value for each instant; null when nothing was written down around it
+ */
+export const zPastVillage = z.object({
+  villageId: zUuid,
+  population: z.array(z.int().nullable()),
+  stocks: z.array(
+    z.object({
+      resourceId: zUuid,
+      available: z.array(z.int().nullable()),
+    }),
+  ),
+});
+
+export const zPast = z.object({
+  stepMinutes: z.int(),
+  times: z.array(z.iso.datetime()),
+  villages: z.array(zPastVillage),
+});
+
 export const zTravelRouteInput = z.object({
   fromVillageId: zUuid,
   toVillageId: zUuid,
@@ -1326,6 +1346,20 @@ export const zGetRoadsQuery = z.object({
  * Roads
  */
 export const zGetRoadsResponse = zRoads;
+
+export const zGetPastQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  village: zUuid.optional(),
+  days: z.int().gte(1).optional().default(7),
+});
+
+/**
+ * The past
+ */
+export const zGetPastResponse = zPast;
 
 export const zGetStockHistoryQuery = z.object({
   village: zUuid.optional(),
