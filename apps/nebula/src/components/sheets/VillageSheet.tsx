@@ -26,11 +26,14 @@ export function VillageSheet({
   mark,
   where,
   world,
+  events,
   weather,
 }: {
   mark: Mark;
   where: string;
   world: World;
+  /** What it lives through. */
+  events?: ReactNode;
   /** The weather over it, where there is one. */
   weather?: ReactNode;
 }) {
@@ -150,6 +153,7 @@ export function VillageSheet({
             />
           ))}
         </section>
+        {events}
         {weather}
         {governed}
         {routes.length > 0 && (

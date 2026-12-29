@@ -640,6 +640,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Roads'
+  /api/admin/events:
+    get:
+      tags:
+      - Admin views
+      operationId: getEvents
+      summary: What the villages live through now and in the days to come (ADR 0027)
+      parameters:
+      - $ref: '#/components/parameters/federation'
+      - name: days
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Events'
   /api/admin/past:
     get:
       tags:
@@ -2349,6 +2371,67 @@ components:
           description: lat, lon, lat, lon… in degrees, from the route's first village to its second
           items:
             type: number
+    Events:
+      type: object
+      description: Moments are unix seconds
+      required:
+      - inspections
+      - convoys
+      - breakdowns
+      properties:
+        inspections:
+          type: array
+          description: An officer of the power's police and their patrols are there, now or in the days to come
+          items:
+            type: object
+            required: [villageId, from, to]
+            properties:
+              villageId:
+                $ref: '#/components/schemas/Uuid'
+              from:
+                type: integer
+              to:
+                type: integer
+        convoys:
+          type: array
+          description: Convoys of refugees, from two days before now to two days after the last day asked for
+          items:
+            type: object
+            required: [villageId, at]
+            properties:
+              villageId:
+                $ref: '#/components/schemas/Uuid'
+              at:
+                type: integer
+                description: The game has it pass at 10 o'clock of the village's day this moment is in
+        breakdowns:
+          type: array
+          description: The machines out of order now, the oldest first
+          items:
+            type: object
+            required: [id, villageId, machineId, missionId, machine, since]
+            properties:
+              id:
+                $ref: '#/components/schemas/Uuid'
+              villageId:
+                $ref: '#/components/schemas/Uuid'
+              machineId:
+                $ref: '#/components/schemas/Uuid'
+              missionId:
+                oneOf:
+                - $ref: '#/components/schemas/Uuid'
+                - type: 'null'
+                description: The repair offered to players; null until it is
+              machine:
+                type: object
+                required: [en, fr]
+                properties:
+                  en:
+                    type: string
+                  fr:
+                    type: string
+              since:
+                type: integer
     Past:
       type: object
       required:

@@ -51,6 +51,18 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect(await roads()).toEqual({ ways: [way] });
   });
 
+  it('tells the events of the villages, no further than a month', async () => {
+    const { request, universesimulator } = buildApp();
+    universesimulator.data.events = {
+      inspections: [{ villageId: sim.m0002, from: 10, to: 20 }],
+      convoys: [],
+      breakdowns: [],
+    };
+    const res = await request('/api/simulation/events?days=14');
+    expect(await res.json()).toEqual(universesimulator.data.events);
+    expect((await request('/api/simulation/events?days=31')).status).toBe(400);
+  });
+
   it('gives the last days of every village, or of one', async () => {
     const { request } = buildApp();
     const past = async (query: string) =>

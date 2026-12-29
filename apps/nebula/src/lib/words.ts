@@ -40,6 +40,7 @@ export const formatMass = (kilos: number, locale: string) =>
 
 /** A length of time one reads at a glance: hours, then days. */
 export function hoursText(n: NebulaText, hours: number, locale: string): string {
+  if (hours < 1) return n('forecast.units.minutes', { value: Math.ceil(hours * 60) });
   const [unit, value] =
     hours < 48
       ? (['hours', Math.round(hours)] as const)

@@ -1,5 +1,6 @@
 import { latLonOf, type V } from '@dyingstar-admin/schemas';
 import { formatDistance } from '@/lib/format';
+import type { Eventful } from '~/hooks/useEvents';
 import { usePicked } from '~/hooks/usePicked';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
@@ -12,6 +13,7 @@ import { ObjectSheet } from './ObjectSheet';
 import { PlayerSheet } from './PlayerSheet';
 import { PowerSheet } from './PowerSheet';
 import { RouteSheet } from './RouteSheet';
+import { VillageEvents } from './VillageEvents';
 import { VillageSheet } from './VillageSheet';
 import { VillageWeather } from './VillageWeather';
 
@@ -19,10 +21,12 @@ interface ThingSheetProps {
   body: Body;
   world: World;
   sun: V | null;
+  /** What the villages live through; none in the past. */
+  eventful?: Eventful | null;
 }
 
 /** The sheet of what is picked, and where it stands: beside which village, by day or by night. */
-export function ThingSheet({ body, world, sun }: ThingSheetProps) {
+export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProps) {
   const { n, locale } = useNebulaText();
   const selection = useView((s) => s.selection);
   const mark = usePicked(selection, world);
@@ -39,7 +43,7 @@ export function ThingSheet({ body, world, sun }: ThingSheetProps) {
     return <ChainSheet key={selection.id} id={selection.id} world={world} />;
   }
   if (!mark) return null;
-  return <Of mark={mark} where={whereIs(mark)} body={body} world={world} />;
+  return <Of mark={mark} where={whereIs(mark)} body={body} world={world} eventful={eventful} />;
 
   function whereIs(of: Mark): string {
     const { lat, lon } = latLonOf(of.at);
@@ -68,7 +72,19 @@ export function ThingSheet({ body, world, sun }: ThingSheetProps) {
   }
 }
 
-function Of({ mark, where, body, world }: { mark: Mark; where: string; body: Body; world: World }) {
+function Of({
+  mark,
+  where,
+  body,
+  world,
+  eventful,
+}: {
+  mark: Mark;
+  where: string;
+  body: Body;
+  world: World;
+  eventful: Eventful | null;
+}) {
   if (mark.kind === 'village')
     return (
       <VillageSheet
@@ -76,6 +92,7 @@ function Of({ mark, where, body, world }: { mark: Mark; where: string; body: Bod
         mark={mark}
         where={where}
         world={world}
+        events={<VillageEvents villageId={mark.id} eventful={eventful} />}
         weather={<VillageWeather mark={mark} body={body} />}
       />
     );

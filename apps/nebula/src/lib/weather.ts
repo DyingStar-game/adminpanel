@@ -61,7 +61,7 @@ export function groundAxes(at: V): { east: V; north: V } {
 
 /**
  * Seconds until the front of a wall reaches a place, below zero once past; null when the wall
- * passes beside it. `origin` is where the wall was born.
+ * passes beside it, or was born past it. `origin` is where the wall was born.
  */
 export function wallReaches(
   wall: DustWall,
@@ -74,6 +74,6 @@ export function wallReaches(
   const [x, y] = [dot(place, east) * radius, dot(place, north) * radius];
   const ahead = x * wall.east + y * wall.north;
   const beside = Math.abs(x * wall.north - y * wall.east);
-  if (dot(origin, place) <= 0 || beside > wall.length / 2) return null;
+  if (dot(origin, place) <= 0 || ahead < 0 || beside > wall.length / 2) return null;
   return ahead / wall.speed - (now - wall.bornAt);
 }

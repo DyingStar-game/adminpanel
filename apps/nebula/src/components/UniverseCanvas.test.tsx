@@ -23,6 +23,7 @@ const canvas = (over: object = {}) => (
     bodies={[body({ id: 'star', name: 'Tarsis', star: true, position: [0, 0, 0] }), planet]}
     body={undefined}
     world={world({ marks: [mark({ name: 'M0001', at: directionOf(10, 20) })] })}
+    eventful={null}
     alerts={new Map()}
     running={false}
     onDestination={vi.fn()}

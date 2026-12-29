@@ -12,12 +12,15 @@ import { useSimulationState } from '@/hooks/useSimulation';
 import { SECTION_ACCESS, sectionOf } from '@/lib/sections';
 import { useAttention } from '~/hooks/useAttention';
 import { useAccess } from '~/hooks/useAccess';
+import { useEvents } from '~/hooks/useEvents';
+import { useLayer } from '~/hooks/useLayer';
 import { useBodies, useSimulatedBody, useWorld } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { sunDirection } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
 import { toHash, useView } from '~/stores/view';
 import { EnginePill } from './EnginePill';
+import { EventsPanel } from './EventsPanel';
 import { LifeLegend } from './LifeLegend';
 import { ScreenDrawer } from './ScreenDrawer';
 import { SendNpc } from './SendNpc';
@@ -43,6 +46,8 @@ export function NebulaShell() {
   const { bodies, ready, failed } = useBodies();
   const body = bodies.find((b) => b.id === bodyId);
   const world = useWorld(bodyId);
+  const eventful = useEvents(body, bodies, world.marks);
+  const announcing = useLayer(['events']) !== null && !world.then;
   const { attention, total } = useAttention(world.now);
   const simulation = useSimulationState(
     access({ service: 'universesimulator', permission: 'simulation.view' }),
@@ -91,6 +96,7 @@ export function NebulaShell() {
           body={body}
           world={world}
           alerts={alerts}
+          eventful={eventful}
           running={running}
           onDestination={setDestination}
         />
@@ -112,10 +118,10 @@ export function NebulaShell() {
         )}
         {body && (
           <>
-            <SubjectPanel world={world} />
+            {announcing ? <EventsPanel eventful={eventful} /> : <SubjectPanel world={world} />}
             <SubjectDock bodyId={body.id} network={world.now} />
             {!world.then && <LifeLegend running={running} roads={!!world.ways} />}
-            {selection && <ThingSheet body={body} world={world} sun={sun} />}
+            {selection && <ThingSheet body={body} world={world} sun={sun} eventful={eventful} />}
             {sending && (
               <SendNpc
                 npc={sending}

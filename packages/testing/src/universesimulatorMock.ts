@@ -16,6 +16,7 @@ import type {
   Simulation,
   StockHistory,
   TickReport,
+  Events,
   Past,
   Road,
   TravelRoute,
@@ -108,6 +109,8 @@ export interface UniversesimulatorDataset {
   villages: Village[];
   warehouses: Warehouse[];
   routes: TravelRoute[];
+  /** Nothing happens without it. */
+  events?: Events;
   /** Nothing is known of the roads without it. */
   roads?: Road[];
   policies: VillagePolicy[];
@@ -916,6 +919,10 @@ export function createUniversesimulatorMock(
         activeMissions: published.length,
         alerts,
       });
+    }),
+    http.get(`${admin}/events`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json(data.events ?? { inspections: [], convoys: [], breakdowns: [] });
     }),
     http.get(`${admin}/past`, ({ request }) => {
       seen(request);

@@ -238,6 +238,47 @@ export type Road = {
   line: Array<number>;
 };
 
+/**
+ * Moments are unix seconds
+ */
+export type Events = {
+  /**
+   * An officer of the power's police and their patrols are there, now or in the days to come
+   */
+  inspections: Array<{
+    villageId: Uuid;
+    from: number;
+    to: number;
+  }>;
+  /**
+   * Convoys of refugees, from two days before now to two days after the last day asked for
+   */
+  convoys: Array<{
+    villageId: Uuid;
+    /**
+     * The game has it pass at 10 o'clock of the village's day this moment is in
+     */
+    at: number;
+  }>;
+  /**
+   * The machines out of order now, the oldest first
+   */
+  breakdowns: Array<{
+    id: Uuid;
+    villageId: Uuid;
+    machineId: Uuid;
+    /**
+     * The repair offered to players; null until it is
+     */
+    missionId: Uuid | null;
+    machine: {
+      en: string;
+      fr: string;
+    };
+    since: number;
+  }>;
+};
+
 export type Past = {
   stepMinutes: number;
   /**
@@ -1835,6 +1876,28 @@ export type GetRoadsResponses = {
 };
 
 export type GetRoadsResponse = GetRoadsResponses[keyof GetRoadsResponses];
+
+export type GetEventsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Federation id (default the first one)
+     */
+    federation?: string;
+    days?: number;
+  };
+  url: '/api/admin/events';
+};
+
+export type GetEventsResponses = {
+  /**
+   * Events
+   */
+  200: Events;
+};
+
+export type GetEventsResponse = GetEventsResponses[keyof GetEventsResponses];
 
 export type GetPastData = {
   body?: never;

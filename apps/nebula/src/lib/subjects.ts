@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   BanIcon,
+  CalendarClockIcon,
   Building2Icon,
   ClipboardListIcon,
   CoinsIcon,
@@ -74,7 +75,7 @@ export interface Tool extends Access {
   ofBody?: boolean;
 }
 
-export type LayerId = HeatId | SkyId;
+export type LayerId = HeatId | SkyId | 'events';
 
 /** What a subject may lay over its map, one at a time. */
 export interface Layer extends Access {
@@ -108,6 +109,15 @@ const law: Access = { service: 'law', permission: 'law.write' };
 const weather: Access = { service: 'weather', permission: 'persistence.read' };
 const mission: Access = { service: 'mission', permission: 'mission.read' };
 
+/** Villages live through them whatever the question asked. */
+const EVENTS: Layer = {
+  ...simulation,
+  id: 'events',
+  label: 'events.title',
+  icon: CalendarClockIcon,
+  live: true,
+};
+
 /**
  * The subjects of the map (ADR 0035), each a question one asks rather than a service, and every
  * screen of the admin panel under the one it belongs to: `parity.test.ts` refuses a panel route no subject leads to. A new subject or
@@ -120,6 +130,7 @@ export const SUBJECTS: readonly Subject[] = [
     ...simulation,
     marks: ['village'],
     routes: 'plain',
+    layers: [EVENTS],
     tools: [
       {
         ...social,
@@ -170,6 +181,7 @@ export const SUBJECTS: readonly Subject[] = [
     layers: [
       { ...simulation, id: 'shortage', label: 'heat.shortage', icon: PackageXIcon },
       { ...simulation, id: 'transport', label: 'heat.transport', icon: TruckIcon, live: true },
+      EVENTS,
     ],
     tools: [
       {
@@ -250,6 +262,7 @@ export const SUBJECTS: readonly Subject[] = [
     ...npc,
     marks: ['npc'],
     routes: 'plain',
+    layers: [EVENTS],
     tools: [
       {
         ...npc,
@@ -327,6 +340,7 @@ export const SUBJECTS: readonly Subject[] = [
     layers: [
       { ...weather, id: 'weather', label: 'weather.weather', icon: WindIcon },
       { ...weather, id: 'temperature', label: 'weather.temperature', icon: ThermometerIcon },
+      EVENTS,
     ],
     layer: 'weather',
     // Its herds are in its list; the explorer has no type for them yet.

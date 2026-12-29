@@ -193,6 +193,38 @@ export const zRoads = z.object({
 });
 
 /**
+ * Moments are unix seconds
+ */
+export const zEvents = z.object({
+  inspections: z.array(
+    z.object({
+      villageId: zUuid,
+      from: z.int(),
+      to: z.int(),
+    }),
+  ),
+  convoys: z.array(
+    z.object({
+      villageId: zUuid,
+      at: z.int(),
+    }),
+  ),
+  breakdowns: z.array(
+    z.object({
+      id: zUuid,
+      villageId: zUuid,
+      machineId: zUuid,
+      missionId: zUuid.nullable(),
+      machine: z.object({
+        en: z.string(),
+        fr: z.string(),
+      }),
+      since: z.int(),
+    }),
+  ),
+});
+
+/**
  * One value for each instant; null when nothing was written down around it
  */
 export const zPastVillage = z.object({
@@ -1346,6 +1378,19 @@ export const zGetRoadsQuery = z.object({
  * Roads
  */
 export const zGetRoadsResponse = zRoads;
+
+export const zGetEventsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  days: z.int().gte(1).lte(30).optional().default(7),
+});
+
+/**
+ * Events
+ */
+export const zGetEventsResponse = zEvents;
 
 export const zGetPastQuery = z.object({
   federation: z

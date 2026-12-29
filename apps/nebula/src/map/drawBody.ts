@@ -19,6 +19,7 @@ import { named, peopleOf, type Someone } from '~/village/people';
 import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
+import { drawEvents, type MapEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
 import { WeatherPainter, type WeatherScene } from './drawWeather';
 import { INK, markColor, shade } from './palette';
@@ -36,6 +37,8 @@ export interface BodyScene {
   territories: readonly Territory[];
   /** Where it is hot; the villages then step back. */
   heat: Heat | null;
+  /** What happens in the villages, when it is looked at; they then step back too. */
+  events: MapEvents | null;
   /** The sky over it, when it is looked at. */
   weather: WeatherScene | null;
   /** The villages seen as they are, from close. */
@@ -66,6 +69,8 @@ export type Hit =
 const GRID_DEGREES = [30, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
 const MARGIN = 60;
 const CLUSTER_GAP = 24;
+/** Under events, room for their signs. */
+const EVENTS_GAP = 60;
 const MAX_LABELS = 60;
 /** Mines and depots belong to a village: from further, they would only hide it. */
 const PLACES_METRES_PER_PIXEL = 60;
@@ -588,15 +593,17 @@ function drawMarks(
   view: Viewport,
   camera: Camera,
   { toScreen }: Projection,
-  { marks, shown, selection, hovered, territories, heat }: BodyScene,
+  { marks, shown, selection, hovered, territories, heat, events }: BodyScene,
 ): Hit[] {
   // On the political map a village wears the colour of who holds it, not of its stocks.
   const held = new Map(territories.flatMap((t) => t.villages.map((v) => [v.id, t.color])));
-  const political = territories.length > 0;
+  // Something else is read over the villages: they are only where it stands.
+  const quiet = !!heat || !!events;
+  const political = territories.length > 0 && !events;
   const colorOf = (mark: Mark) =>
-    mark.kind !== 'village' || (!political && !heat)
+    mark.kind !== 'village' || (!political && !quiet)
       ? markColor(mark)
-      : heat
+      : quiet
         ? INK.text
         : (held.get(mark.id) ?? INK.faint);
   const placed: Placed[] = [];
@@ -613,7 +620,7 @@ function drawMarks(
   placed.sort(
     (a, b) => rank(a) - rank(b) || compareHealth(a.mark.health ?? 'none', b.mark.health ?? 'none'),
   );
-  const clusters = cluster(placed, CLUSTER_GAP);
+  const clusters = cluster(placed, events ? EVENTS_GAP : CLUSTER_GAP);
   const hits: Hit[] = [];
   // The subject's things over the landmarks, villages over what belongs to them.
   const height = ({ mark }: Placed) =>
@@ -624,8 +631,8 @@ function drawMarks(
     const picked = c.mark.id === selection?.id;
     const count = c.members.length;
     const r =
-      (SIZE[c.mark.kind] + (count > 1 && !heat ? Math.min(8, 1.6 * Math.log2(count)) : 0)) *
-      (heat ? 0.5 : forward ? 1 : 0.6);
+      (SIZE[c.mark.kind] + (count > 1 && !quiet ? Math.min(8, 1.6 * Math.log2(count)) : 0)) *
+      (quiet ? 0.5 : forward ? 1 : 0.6);
     const color = colorOf(c.mark);
     ctx.globalAlpha = forward ? 1 : 0.45;
     const itself = c.mark.kind === 'rock' && camera.metresPerPixel < ROCKS_METRES_PER_PIXEL;
@@ -666,6 +673,8 @@ function drawMarks(
     }
     ctx.globalAlpha = 1;
     if (forward) hits.push({ kind: 'cluster', cluster: c, x: c.x, y: c.y, r: Math.max(10, r + 4) });
+    const over = events && c.mark.kind === 'village' ? drawEvents(ctx, c, events) : null;
+    if (over) hits.push({ kind: 'cluster', cluster: c, ...over });
   }
 
   const room = createLabelSpace();
@@ -681,9 +690,9 @@ function drawMarks(
     const forward = shown.has(c.mark.kind) || picked;
     const alone = c.members.length === 1;
     // Heat already says how many: only what stands alone is named.
-    if (heat && !alone && !picked) continue;
+    if (quiet && !alone && !picked) continue;
     // From far, only what needs someone is named.
-    const urgent = !political && !heat && (c.mark.health === 'empty' || c.mark.health === 'below');
+    const urgent = !political && !quiet && (c.mark.health === 'empty' || c.mark.health === 'below');
     if (!forward && camera.metresPerPixel > 60) continue;
     if (alone && !c.mark.name) continue;
     // Rocks seen as they are count themselves.

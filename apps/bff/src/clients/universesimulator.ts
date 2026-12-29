@@ -8,6 +8,7 @@ import {
   zForceTickResponse,
   zForecastVillageResponse,
   zGetDashboardResponse,
+  zGetEventsResponse,
   zGetIncomingResponse,
   zGetLocalPricesResponse,
   zGetOrderResponse,
@@ -80,6 +81,8 @@ export function createUniversesimulatorClient({
       get(token, admin('/dashboard'), zGetDashboardResponse, query),
     /** Villages (positions, aggregated stocks, warehouses), routes, active legs. */
     network: (token: Token, query: Query) => get(token, admin('/network'), zRefiningNetwork, query),
+    /** What the villages live through now and in the days to come. */
+    events: (token: Token, query: Query) => get(token, admin('/events'), zGetEventsResponse, query),
     /** The villages over the last days, at round instants. */
     past: (token: Token, query: Query) => get(token, admin('/past'), zGetPastResponse, query),
     /** The road of the game each active route follows; `ways: null` when none are known. */

@@ -27,8 +27,8 @@ export function LifeLegend({
 }) {
   const { n } = useNebulaText();
   const { life, setLife, subject } = useView();
-  // Over heat the dots are put away: they would be read as part of it.
-  const warm = useLayer(HEATS) !== null;
+  // Over heat and events the dots are put away: they would be read as part of it.
+  const warm = useLayer([...HEATS, 'events']) !== null;
   const routes = subjectOf(subject).routes !== null;
   const political = subject === 'territory';
   return (

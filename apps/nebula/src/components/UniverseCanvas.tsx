@@ -1,10 +1,13 @@
 import { directionOf } from '@dyingstar-admin/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistance } from '@/lib/format';
+import { chosen, SOON_S, type Happening } from '~/lib/events';
+import type { MapEvents } from '~/map/drawEvents';
 import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
+import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
 import { useLayer } from '~/hooks/useLayer';
 import { useWeather } from '~/hooks/useWeather';
@@ -47,6 +50,8 @@ interface UniverseCanvasProps {
   world: World;
   /** What waits on each body. */
   alerts: ReadonlyMap<string, number>;
+  /** What the villages live through, when it is looked at. */
+  eventful: Eventful | null;
   /** Whether the simulation runs: its life stops with it. */
   running: boolean;
   /** A place picked while an NPC is waiting for its destination. */
@@ -83,6 +88,7 @@ export function UniverseCanvas({
   body,
   world,
   alerts,
+  eventful,
   running,
   onDestination,
 }: UniverseCanvasProps) {
@@ -109,6 +115,16 @@ export function UniverseCanvas({
     [level, hierarchy, communes, marks, network],
   );
   const heat = useHeat(world);
+  const announced = useLayer(['events']) !== null ? eventful : null;
+  const eventKind = useView((s) => s.eventKind);
+  const events = useMemo<MapEvents | null>(() => {
+    if (!announced) return null;
+    const { now } = announced;
+    const of = new Map<string, Happening[]>();
+    for (const event of chosen(announced.events, eventKind, now + SOON_S))
+      of.set(event.villageId, [...(of.get(event.villageId) ?? []), event]);
+    return { now, of };
+  }, [announced, eventKind]);
   const ground = useGround(body);
   const towns = useTowns(body?.id, near);
   const sky = useLayer(SKIES);
@@ -129,8 +145,8 @@ export function UniverseCanvas({
         : null,
     [over, sky, n],
   );
-  // Heat is read on a still map.
-  const lively = life && !heat;
+  // Heat and events are read on a still map.
+  const lively = life && !heat && !announced;
   const moving = lively && running;
   // The wind blows whether the simulation runs or not.
   const windy = life && !!weather;
@@ -167,6 +183,7 @@ export function UniverseCanvas({
       shown: new Set(subject.marks),
       territories,
       heat,
+      events,
       ground,
       towns,
       weather,
@@ -196,6 +213,7 @@ export function UniverseCanvas({
     territories,
     followed,
     heat,
+    events,
     ground,
     towns,
     weather,
