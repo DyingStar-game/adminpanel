@@ -66,4 +66,26 @@ describe('surroundings', () => {
     expect(rocksOf({ ...rock, ground_color: 'pink' })).toEqual({ color: null, mineral: 'gold' });
     expect(rocksOf({})).toBeUndefined();
   });
+
+  it('gives a village’s crowd as the game shares it, and none before it is peopled', () => {
+    const crowdOf = (data: object) => surroundings([item('v', 0, 0, data)], here).items[0]?.crowd;
+    const wire = {
+      crowd_seed: '0:v',
+      crowd_size: 14800,
+      crowd_cap: 6000,
+      crowd_rules: '30.0;22.0;0.06;0;0;63,109;1.5;1797618830;1486;0.04',
+      crowd_held: '109,7',
+    };
+    expect(crowdOf(wire)).toEqual({
+      seed: '0:v',
+      size: 14800,
+      shown: 6000,
+      curfew: 22,
+      settled: 0.06,
+      shift: 1.5,
+      held: [109, 7],
+    });
+    expect(crowdOf({ crowd_seed: '0:v', crowd_size: 900 })).toMatchObject({ shown: 300, held: [] });
+    expect(crowdOf({ crowd_seed: '', crowd_size: 0 })).toBeUndefined();
+  });
 });

@@ -1,6 +1,7 @@
 import { directionOf } from '@dyingstar-admin/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistance } from '@/lib/format';
+import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
@@ -135,6 +136,7 @@ export function UniverseCanvas({
 
   const scene = useMemo<BodyScene | null>(() => {
     if (!body) return null;
+    const byId = new Map(bodies.map((b) => [b.id, b]));
     const at = new Map(marks.map((m) => [m.id, m.at]));
     // Read with the place one stands over; the subject of objects has them all already.
     const rocks = towns.flatMap((town) =>
@@ -147,7 +149,7 @@ export function UniverseCanvas({
     return {
       radius: body.radius,
       color: body.color,
-      sun: sunDirection(body, new Map(bodies.map((b) => [b.id, b]))),
+      sun: sunDirection(body, byId),
       marks: rocks.length ? [...marks, ...rocks] : marks,
       someones: marks.flatMap((m) =>
         m.kind === 'npc' || m.kind === 'player'
@@ -165,6 +167,7 @@ export function UniverseCanvas({
       routeStyle: subject.routes,
       trips: lively && network ? buildTrips(network, marks, body.radius, followed) : [],
       crowd: lively,
+      clock: clockOf(body, byId),
       streets: (network?.villages ?? []).flatMap((v) => {
         const place = at.get(v.id);
         return place

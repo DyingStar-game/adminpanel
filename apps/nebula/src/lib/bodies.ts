@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cross, dot, normalize, type Item, type V } from '@dyingstar-admin/schemas';
 import { bodyFacts } from '@/lib/bodies';
 import mapColors from './mapColors.json';
+import { sunOver } from './sky';
 
 /** A star, a planet or a moon, as persistence holds it now. */
 export interface Body {
@@ -75,9 +76,12 @@ export function fromStar(body: Body, bodies: ReadonlyMap<string, Body>): V {
 
 /**
  * Direction of the star seen from a body, in the body's own frame (its latitudes and longitudes):
- * day and night on the map are the game's.
+ * day and night on the map are the game's. A body the game's files say nothing of is lit from the
+ * position it was saved at.
  */
 export function sunDirection(body: Body, bodies: ReadonlyMap<string, Body>): V | null {
+  const known = sunOver(body, bodies, Date.now() / 1000);
+  if (known) return known;
   const at = fromStar(body, bodies);
   const sun = normalize([-at[0], -at[1], -at[2]]);
   if (!sun || !body.rotation) return sun;

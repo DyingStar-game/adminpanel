@@ -1,9 +1,9 @@
-import { passersBy, steady } from '~/lib/traffic';
 import { dot, type V } from '@dyingstar-admin/schemas';
+import { crowdOf } from '~/crowd/crowd';
+import type { Clock } from '~/lib/sky';
+import { chance } from '~/crowd/plan';
 import { frameAt, SOLID_FLOATS, type Town } from './town';
 
-/** Metres walked in a second. */
-const PACE = 1.4;
 /** A person, and the least they measure on the screen (pixels). */
 const SIZE = { width: 0.55, height: 1.75, pixels: 2.4 };
 const COATS = [
@@ -12,6 +12,8 @@ const COATS = [
   [0.55, 0.66, 0.78],
   [0.86, 0.86, 0.86],
 ] as const;
+/** What a coat is drawn by, among all that is drawn for a citizen. */
+const COAT = 900;
 
 /** The basis of someone this large, looking to `x`, `z`. */
 const facing = (width: number, height: number, x: number, z: number) => [
@@ -26,69 +28,57 @@ const facing = (width: number, height: number, x: number, z: number) => [
   z * width,
 ];
 
+/** Filled again for each image, never made anew. */
+let solids = new Float32Array();
+
 /**
- * People along the streets of a town, as solids. The population is the simulation's; each one's
- * place is a drawing. Nobody when the town has no street to walk.
+ * The crowd of a village as solids, each citizen where the game has them at that moment
+ * (`crowd/plan.ts`). Nobody where the village's plan is not known.
  */
 export function peopleOf(
-  { id, walks }: Town,
+  { id, at, village }: Town,
   population: number,
-  seconds: number,
+  clock: Clock,
+  /** Seconds since 1970. */
+  now: number,
   metresPerPixel: number,
 ): Float32Array {
-  const streets = walks.map((walk) => {
-    const ends = [0];
-    walk.points.forEach((to, i) => {
-      const from = walk.points[i - 1];
-      if (from) ends.push((ends.at(-1) ?? 0) + Math.hypot(to[0] - from[0], to[1] - from[1]));
-    });
-    return { ...walk, ends, length: ends.at(-1) ?? 0 };
-  });
-  const total = streets.reduce((sum, s) => sum + s.length, 0);
-  if (total === 0) return new Float32Array();
-  const count = passersBy(population);
-  const out = new Float32Array(count * SOLID_FLOATS);
+  const crowd = village && crowdOf(id, village, population, clock.day);
+  if (!crowd) return new Float32Array();
+  crowd.look(clock.hourAt(at, now), now);
+  if (solids.length < crowd.known * SOLID_FLOATS)
+    solids = new Float32Array(crowd.shown * SOLID_FLOATS);
   const width = Math.max(SIZE.width, SIZE.pixels * metresPerPixel);
   const height = Math.max(SIZE.height, 1.6 * width);
-  for (let i = 0; i < count; i++) {
-    const luck = (what: string) => steady(`${id}/${i}${what}`);
-    // Longer streets hold more people.
-    let along = luck('street') * total;
-    const street = streets.find((s) => (along -= s.length) < 0) ?? streets[0];
-    if (!street) break;
-    // There and back again, looking where they go.
-    const lap =
-      (luck('start') * 2 * street.length + seconds * PACE * (0.7 + 0.6 * luck('pace'))) %
-      (2 * street.length);
-    const way = lap < street.length ? 1 : -1;
-    const at = lap < street.length ? lap : 2 * street.length - lap;
-    const next = Math.max(
-      1,
-      street.ends.findIndex((end) => end >= at),
-    );
-    const [a, b] = [street.points[next - 1], street.points[next]];
-    if (!a || !b) continue;
-    const [start = 0, end = 1] = [street.ends[next - 1], street.ends[next]];
-    const t = end > start ? (at - start) / (end - start) : 0;
-    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-    const size = Math.hypot(dx, dz) || 1;
-    // On one side or the other, not in the middle of the traffic.
-    const side = (luck('side') < 0.5 ? -1 : 1) * street.width * (0.32 + 0.3 * luck('kerb'));
-    const [x, z] = [a[0] + dx * t - (dz / size) * side, a[1] + dz * t + (dx / size) * side];
-    const coat = COATS[Math.floor(luck('coat') * COATS.length)] ?? COATS[0];
-    out.set(
-      [
-        ...facing(width, height, way * (dx / size), way * (dz / size)),
-        x,
-        height / 2,
-        z,
-        ...coat,
-        1,
-      ],
-      i * SOLID_FLOATS,
-    );
+  const [cos, sin] = [Math.cos(village.turn), Math.sin(village.turn)];
+  let k = 0;
+  for (let i = 0; i < crowd.known; i++) {
+    const seen = crowd.seen[i];
+    if (!seen || seen.hidden) continue;
+    const size = Math.hypot(seen.dx, seen.dz) || 1;
+    const [dx, dz] = [(seen.dx * width) / size, (seen.dz * width) / size];
+    const [ux, uz] = [dx * cos + dz * sin, dz * cos - dx * sin];
+    const coat = COATS[Math.floor(chance(crowd.seed, i, COAT) * COATS.length)] ?? COATS[0];
+    // Written in place: a list for each of thousands, at each image, would be thrown away.
+    solids[k] = uz;
+    solids[k + 1] = 0;
+    solids[k + 2] = -ux;
+    solids[k + 3] = 0;
+    solids[k + 4] = height;
+    solids[k + 5] = 0;
+    solids[k + 6] = ux;
+    solids[k + 7] = 0;
+    solids[k + 8] = uz;
+    solids[k + 9] = village.x + seen.x * cos + seen.z * sin;
+    solids[k + 10] = height / 2;
+    solids[k + 11] = village.z - seen.x * sin + seen.z * cos;
+    solids[k + 12] = coat[0];
+    solids[k + 13] = coat[1];
+    solids[k + 14] = coat[2];
+    solids[k + 15] = 1;
+    k += SOLID_FLOATS;
   }
-  return out;
+  return solids.subarray(0, k);
 }
 
 /** Someone the game has there, by name: an NPC, a player. */

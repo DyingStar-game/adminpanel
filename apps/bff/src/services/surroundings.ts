@@ -24,6 +24,27 @@ const colour = (value: unknown) => {
 };
 const count = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 1);
 
+/** Shown of a crowd when the game sets no limit (`CrowdSnapshot.DEFAULT_DRAW_CAP`). */
+const CROWD_SHOWN = 300;
+/** A village's crowd as the game shares it (`CrowdSnapshot.to_wire`, `CrowdRules.to_wire`). */
+function crowdOf(data: Item['object_data']): Standing['crowd'] {
+  const { crowd_seed, crowd_size, crowd_cap, crowd_rules, crowd_held } = data;
+  const seed = text(crowd_seed);
+  if (!seed || typeof crowd_size !== 'number') return undefined;
+  const rules = (text(crowd_rules) ?? '').split(';').map(Number);
+  const rule = (i: number) => (Number.isFinite(rules[i]) ? (rules[i] as number) : 0);
+  const cap = typeof crowd_cap === 'number' && crowd_cap > 0 ? crowd_cap : CROWD_SHOWN;
+  return {
+    seed,
+    size: crowd_size,
+    shown: Math.min(crowd_size, cap),
+    curfew: rule(1),
+    settled: rule(2),
+    shift: rule(6),
+    held: (text(crowd_held) ?? '').split(',').filter(Boolean).map(Number).filter(Number.isFinite),
+  };
+}
+
 /** What stands near a place of a body, among its direct children. */
 export function surroundings(
   children: readonly Item[],
@@ -51,6 +72,7 @@ export function surroundings(
     const { ground_color, mineral_id } = item.object_data;
     const euler = Vec3Schema.safeParse(rotation);
     const [right] = basisFromEuler(euler.success ? euler.data : { x: 0, y: 0, z: 0 });
+    const crowd = crowdOf(item.object_data);
     return {
       object_uuid: item.object_uuid,
       object_type: item.object_type,
@@ -61,6 +83,7 @@ export function surroundings(
       distance: round(distance, 2),
       turn: round(Math.atan2(dot(right, north), dot(right, east)), 4),
       ...(text(spawn_scene) ? { layout: spawn_scene as string } : {}),
+      ...(crowd ? { crowd } : {}),
       ...(typeof floors === 'number' ? { homes: [count(rows), count(cols), floors] } : {}),
       ...(text(mineral_id) && text(ground_color)
         ? { rock: { color: colour(ground_color), mineral: text(mineral_id) } }

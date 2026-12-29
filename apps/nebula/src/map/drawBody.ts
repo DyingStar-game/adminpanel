@@ -7,6 +7,7 @@ import {
   type Viewport,
 } from '~/lib/camera';
 import { compareHealth, type Mark, type MarkKind, type Network } from '~/lib/marks';
+import type { Clock } from '~/lib/sky';
 import { passersBy, strollAt, tripAt, type Trip } from '~/lib/traffic';
 import type { Territory } from '~/lib/territories';
 import type { Selection } from '~/stores/view';
@@ -43,6 +44,8 @@ export interface BodyScene {
   trips: readonly Trip[];
   /** People in the streets of the villages one is close to. */
   crowd: boolean;
+  /** The hour they live by. */
+  clock: Clock;
   /** NPCs and players, where the game has them; indoors they show with the roofs off. */
   someones: readonly Someone[];
   /** Fields of rocks to mine. */
@@ -146,12 +149,14 @@ export function drawBody(
   if (scene.towns.length > 0 && camera.metresPerPixel < TOWNS_METRES_PER_PIXEL) {
     townPainter ??= new TownPainter();
     const ratio = ctx.getTransform().a;
-    const { towns, sun } = scene;
+    const { towns, sun, clock } = scene;
     const population = new Map(scene.streets.map((v) => [v.id, v.population]));
     const { metresPerPixel } = camera;
     const walks = scene.crowd && metresPerPixel < STREETS_METRES_PER_PIXEL;
     const people = (town: Town) => [
-      ...(walks ? [peopleOf(town, population.get(town.id) ?? 0, seconds, metresPerPixel)] : []),
+      ...(walks
+        ? [peopleOf(town, population.get(town.id) ?? 0, clock, Date.now() / 1000, metresPerPixel)]
+        : []),
       named(town, scene.radius, scene.someones, metresPerPixel),
     ];
     const image = townPainter.paint(view, metresPerPixel, projection, sun, towns, ratio, people);
@@ -436,7 +441,7 @@ function drawStreets(
     ctx.fillStyle = 'rgba(255, 236, 214, 0.05)';
     ctx.strokeStyle = 'rgba(255, 236, 214, 0.22)';
     // Its circle and its dots stand for it until its streets are seen.
-    if (towns.some((t) => t.id === village.id && t.walks.length > 0)) continue;
+    if (towns.some((t) => t.id === village.id && t.village)) continue;
     ctx.setLineDash([4, 6]);
     ctx.lineWidth = 1;
     ctx.beginPath();

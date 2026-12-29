@@ -25,8 +25,8 @@ export interface Town {
   solids: Record<Shape, Float32Array>;
   /** What shows with the roofs off: floors, furniture. */
   inside: Record<Shape, Float32Array>;
-  /** Its streets as lines (east, south, by turns), with their width: where people walk. */
-  walks: { points: readonly [number, number][]; width: number }[];
+  /** Of a village whose plan is known: where its own frame lies, and the crowd the game has there. */
+  village?: { layout: string; crowd: Standing['crowd']; x: number; z: number; turn: number };
   /** Triangles of its streets, `STREET_FLOATS` a corner. */
   streets: Float32Array;
   /** What may be picked in it one by one, and is no mark of the map. */
@@ -160,7 +160,6 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
   }
 
   const streets: number[] = [];
-  const walks: Town['walks'] = [];
   const village = items.find((i) => i.object_uuid === id);
   const layout = village?.layout ? KIT.layouts[village.layout] : undefined;
   if (village && layout) {
@@ -168,9 +167,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
     // Paths first: a road crosses over them.
     for (const kind of ['path', 'road'] as const) {
       for (const road of layout.roads.filter((r) => r.kind === kind)) {
-        const points = moved(road.points, place);
-        ribbon(streets, points, road.width, TONES[kind]);
-        walks.push({ points, width: road.width });
+        ribbon(streets, moved(road.points, place), road.width, TONES[kind]);
       }
     }
     for (const fence of layout.fences) add(panels(fence), village.x, village.z, village.turn, 1);
@@ -188,7 +185,17 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
   return {
     id,
     at,
-    walks,
+    ...(village?.layout && layout
+      ? {
+          village: {
+            layout: village.layout,
+            crowd: village.crowd,
+            x: village.x,
+            z: village.z,
+            turn: village.turn,
+          },
+        }
+      : {}),
     rocks: picked,
     solids: packed(lists),
     inside: packed(inside),

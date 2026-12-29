@@ -115,8 +115,20 @@ that signs and names stay in front. Every new thing drawn follows that look.
 
 - **Places, not only villages**: a mining field is read and drawn as a town is (`useTowns`,
   `placesNear`), many being far from any village. A field draws its rocks, a village all the rest.
-- **People are of two kinds.** Passers-by are a drawing of the population. NPCs and players stand
+- **People are of two kinds.** The crowd is the game's own (below). NPCs and players stand
   where the game last saved them, in the colour of their sign, under a pin seen over the roofs.
+- **The crowd is worked out, not sent** (`src/crowd/`): as in the game, a citizen's place follows
+  from the village's seed, their number and the hour. `around` gives the seed, size and rules saved
+  with the village; `plan.ts` follows `crowd_plan.gd`. Tests hold it against places the game's
+  own code worked out (`samples.json`), to 20 cm. Left out: steps aside for a player or
+  another citizen, storm alarms, days of a convoy or an inspection.
+- **`pnpm game:check` says when the game's crowd changed**; `game:sync` then takes Godot
+  (`GODOT_BIN`) to export places and streets. A change in `crowd_plan.gd` itself is brought to
+  `plan.ts` by hand: its test fails until then.
+- **Hours and daylight are the game's** (`lib/sky.ts`), from its own orbits and the time. The
+  positions persistence holds come from another service and put the sun hours away.
+- **The crowd costs an image a few milliseconds at most**: new days and steps each have their
+  share (`AT_ONCE_MS`), a big crowd being moved on by turns.
 - **Buildings open as one comes closer** (`cutAt`): the graphics card skips what is above a height
   that goes down with the zoom, so roofs go first, then floors. Homes show the game's own
   furniture; other buildings show their walls and a floor, the kit having nothing more of them.

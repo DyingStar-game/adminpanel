@@ -72,7 +72,7 @@ together are coalesced for `READ_CACHE_TTL_MS` (ADR 0009).
 | PUT | `/api/items/:uuid` | `{ object_type, base, changes, removed, force }`: re-read and field-level merge, **409 `EDIT_CONFLICT`** with the keys the game changed meanwhile (ADR 0009); 404 if unknown (no upsert) |
 | DELETE | `/api/items/:uuid` | 204; persistence does not notify the game |
 | GET | `/api/bodies/:uuid/map` | Everything placed on a celestial body (ADR 0018); `hide` (types counted, not loaded), `include` (one item loaded anyway); `up` of a point is its height in its building |
-| GET | `/api/bodies/:uuid/around` | What stands near a place (`lat`, `lon`, `radius` in metres, 5 km at most), nearest first: scene, place, turn, and of a rock its colour and mineral (ADR 0035) |
+| GET | `/api/bodies/:uuid/around` | What stands near a place (`lat`, `lon`, `radius` in metres, 5 km at most), nearest first: scene, place, turn, of a rock its colour and mineral, of a village what its crowd is drawn from (ADR 0035) |
 
 ## Exploration (names of discovered places)
 

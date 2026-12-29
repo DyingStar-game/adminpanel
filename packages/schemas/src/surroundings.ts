@@ -28,6 +28,23 @@ export const StandingSchema = z.object({
   turn: z.number(),
   /** Of a village: the game's plan of its streets and buildings. */
   layout: z.string().optional(),
+  /** Of a village the game has peopled: what its crowd is drawn from, the same for everyone. */
+  crowd: z
+    .object({
+      seed: z.string(),
+      /** How many live there, and how many of them the game shows. */
+      size: z.number(),
+      shown: z.number(),
+      /** Hour the itinerant workers are home by, 0 without a curfew. */
+      curfew: z.number(),
+      /** Share of the production's people who hold their post for good. */
+      settled: z.number(),
+      /** Hours the game moves its day on by. */
+      shift: z.number(),
+      /** Those who are NPCs at the moment. */
+      held: z.array(z.number()),
+    })
+    .optional(),
   /** Of a block of homes: rows, columns and floors. */
   homes: z.tuple([z.number(), z.number(), z.number()]).optional(),
   /** Of a rock to mine: its colour (`#rrggbb`), taken from its ground, and what it holds. */
