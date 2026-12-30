@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
-import { LRUCache } from 'lru-cache';
 import * as oidc from 'openid-client';
 import {
   ErrorCode,
@@ -11,7 +10,8 @@ import {
   type Permission,
 } from '@dyingstar-admin/schemas';
 import { ApiError } from '../lib/errors';
-import type { OidcProvider, OidcTokens } from './oidc';
+import { memoryShelves, type Shelves } from '../storage/shelf';
+import { SessionEnded, type OidcProvider, type OidcTokens } from './oidc';
 
 export const SESSION_COOKIE = 'ds_admin_session';
 export const LOGIN_COOKIE = 'ds_admin_login';
@@ -29,6 +29,8 @@ export interface AuthOptions {
   publicUrl?: string | undefined;
   /** Idle lifetime of a BFF session. */
   sessionTtlMs?: number;
+  /** Where sessions are kept: shared by the pods in the database (ADR 0036), in memory without. */
+  shelves?: Shelves;
   /** Run after each sign-in, best effort: a failure is logged, the sign-in goes on. */
   onSignIn?: ((session: Session) => Promise<unknown>) | undefined;
 }
@@ -40,8 +42,6 @@ export interface Session {
   permissions: Permission[];
   access: boolean;
   tokens: OidcTokens;
-  /** Refresh in flight, shared by concurrent requests. */
-  refreshing?: Promise<Session | null> | undefined;
 }
 
 export interface SessionContext {
@@ -66,22 +66,21 @@ export const safeReturnTo = (value: string | undefined) =>
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Sign-in with Keycloak (ADR 0023): the BFF is a confidential OIDC client, keeps the tokens in
- * memory and gives the browser an opaque, `HttpOnly` session cookie.
+ * Sign-in with Keycloak (ADR 0023): the BFF is a confidential OIDC client, keeps the tokens and
+ * gives the browser an opaque, `HttpOnly` session cookie. Any pod serves any session.
  */
 export function createAuth({
   provider,
   clientId,
   publicUrl,
   sessionTtlMs = 12 * 60 * 60 * 1000,
+  shelves = memoryShelves,
   onSignIn,
 }: AuthOptions) {
-  const sessions = new LRUCache<string, Session>({
-    max: 5000,
-    ttl: sessionTtlMs,
-    updateAgeOnGet: true,
-  });
-  const logins = new LRUCache<string, PendingLogin>({ max: 5000, ttl: LOGIN_TTL_MS });
+  const sessions = shelves<OidcTokens>('session', { ttlMs: sessionTtlMs, sliding: true });
+  const logins = shelves<PendingLogin>('login', { ttlMs: LOGIN_TTL_MS });
+  /** Refreshes in flight on this pod, shared by concurrent requests. */
+  const refreshing = new Map<string, Promise<OidcTokens | undefined>>();
 
   const originOf = (c: Context) => publicUrl ?? new URL(c.req.url).origin;
   const redirectUri = (c: Context) => `${originOf(c)}/auth/callback`;
@@ -99,30 +98,40 @@ export function createAuth({
     return { user: tokens.user, roles, permissions, access: permissions.length > 0, tokens };
   };
 
-  /** Session of the request, refreshed when its access token is about to expire. */
-  const current = async (c: Context): Promise<{ id: string; session: Session } | null> => {
-    const id = getCookie(c, SESSION_COOKIE);
-    const session = id ? sessions.get(id) : undefined;
-    if (!id || !session) return null;
-    if (session.tokens.expiresAt - REFRESH_MARGIN_MS > Date.now()) return { id, session };
+  const isFresh = (tokens: OidcTokens) => tokens.expiresAt - REFRESH_MARGIN_MS > Date.now();
 
-    const { refreshToken } = session.tokens;
-    if (!refreshToken) {
-      sessions.delete(id);
-      return null;
-    }
-    session.refreshing ??= provider
-      .refresh({ ...session.tokens, refreshToken })
-      .then((tokens) => toSession(tokens))
-      .catch(() => null);
-    const refreshed = await session.refreshing;
-    session.refreshing = undefined;
-    if (!refreshed) {
-      sessions.delete(id);
-      return null;
-    }
-    sessions.set(id, refreshed);
-    return { id, session: refreshed };
+  /** New tokens, asked once for all the pods; undefined when Keycloak ended the session. */
+  const renewed = (id: string) => {
+    const running =
+      refreshing.get(id) ??
+      sessions
+        .update(id, async (tokens) => {
+          // Another pod may have done it while this one waited.
+          if (isFresh(tokens)) return tokens;
+          const { refreshToken } = tokens;
+          if (!refreshToken) return undefined;
+          try {
+            return await provider.refresh({ ...tokens, refreshToken });
+          } catch (error) {
+            if (error instanceof SessionEnded) return undefined;
+            // Keycloak is away for a moment: nobody is signed out for it.
+            console.error('Session not refreshed:', error);
+            if (tokens.expiresAt > Date.now()) return tokens;
+            throw new ApiError(503, ErrorCode.upstreamUnreachable, 'Keycloak does not answer');
+          }
+        })
+        .finally(() => refreshing.delete(id));
+    refreshing.set(id, running);
+    return running;
+  };
+
+  /** Session of the request, refreshed when its access token is about to expire. */
+  const current = async (c: Context): Promise<Session | null> => {
+    const id = getCookie(c, SESSION_COOKIE);
+    const kept = id ? await sessions.get(id) : undefined;
+    if (!id || !kept) return null;
+    const tokens = isFresh(kept) ? kept : await renewed(id);
+    return tokens ? toSession(tokens) : null;
   };
 
   const checkOrigin = (c: Context) => {
@@ -148,7 +157,7 @@ export function createAuth({
         codeChallenge: await oidc.calculatePKCECodeChallenge(codeVerifier),
       });
       const loginId = randomId();
-      logins.set(loginId, pending);
+      await logins.set(loginId, pending);
       setCookie(c, LOGIN_COOKIE, loginId, {
         ...cookieOptions(c),
         maxAge: LOGIN_TTL_MS / 1000,
@@ -157,8 +166,7 @@ export function createAuth({
     })
     .get('/callback', async (c) => {
       const loginId = getCookie(c, LOGIN_COOKIE);
-      const pending = loginId ? logins.get(loginId) : undefined;
-      if (loginId) logins.delete(loginId);
+      const pending = loginId ? await logins.take(loginId) : undefined;
       deleteCookie(c, LOGIN_COOKIE, { path: '/' });
       if (!pending) return c.redirect('/?signin=expired');
       if (c.req.query('error')) return c.redirect('/?signin=failed');
@@ -175,9 +183,9 @@ export function createAuth({
       if (!session) return c.redirect('/?signin=failed');
 
       const previous = getCookie(c, SESSION_COOKIE);
-      if (previous) sessions.delete(previous);
+      if (previous) await sessions.delete(previous);
       const id = randomId();
-      sessions.set(id, session);
+      await sessions.set(id, session.tokens);
       setCookie(c, SESSION_COOKIE, id, cookieOptions(c));
       await onSignIn?.(session).catch((error: unknown) => {
         console.error('After sign-in:', error);
@@ -187,12 +195,11 @@ export function createAuth({
     .post('/logout', async (c) => {
       checkOrigin(c);
       const id = getCookie(c, SESSION_COOKIE);
-      const session = id ? sessions.get(id) : undefined;
-      if (id) sessions.delete(id);
+      const tokens = id ? await sessions.take(id) : undefined;
       deleteCookie(c, SESSION_COOKIE, { path: '/' });
-      const redirect = session
+      const redirect = tokens
         ? await provider.endSessionUrl({
-            idToken: session.tokens.idToken,
+            idToken: tokens.idToken,
             postLogoutRedirectUri: `${originOf(c)}/`,
           })
         : '/';
@@ -205,16 +212,16 @@ export function createAuth({
    * (`requirePermission`).
    */
   const guard = createMiddleware<SessionContext>(async (c, next) => {
-    const found = await current(c);
-    if (!found) {
+    const session = await current(c);
+    if (!session) {
       deleteCookie(c, SESSION_COOKIE, { path: '/' });
       throw new ApiError(401, ErrorCode.unauthenticated, 'Sign in first');
     }
     checkOrigin(c);
-    if (!found.session.access && c.req.path !== '/api/me') {
+    if (!session.access && c.req.path !== '/api/me') {
       throw new ApiError(403, ErrorCode.accessDenied, 'No role of this account opens the panel');
     }
-    c.set('session', found.session);
+    c.set('session', session);
     await next();
   });
 

@@ -4,6 +4,10 @@ import { MeResponseSchema } from '@dyingstar-admin/schemas';
 import { cookieValue, fakeProvider, ORIGIN, setup, signIn, tokens } from '../test/auth';
 import { LOGIN_COOKIE, persistencePermission, safeReturnTo, SESSION_COOKIE } from './auth';
 import type { OidcTokens } from './oidc';
+import { createSeal } from '../storage/seal';
+import { databaseShelves } from '../storage/shelf';
+import { testDatabase } from '../test/database';
+import { SessionEnded } from './oidc';
 
 describe('sign-in with Keycloak', () => {
   it('refuses the API without a session, and keeps the healthcheck open', async () => {
@@ -151,11 +155,52 @@ describe('sign-in with Keycloak', () => {
 
     const failing = fakeProvider(() => tokens({ expiresAt: Date.now() }));
     failing.provider.refresh = async () => {
-      throw new Error('session expired');
+      throw new SessionEnded('session expired');
     };
     const ctx2 = setup(failing);
     const second = await signIn(ctx2);
     expect((await ctx2.call('/api/me', { cookie: second.cookie })).status).toBe(401);
+  });
+
+  it('signs nobody out while Keycloak is away', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const away = async (expiresAt: number) => {
+      const provider = fakeProvider(() => tokens({ expiresAt }));
+      provider.provider.refresh = async () => {
+        throw new TypeError('fetch failed');
+      };
+      const ctx = setup(provider);
+      const { cookie } = await signIn(ctx);
+      return ctx.call('/api/me', { cookie });
+    };
+    // The token still holds for a few seconds, then is over.
+    expect((await away(Date.now() + 10_000)).status).toBe(200);
+    const res = await away(Date.now() - 1);
+    expect(res.status).toBe(503);
+    expect(res.headers.getSetCookie()).toEqual([]);
+    log.mockRestore();
+  });
+
+  it('serves a session from any pod, refreshed once for all of them', async () => {
+    const db = await testDatabase();
+    const shelves = () => databaseShelves(db, createSeal('secret'));
+    const issued = vi
+      .fn<() => OidcTokens>()
+      .mockReturnValueOnce(tokens({ expiresAt: Date.now() + 10_000 }))
+      .mockReturnValue(tokens());
+    const provider = fakeProvider(issued);
+    const pods = [setup(provider, {}, shelves()), setup(provider, {}, shelves())] as const;
+    const { cookie } = await signIn(pods[0]);
+
+    const answers = await Promise.all(
+      [...pods, ...pods].map((pod) => pod.call('/api/me', { cookie })),
+    );
+    expect(answers.map((a) => a.status)).toEqual([200, 200, 200, 200]);
+    expect(provider.provider.refresh).toHaveBeenCalledTimes(1);
+
+    await pods[1].call('/auth/logout', { method: 'POST', cookie });
+    expect((await pods[0].call('/api/me', { cookie })).status).toBe(401);
+    await db.close();
   });
 
   it('refuses writes sent from another origin', async () => {

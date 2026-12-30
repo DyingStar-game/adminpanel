@@ -93,7 +93,7 @@ not configured or without `svc-admin`, or a person without the matching permissi
 
 ## Journal (`/api/journal`)
 
-What the staff changed through the panel, whatever the service (ADR 0035): kept by the BFF in `JOURNAL_DIR` (a file of JSON lines a day, `JOURNAL_DAYS` days), in memory without it.
+What the staff changed through the panel, whatever the service (ADR 0035): kept by the BFF in its database for `JOURNAL_DAYS` days (ADR 0036), in memory without one.
 
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |

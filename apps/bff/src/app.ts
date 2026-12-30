@@ -118,6 +118,8 @@ export interface AppOptions {
   nebulaDir?: string | undefined;
   /** Where the record of writes to the game services goes (tests); stdout by default. */
   audit?: ((entry: AuditEntry) => void) | undefined;
+  /** Rejects when this pod cannot serve (its database), for `/health?deep=1`. */
+  ready?: (() => Promise<unknown>) | undefined;
   /** What the staff changed, for the staff (ADR 0035); in memory by default. */
   journal?: Journal | undefined;
 }
@@ -145,6 +147,7 @@ export function createApp({
   staticDir,
   nebulaDir,
   audit,
+  ready,
   journal = createJournal(),
 }: AppOptions) {
   const items =
@@ -163,7 +166,11 @@ export function createApp({
     return c.json({ error: ErrorCode.internal, message: 'Unexpected error' }, 500);
   });
 
-  app.get('/health', (c) => c.json<HealthResponse>({ status: 'ok', version: VERSION }));
+  // Alone, only that the process answers: a database away for a moment restarts nothing.
+  app.get('/health', async (c) => {
+    if (c.req.query('deep')) await ready?.();
+    return c.json<HealthResponse>({ status: 'ok', version: VERSION });
+  });
 
   if (auth) {
     app.route('/auth', auth.routes);

@@ -47,7 +47,7 @@ serves the built SPA, so the panel is **one image, one port** (3000).
 ```
 
 - **Sign-in** (ADR 0023): the BFF is a confidential OIDC client (authorization code + PKCE).
-  Sessions live in the BFF's memory, the browser holds an opaque `ds_admin_session` cookie;
+  Sessions live in the BFF's database (ADR 0036), the browser holds an opaque `ds_admin_session` cookie;
   tokens are refreshed by the BFF and never reach the browser.
 - **Permissions**: the person's Keycloak roles (realm roles and client roles on
   `dyingstar-admin`) give panel permissions (`packages/schemas/src/permissions.ts`). The BFF

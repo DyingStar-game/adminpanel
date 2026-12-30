@@ -45,7 +45,10 @@ export const JournalEntrySchema = z.object({
 export type JournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const JournalQuerySchema = z.object({
-  before: z.string().max(64).optional(),
+  before: z
+    .string()
+    .regex(/^\d{1,18}$/)
+    .optional(),
   section: z.enum(JOURNAL_SECTION_IDS).optional(),
   user: z.string().trim().max(100).optional(),
   target: z.string().max(100).optional(),

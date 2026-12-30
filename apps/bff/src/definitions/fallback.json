@@ -8,41 +8,25 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "opened",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "opened", "parent_id"]
         },
         {
           "zone": 1,
           "distance": 151,
           "frequency": 15,
-          "properties": [
-            "led_state"
-          ]
+          "properties": ["led_state"]
         },
         {
           "zone": 3,
           "distance": 152,
           "frequency": 2,
-          "properties": [
-            "qrcode",
-            "symbol",
-            "parcel_number",
-            "weight",
-            "damage",
-            "impacts"
-          ]
+          "properties": ["qrcode", "symbol", "parcel_number", "weight", "damage", "impacts"]
         },
         {
           "zone": 6,
           "distance": 153,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -53,20 +37,13 @@
           "zone": 0,
           "distance": 10000,
           "frequency": 5,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id",
-            "apartments"
-          ]
+          "properties": ["position", "rotation", "parent_id", "apartments"]
         },
         {
           "zone": 6,
           "distance": 10001,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -111,11 +88,7 @@
           "zone": 0,
           "distance": 3000,
           "frequency": 1,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -184,19 +157,13 @@
           "zone": 0,
           "distance": 200000,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 200001,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -207,24 +174,13 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "scenename",
-            "parent_id",
-            "motion"
-          ]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion"]
         },
         {
           "zone": 6,
           "distance": 150,
           "frequency": 3,
-          "properties": [
-            "scenename",
-            "content",
-            "damage",
-            "impacts"
-          ]
+          "properties": ["scenename", "content", "damage", "impacts"]
         }
       ]
     },
@@ -235,11 +191,7 @@
           "zone": 0,
           "distance": 3000,
           "frequency": 1,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -293,9 +245,7 @@
           "zone": 6,
           "distance": 10000,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -327,9 +277,7 @@
           "zone": 6,
           "distance": 100000,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -340,22 +288,13 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "scenename",
-            "parent_id",
-            "motion",
-            "weight"
-          ]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion", "weight"]
         },
         {
           "zone": 6,
           "distance": 150,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -366,11 +305,7 @@
           "zone": 0,
           "distance": 25000,
           "frequency": 1,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -395,10 +330,7 @@
           "zone": 2,
           "distance": 25000,
           "frequency": 1,
-          "properties": [
-            "summary",
-            "summary_tick"
-          ]
+          "properties": ["summary", "summary_tick"]
         }
       ]
     },
@@ -409,11 +341,7 @@
           "zone": 0,
           "distance": 8000,
           "frequency": 2,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -440,23 +368,13 @@
           "zone": 0,
           "distance": 8000,
           "frequency": 1,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 8001,
           "frequency": 1,
-          "properties": [
-            "scenename",
-            "label",
-            "owner_id",
-            "owner_name",
-            "items"
-          ]
+          "properties": ["scenename", "label", "owner_id", "owner_name", "items"]
         }
       ]
     },
@@ -467,21 +385,13 @@
           "zone": 0,
           "distance": 6000,
           "frequency": 2,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 6001,
           "frequency": 1,
-          "properties": [
-            "scenename",
-            "visitors",
-            "hour"
-          ]
+          "properties": ["scenename", "visitors", "hour"]
         }
       ]
     },
@@ -492,12 +402,7 @@
           "zone": 0,
           "distance": 1000,
           "frequency": 5,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id",
-            "size"
-          ]
+          "properties": ["position", "rotation", "parent_id", "size"]
         },
         {
           "zone": 6,
@@ -528,11 +433,7 @@
           "zone": 0,
           "distance": 3000,
           "frequency": 1,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -559,22 +460,13 @@
           "zone": 0,
           "distance": 300,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "scenename",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "scenename", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 301,
           "frequency": 5,
-          "properties": [
-            "scenename",
-            "data",
-            "terrain_settled"
-          ]
+          "properties": ["scenename", "data", "terrain_settled"]
         }
       ]
     },
@@ -659,22 +551,13 @@
           "zone": 0,
           "distance": 2000000000,
           "frequency": 1,
-          "properties": [
-            "name",
-            "positions",
-            "rotations",
-            "from_timestamp",
-            "parent_id",
-            "state"
-          ]
+          "properties": ["name", "positions", "rotations", "from_timestamp", "parent_id", "state"]
         },
         {
           "zone": 6,
           "distance": 2000000001,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -735,9 +618,7 @@
           "zone": 1,
           "distance": 200,
           "frequency": 1,
-          "properties": [
-            "appearance"
-          ]
+          "properties": ["appearance"]
         },
         {
           "zone": 2,
@@ -753,9 +634,7 @@
               "frequency": 8
             }
           ],
-          "properties": [
-            "vr_hands"
-          ]
+          "properties": ["vr_hands"]
         }
       ]
     },
@@ -766,11 +645,7 @@
           "zone": 0,
           "distance": 10000,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
@@ -799,21 +674,13 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "shelf_slots_occupied",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "shelf_slots_occupied", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 153,
           "frequency": 3,
-          "properties": [
-            "scenename",
-            "name"
-          ]
+          "properties": ["scenename", "name"]
         }
       ]
     },
@@ -824,22 +691,13 @@
           "zone": 0,
           "distance": 1500,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 1501,
           "frequency": 5,
-          "properties": [
-            "scenename",
-            "terrain_settled",
-            "damage",
-            "impacts"
-          ]
+          "properties": ["scenename", "terrain_settled", "damage", "impacts"]
         }
       ]
     },
@@ -871,12 +729,7 @@
           "zone": 6,
           "distance": 10001,
           "frequency": 3,
-          "properties": [
-            "scenename",
-            "name",
-            "terrain_settled",
-            "poi_uuid"
-          ]
+          "properties": ["scenename", "name", "terrain_settled", "poi_uuid"]
         }
       ]
     },
@@ -887,21 +740,13 @@
           "zone": 0,
           "distance": 400000000000,
           "frequency": 1,
-          "properties": [
-            "name",
-            "positions",
-            "rotations",
-            "from_timestamp",
-            "parent_id"
-          ]
+          "properties": ["name", "positions", "rotations", "from_timestamp", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 400000000001,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -912,19 +757,13 @@
           "zone": 0,
           "distance": 200000,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 200001,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -935,21 +774,13 @@
           "zone": 0,
           "distance": 300,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 301,
           "frequency": 5,
-          "properties": [
-            "scenename",
-            "terrain_settled",
-            "size"
-          ]
+          "properties": ["scenename", "terrain_settled", "size"]
         }
       ]
     },
@@ -960,19 +791,13 @@
           "zone": 0,
           "distance": 10000,
           "frequency": 5,
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 10001,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -983,22 +808,13 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": [
-            "position",
-            "rotation",
-            "scenename",
-            "parent_id",
-            "motion",
-            "weight"
-          ]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion", "weight"]
         },
         {
           "zone": 6,
           "distance": 150,
           "frequency": 3,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -1062,19 +878,13 @@
           "zone": 2,
           "distance": 200,
           "frequency": 30,
-          "properties": [
-            "suspension_shocks",
-            "impacts"
-          ]
+          "properties": ["suspension_shocks", "impacts"]
         },
         {
           "zone": 6,
           "distance": 200,
           "frequency": 1,
-          "properties": [
-            "scenename",
-            "spawned_by"
-          ]
+          "properties": ["scenename", "spawned_by"]
         }
       ]
     },
@@ -1100,10 +910,7 @@
           "zone": 6,
           "distance": 150,
           "frequency": 3,
-          "properties": [
-            "scenename",
-            "slot_id"
-          ]
+          "properties": ["scenename", "slot_id"]
         }
       ]
     },
@@ -1178,21 +985,13 @@
               "frequency": 10
             }
           ],
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id",
-            "weight_on_platform"
-          ]
+          "properties": ["position", "rotation", "parent_id", "weight_on_platform"]
         },
         {
           "zone": 6,
           "distance": 5403,
           "frequency": 1,
-          "properties": [
-            "scenename",
-            "name"
-          ]
+          "properties": ["scenename", "name"]
         }
       ]
     },
@@ -1217,21 +1016,13 @@
               "frequency": 10
             }
           ],
-          "properties": [
-            "position",
-            "rotation",
-            "parent_id"
-          ]
+          "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
           "distance": 5403,
           "frequency": 1,
-          "properties": [
-            "scenename",
-            "name",
-            "is_platform_spawned"
-          ]
+          "properties": ["scenename", "name", "is_platform_spawned"]
         }
       ]
     },
@@ -1256,20 +1047,13 @@
           "zone": 1,
           "distance": 20000000,
           "frequency": 0.2,
-          "properties": [
-            "valid_at",
-            "model_day",
-            "scales",
-            "fields"
-          ]
+          "properties": ["valid_at", "model_day", "scales", "fields"]
         },
         {
           "zone": 6,
           "distance": 20000001,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     },
@@ -1299,20 +1083,13 @@
           "zone": 1,
           "distance": 20000000,
           "frequency": 0.2,
-          "properties": [
-            "from_timestamp",
-            "keyframe_dt_s",
-            "track",
-            "intensity_track"
-          ]
+          "properties": ["from_timestamp", "keyframe_dt_s", "track", "intensity_track"]
         },
         {
           "zone": 6,
           "distance": 20000001,
           "frequency": 1,
-          "properties": [
-            "scenename"
-          ]
+          "properties": ["scenename"]
         }
       ]
     }

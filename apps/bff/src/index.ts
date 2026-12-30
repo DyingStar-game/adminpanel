@@ -14,11 +14,19 @@ import { createTerrainClient } from './clients/terrain';
 import { createWeatherClient } from './clients/weather';
 import { createUniversesimulatorClient } from './clients/universesimulator';
 import { authEnv, loadEnv } from './env';
-import { createDefinitionsService } from './services/definitions';
+import { createDefinitionsService, SHARED_TTL_MS } from './services/definitions';
 import { createJournal } from './services/journal';
+import { createPostgres, migrate } from './storage/database';
+import { databaseJournalStore } from './storage/journalStore';
+import { createSeal } from './storage/seal';
+import { databaseShelves } from './storage/shelf';
 
 const env = loadEnv();
 const { issuer, discoveryUrl, clientId, clientSecret, ...session } = authEnv(env);
+const database = env.DATABASE_URL ? createPostgres(env.DATABASE_URL) : undefined;
+// Fails the start when it cannot: Kubernetes tries again, the pods in place go on serving.
+if (database) await migrate(database);
+const shelves = database && databaseShelves(database, createSeal(clientSecret));
 // One svc-admin token for every game service's internal API (ADR 0023).
 const serviceToken = env.SVC_ADMIN_CLIENT_SECRET
   ? createServiceTokenSource({
@@ -98,6 +106,7 @@ const app = createApp({
     provider: createOidcProvider({ issuer, discoveryUrl, clientId, clientSecret }),
     clientId,
     ...session,
+    ...(shelves ? { shelves } : {}),
     onSignIn: social && registerStaffInSocial(social),
   }),
   definitions: createDefinitionsService({
@@ -106,15 +115,20 @@ const app = createApp({
     ref: env.DEFINITIONS_REF,
     ttlMs: env.DEFINITIONS_TTL_MS,
     githubToken: env.GITHUB_TOKEN,
+    shared: shelves?.('definitions', { ttlMs: SHARED_TTL_MS }),
   }),
   persistenceTimeoutMs: env.PERSISTENCE_TIMEOUT_MS,
   readCacheTtlMs: env.READ_CACHE_TTL_MS,
   staticDir: env.STATIC_DIR,
   nebulaDir: env.NEBULA_DIR,
-  journal: createJournal({ dir: env.JOURNAL_DIR, days: env.JOURNAL_DAYS }),
+  ready: database && (() => database.query('SELECT 1')),
+  journal: createJournal({
+    ...(database ? { store: databaseJournalStore(database) } : {}),
+    days: env.JOURNAL_DAYS,
+  }),
 });
 
-serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`DyingStar Admin BFF listening on http://localhost:${info.port}`);
   console.log(`Environment: ${env.ENVIRONMENT}`);
   console.log(`Game server: ${env.GAME_SERVER_NAME}`);
@@ -140,6 +154,21 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(
     `Organisation management: ${social?.manages ? env.SVC_ADMIN_CLIENT_ID : 'off (no SVC_ADMIN_CLIENT_SECRET)'}`,
   );
-  console.log(`Journal: ${env.JOURNAL_DIR ?? 'in memory (lost on restart)'}`);
+  console.log(
+    `Sessions and journal: ${database ? 'database' : 'in memory (one process, lost on restart)'}`,
+  );
   console.log(`Keycloak: ${issuer} (client ${clientId})`);
 });
+
+/** What is being answered is finished before leaving, so an update cuts nobody off. */
+let leaving = false;
+const leave = () => {
+  if (leaving) return;
+  leaving = true;
+  server.close(() => {
+    void Promise.resolve(database?.close()).finally(() => process.exit(0));
+  });
+  if ('closeIdleConnections' in server) server.closeIdleConnections();
+};
+process.on('SIGTERM', leave);
+process.on('SIGINT', leave);
