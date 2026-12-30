@@ -546,6 +546,8 @@ const SIZE: Record<MarkKind, number> = {
   mine: 5,
   herd: 6,
   storm: 6,
+  lava: 6,
+  discovery: 5,
   station: 6,
   rock: 3,
   object: 3,
@@ -559,6 +561,18 @@ function sign(ctx: CanvasRenderingContext2D, kind: MarkKind, x: number, y: numbe
     ctx.moveTo(x, y - r);
     ctx.lineTo(x + r, y + r * 0.8);
     ctx.lineTo(x - r, y + r * 0.8);
+    ctx.closePath();
+  } else if (kind === 'lava') {
+    // A drop.
+    ctx.moveTo(x, y - r * 1.3);
+    ctx.quadraticCurveTo(x + r * 1.4, y + r, x, y + r);
+    ctx.quadraticCurveTo(x - r * 1.4, y + r, x, y - r * 1.3);
+    ctx.closePath();
+  } else if (kind === 'discovery') {
+    ctx.moveTo(x, y - r * 1.2);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r * 1.2);
+    ctx.lineTo(x - r, y);
     ctx.closePath();
   } else if (kind === 'vehicle') {
     ctx.moveTo(x, y - r * 1.2);

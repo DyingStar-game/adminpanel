@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useItem, useItemsPage } from '@/hooks/queries';
 import { itemLabel } from '@/lib/itemLabel';
 import { useNebulaText } from '~/i18n';
-import { readable } from '~/lib/words';
+import { typeText } from '~/lib/words';
 
 const SHOWN = 6;
 const LINK = 'truncate text-link hover:underline';
@@ -39,7 +39,7 @@ export function ObjectContents({ id, holder }: ObjectContentsProps) {
                 <Link to="/items/$uuid" params={{ uuid: item.object_uuid }} className={LINK}>
                   {itemLabel(item)}
                 </Link>
-                <span className="shrink-0 text-xs text-fg-3">{readable(item.object_type)}</span>
+                <span className="shrink-0 text-xs text-fg-3">{typeText(n, item.object_type)}</span>
               </li>
             ))}
             {left > 0 && <li className="text-xs text-fg-3">{n('desk.later', { count: left })}</li>}

@@ -5,7 +5,7 @@ import { formatAmount } from '@/lib/economy';
 import { formatQuantity } from '@/lib/simulation';
 import { useResources } from '~/hooks/useResources';
 import { useNebulaText } from '~/i18n';
-import { ago, readable } from '~/lib/words';
+import { ago, typeText } from '~/lib/words';
 import { useView } from '~/stores/view';
 
 interface DoingLinesProps {
@@ -28,7 +28,7 @@ export function DoingLines({ doings, currency, villages, ofOne = false }: DoingL
   const resources = useResources(doings.some((d) => d.resourceId));
   const { goTo, flyTo } = useView.getState();
   const what = (d: Doing) => {
-    if (d.objectKind) return readable(d.objectKind);
+    if (d.objectKind) return typeText(n, d.objectKind);
     const good = resources.find((r) => r.id === d.resourceId);
     return `${formatQuantity(d.quantity ?? 0, locale)} ${good?.unit ?? ''} ${good?.label ?? ''}`;
   };

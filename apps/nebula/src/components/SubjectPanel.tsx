@@ -14,7 +14,7 @@ import { useNebulaText, type NebulaText } from '~/i18n';
 import type { Heat } from '~/lib/heat';
 import { compareHealth, nearest, type Mark } from '~/lib/marks';
 import { subjectOf, type SubjectId } from '~/lib/subjects';
-import { formatMass, statusText } from '~/lib/words';
+import { formatMass, statusText, typeText } from '~/lib/words';
 import { byRank } from '~/lib/powers';
 import { INK, markColor } from '~/map/palette';
 import { useView, type Selection } from '~/stores/view';
@@ -32,7 +32,7 @@ const LISTED: Record<SubjectId, readonly Mark['kind'][]> = {
   economy: ['village'],
   npcs: ['npc'],
   players: ['player'],
-  nature: ['herd', 'storm'],
+  nature: ['herd', 'storm', 'lava', 'discovery'],
   objects: ['object', 'station', 'vehicle', 'depot', 'mine'],
 };
 
@@ -135,7 +135,7 @@ export function SubjectPanel({ world }: { world: World }) {
   const found = [
     ...powers.filter((p) => matches(p.name)).map((p) => ({ kind: 'power' as const, power: p })),
     ...all
-      .filter((m) => matches(`${m.name ?? ''} ${m.objectType}`))
+      .filter((m) => matches(`${m.name ?? ''} ${typeText(n, m.objectType)} ${m.objectType}`))
       .map((m) => ({ kind: 'mark' as const, mark: m })),
   ];
   const rows = found.slice(0, ROWS).map((entry): Row =>
@@ -148,9 +148,7 @@ export function SubjectPanel({ world }: { world: World }) {
         }
       : {
           selection: { kind: entry.mark.kind, id: entry.mark.id },
-          name:
-            entry.mark.name ??
-            (entry.mark.kind === 'object' ? entry.mark.objectType : n(`kinds.${entry.mark.kind}`)),
+          name: entry.mark.name ?? typeText(n, entry.mark.objectType),
           note:
             id === 'territory'
               ? n('territory.nobody')
@@ -287,6 +285,5 @@ function note(n: NebulaText, mark: Mark, world: World): string {
       : n(`health.${mark.health ?? 'none'}`);
   }
   if (mark.kind === 'npc') return statusText(n, world.states.get(mark.id));
-  if (mark.kind === 'object') return mark.name ? mark.objectType : '';
-  return mark.name ? n(`kinds.${mark.kind}`) : '';
+  return mark.name ? typeText(n, mark.objectType) : '';
 }

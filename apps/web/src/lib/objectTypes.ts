@@ -24,6 +24,20 @@ const TYPE_COLORS: Record<string, string> = {
   vehicle: '#e11d48',
   vehicle_component: '#fb923c',
   player: '#10b981',
+  mine: '#b45309',
+  cave: '#7c5e4a',
+  vehicle_lift: '#0891b2',
+  discovery: '#14b8a6',
+  lava_flow: '#ea580c',
+  dust_devil: '#d6a15c',
+  dust_wall: '#b7791f',
+  weather_system: '#60a5fa',
+  weather_field: '#93c5fd',
+  fauna_group: '#65a30d',
+  ld_sandbox: '#a855f7',
+  ld_plan: '#c084fc',
+  ld_prefab: '#d8b4fe',
+  ld_volume: '#e9d5ff',
 };
 
 /** Fallback palette for types the mock-up did not know. */

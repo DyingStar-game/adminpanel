@@ -1,5 +1,6 @@
 import { formatQuantity } from '@/lib/simulation';
 import type { NebulaText } from '~/i18n';
+import { en } from '~/i18n/en';
 
 /** "3 min ago", in the viewer's language. */
 export function ago(iso: string, locale: string, now = Date.now()): string {
@@ -31,6 +32,11 @@ export function mineralText(n: NebulaText, mineral: string): string {
 export function readable(id: string): string {
   const word = (id.split('/').at(-1) ?? id).replace(/\.tscn$/, '').replaceAll('_', ' ');
   return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** What an object of the game is; a type Nebula does not know yet, by the game's own word. */
+export function typeText(n: NebulaText, type: string): string {
+  return type in en.types ? n(`types.${type as keyof typeof en.types}`) : readable(type);
 }
 
 /** A weight one reads at a glance: kilograms, then tonnes. */

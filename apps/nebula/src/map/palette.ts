@@ -25,6 +25,8 @@ export const KIND_COLORS: Record<MarkKind, string> = {
   mine: '#c98d5a',
   herd: '#9bd17b',
   storm: '#d9b38c',
+  lava: '#ff6b3d',
+  discovery: '#5fd0c5',
   station: '#c3b5fd',
   rock: '#c78d9b',
   object: '#8f8a9e',

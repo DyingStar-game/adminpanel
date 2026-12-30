@@ -14,6 +14,7 @@ import { find, type Finding } from '~/lib/search';
 import type { Body } from '~/lib/bodies';
 import { SUBJECTS } from '~/lib/subjects';
 import { useView } from '~/stores/view';
+import { typeText } from '~/lib/words';
 
 /** Corporations found at most, beside everything else. */
 const CORPORATIONS = 4;
@@ -55,7 +56,7 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
           id: m.id,
           group: 'places' as const,
           label: m.name ?? '',
-          hint: m.kind === 'object' ? m.objectType : n(`kinds.${m.kind}`),
+          hint: typeText(n, m.objectType),
           mark: m,
         })),
       ...SUBJECTS.flatMap((subject) =>
@@ -101,7 +102,7 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
         id: r.uuid,
         group: 'more' as const,
         label: r.label,
-        hint: r.hint ?? r.objectType,
+        hint: r.hint ?? (r.objectType && typeText(n, r.objectType)),
       })),
   ];
 

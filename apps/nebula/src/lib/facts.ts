@@ -14,6 +14,8 @@ interface Facts {
   sentence?: NebulaKey;
   /** The mineral it is about, by the game's id: the sheet names it. */
   mineral?: string;
+  /** What it calls itself, when it is not under `name`. */
+  name?: string;
 }
 
 type Reader = (data: unknown, locale: string) => Facts;
@@ -30,7 +32,12 @@ const optional = z.number().optional().catch(undefined);
 const named = z.string().min(1).optional().catch(undefined);
 const number = (value: number, locale: string, style?: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat(locale, { maximumFractionDigits: 0, ...style }).format(value);
+const metres = (value: number, locale: string) => `${number(value, locale)} m`;
+const kmh = (perSecond: number, locale: string) =>
+  `${number(Math.abs(perSecond) * 3.6, locale)} km/h`;
 const percent = (value: number, locale: string) => number(value, locale, { style: 'percent' });
+
+const withName = (name: string | undefined) => (name ? { name } : {});
 
 /** Keeps the figures the game gave a number for. */
 const figures = (
@@ -72,7 +79,7 @@ const READERS: Record<string, Reader | undefined> = {
       figures: figures(
         ['facts.richness', richness, percent],
         ['facts.rocks', rock_count, number],
-        ['facts.width', zone_size, (metres, l) => `${number(metres, l)} m`],
+        ['facts.width', zone_size, metres],
       ).in(locale),
     }),
   ),
@@ -105,6 +112,85 @@ const READERS: Record<string, Reader | undefined> = {
         ['facts.mass', content?.mass_kg, formatMass],
         ['facts.purity', content?.purity, percent],
       ).in(locale),
+    }),
+  ),
+  dust_devil: reader(
+    z.object({ wind_m_s: optional, height_m: optional, radius_m: optional }),
+    ({ wind_m_s, height_m, radius_m }, locale) => ({
+      figures: figures(
+        ['facts.wind', wind_m_s, kmh],
+        ['facts.height', height_m, metres],
+        ['facts.width', radius_m && radius_m * 2, metres],
+      ).in(locale),
+    }),
+  ),
+  dust_wall: reader(
+    z.object({ speed_m_s: optional, height_m: optional, length_m: optional }),
+    ({ speed_m_s, height_m, length_m }, locale) => ({
+      figures: figures(
+        ['facts.speed', speed_m_s, kmh],
+        ['facts.height', height_m, metres],
+        ['facts.length', length_m, metres],
+      ).in(locale),
+    }),
+  ),
+  lava_flow: reader(z.object({ field_radius_m: optional }), ({ field_radius_m }, locale) => ({
+    sentence: 'facts.lava',
+    figures: figures(['facts.width', field_radius_m && field_radius_m * 2, metres]).in(locale),
+  })),
+  discovery: reader(
+    z.object({
+      status: z.enum(['unnamed', 'pending', 'approved', 'refused']).catch('unnamed'),
+      approved_name: named,
+      proposed_name: named,
+    }),
+    ({ status, approved_name, proposed_name }) => ({
+      ...withName(approved_name ?? proposed_name),
+      sentence: `facts.${status}`,
+      figures: [],
+    }),
+  ),
+  mine: reader(
+    z.object({ faces: z.record(z.string(), z.unknown()).catch({}) }),
+    ({ faces }, locale) => ({
+      figures: figures(['facts.galleries', Object.keys(faces).length, number]).in(locale),
+    }),
+  ),
+  vehicle_lift: reader(
+    z.object({ descent_depth: optional, stop_depths: z.array(z.number()).catch([]) }),
+    ({ descent_depth, stop_depths }, locale) => ({
+      figures: figures(
+        ['facts.depth', descent_depth, metres],
+        ['facts.stops', stop_depths.length || undefined, number],
+      ).in(locale),
+    }),
+  ),
+  storage_area: reader(
+    z.object({ size: z.object({ x: z.number(), y: z.number() }) }),
+    (area, l) => ({
+      figures: [
+        { label: 'facts.yard', value: `${number(area.size.x, l)} × ${metres(area.size.y, l)}` },
+      ],
+    }),
+  ),
+  shelf: reader(z.object({ shelf_slots_occupied: z.array(z.boolean()) }), (shelf) => ({
+    figures: [
+      {
+        label: 'facts.slots',
+        value: `${shelf.shelf_slots_occupied.filter(Boolean).length} / ${shelf.shelf_slots_occupied.length}`,
+      },
+    ],
+  })),
+  ld_plan: reader(z.object({ label: named }), ({ label }) => ({ ...withName(label), figures: [] })),
+  ld_volume: reader(z.object({ label: named }), ({ label }) => ({
+    ...withName(label),
+    figures: [],
+  })),
+  ld_prefab: reader(
+    z.object({ label: named, items: z.array(z.unknown()).catch([]) }),
+    ({ label, items }, locale) => ({
+      ...withName(label),
+      figures: figures(['facts.pieces', items.length, number]).in(locale),
     }),
   ),
 };

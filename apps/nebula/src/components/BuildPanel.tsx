@@ -4,7 +4,7 @@ import { useSceneOptions } from '@/hooks/useScenes';
 import { useNebulaText } from '~/i18n';
 import { NOWHERE } from '~/lib/placing';
 import { plain } from '~/lib/search';
-import { readable } from '~/lib/words';
+import { readable, typeText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { DeskRow } from './desk/DeskRow';
 import { ListPanel } from './ListPanel';
@@ -24,7 +24,7 @@ export function BuildPanel() {
   const counted = scenes.some((s) => s.count > 0);
   const found = scenes
     .filter((s) => !NOT_BUILT.includes(s.objectType))
-    .filter((s) => plain(`${readable(s.scenename)} ${readable(s.objectType)}`).includes(wanted))
+    .filter((s) => plain(`${readable(s.scenename)} ${typeText(n, s.objectType)}`).includes(wanted))
     .sort((a, b) => b.count - a.count || a.scenename.localeCompare(b.scenename));
   return (
     <ListPanel title={n('tools.place')}>
@@ -41,7 +41,7 @@ export function BuildPanel() {
           <li key={`${objectType}/${scenename}`}>
             <DeskRow
               title={readable(scenename)}
-              detail={objectType ? readable(objectType) : counted ? n('placing.never') : '…'}
+              detail={objectType ? typeText(n, objectType) : counted ? n('placing.never') : '…'}
               aside={count || null}
               picked={false}
               onPick={() =>

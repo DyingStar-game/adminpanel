@@ -21,6 +21,8 @@ export const MARK_KINDS = [
   'mine',
   'herd',
   'storm',
+  'lava',
+  'discovery',
   'station',
   'rock',
   'object',
@@ -59,9 +61,15 @@ const KIND_OF_TYPE: Record<string, MarkKind> = {
   miningzone: 'mine',
   fauna_group: 'herd',
   dust_devil: 'storm',
+  dust_wall: 'storm',
+  lava_flow: 'lava',
+  discovery: 'discovery',
   station: 'station',
   miningrock: 'rock',
 };
+
+/** The sky, saved as objects over the ground: the weather draws it. */
+const IN_THE_SKY = ['weather_system', 'weather_field'];
 
 /** The worse first: what a list or a map shows before anything else. */
 const WORST_FIRST: readonly StockHealth[] = ['empty', 'below', 'full', 'ok', 'none'];
@@ -98,7 +106,10 @@ export function buildMarks(
 ): Mark[] {
   const simulated = new Map(network?.villages.map((v) => [v.id, v]));
   const inOrbit = new Set(map?.inOrbit);
-  return [...(map?.points ?? []), ...inOrbit].map((point) => {
+  const things = [...(map?.points ?? []), ...inOrbit].filter(
+    (point) => !IN_THE_SKY.includes(point.object_type),
+  );
+  return things.map((point) => {
     const village = simulated.get(point.object_uuid);
     const isNpc = point.npc === true || npcs.has(point.object_uuid);
     const kind =

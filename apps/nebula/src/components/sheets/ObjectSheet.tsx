@@ -8,7 +8,7 @@ import type { Body } from '~/lib/bodies';
 import { factsOf } from '~/lib/facts';
 import type { Mark } from '~/lib/marks';
 import { NOWHERE } from '~/lib/placing';
-import { mineralText, readable } from '~/lib/words';
+import { mineralText, readable, typeText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { ObjectContents } from './ObjectContents';
 import { Sheet } from './Sheet';
@@ -17,22 +17,26 @@ import { Sheet } from './Sheet';
 export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; body: Body }) {
   const { n, locale } = useNebulaText();
   const { data: item } = useItem(mark.id, { live: true });
-  const { figures, mineral, sentence } = factsOf(mark.objectType, item?.object_data, locale);
+  const { figures, mineral, sentence, name } = factsOf(mark.objectType, item?.object_data, locale);
   const holds = mineral && mineralText(n, mineral);
   const can = useCan();
   const { edit, remove } = useItemActions();
   const place = useView((s) => s.place);
   const holder = item?.object_data.parent_id;
   const scene = item?.object_data.scenename;
-  const title = mark.name ?? holds ?? readable(typeof scene === 'string' ? scene : mark.objectType);
+  const title =
+    mark.name ??
+    name ??
+    holds ??
+    (typeof scene === 'string' ? readable(scene) : typeText(n, mark.objectType));
   return (
     <Sheet
-      kind={n(`kinds.${mark.kind}`)}
+      kind={typeText(n, mark.objectType)}
       title={title}
       sentence={
         holds
           ? n('object.holds', { mineral: holds })
-          : n(sentence ?? 'object.sentence', { type: readable(mark.objectType) })
+          : n(sentence ?? 'object.sentence', { type: typeText(n, mark.objectType) })
       }
       figures={figures.map(({ label, value }) => ({ label: n(label), value }))}
       footer={where}

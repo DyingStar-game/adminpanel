@@ -413,7 +413,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'nature',
     icon: PawPrintIcon,
     ...persistence,
-    marks: ['herd', 'storm'],
+    marks: ['herd', 'storm', 'lava', 'discovery'],
     routes: 'plain',
     layers: [
       { ...weather, id: 'weather', label: 'weather.weather', icon: WindIcon },
