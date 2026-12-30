@@ -196,7 +196,7 @@ default.
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
 | GET | `/api/events/missions` | `events.view` | `{ missions }`: those written by hand, on offer or taken |
-| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ villageId, title, text, players, hours, credits }`, texts in `en` and `fr`; the simulator lets only admins have the treasury pay |
+| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ villageId, title, text, players, hours, credits }`, texts in `en` and `fr`, `credits` paid by the treasury |
 | DELETE | `/api/events/missions/:id` | `events.plan` | Takes it back; its credits return to the treasury |
 | GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
 | GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |

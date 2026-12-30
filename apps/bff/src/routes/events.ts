@@ -38,7 +38,7 @@ export function eventsRoutes(simulation: UniversesimulatorClient) {
         await simulation.stopEvents(token(c), c.req.valid('param').id);
         return c.body(null, 204);
       })
-      // Written by hand: the simulator lets only admins have the treasury pay.
+      // Written by hand.
       .get('/missions', async (c) => c.json(await simulation.writtenMissions(token(c))))
       .post('/missions', plan, validate('json', zNewWrittenMission), async (c) => {
         await simulation.writeMission(token(c), c.req.valid('json'));

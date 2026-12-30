@@ -5,12 +5,11 @@ import { mark } from '~/test/fixtures';
 import { renderNebula } from '~/test/render';
 import { MissionEditor } from './MissionEditor';
 
-const show = (pays: boolean) => {
+const show = () => {
   const onSend = vi.fn();
   renderNebula(
     <MissionEditor
       villages={[mark({ id: 'v', name: 'M0001', kind: 'village' })]}
-      pays={pays}
       pending={false}
       onSend={onSend}
       onClose={() => {}}
@@ -22,7 +21,7 @@ const type = (name: string, text: string) =>
   userEvent.type(screen.getByRole('textbox', { name }), text);
 
 it('offers a mission once it is told in both languages and leads somewhere', async () => {
-  const onSend = show(true);
+  const onSend = show();
   await userEvent.type(await screen.findByRole('combobox', { name: 'Village to go to' }), 'm0001');
   await type('Title (French)', 'Le puits');
   await type('What it tells the players (French)', 'Allez voir.');
@@ -41,10 +40,4 @@ it('offers a mission once it is told in both languages and leads somewhere', asy
     hours: 72,
     credits: 50,
   });
-});
-
-it('asks nothing of money to who may not spend it', async () => {
-  show(false);
-  await screen.findByRole('combobox', { name: 'Village to go to' });
-  expect(screen.queryByRole('textbox', { name: 'Credits' })).not.toBeInTheDocument();
 });

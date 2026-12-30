@@ -833,6 +833,7 @@ export const en = {
     allGood: 'It has what it needs.',
     empty: 'It is out of {{resources}}.',
     below: 'It is running low on {{resources}}.',
+    story: 'What happens here is yours to tell.',
     notSimulated: 'The simulation does not run this village.',
     stocks: 'Stocks',
     adjust: 'Adjust',

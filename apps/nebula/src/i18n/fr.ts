@@ -850,6 +850,7 @@ export const fr: typeof en = {
     allGood: 'Il a ce qu’il lui faut.',
     empty: 'Il n’a plus de : {{resources}}.',
     below: 'Il sera bientôt à court de : {{resources}}.',
+    story: 'Ce qui arrive ici, c’est à vous de l’écrire.',
     notSimulated: 'La simulation ne fait pas tourner ce village.',
     stocks: 'Stocks',
     adjust: 'Régler',

@@ -182,8 +182,8 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **From the sheet of a village**: what, when, then the effect before the second click; it is called off
   there until it begins. The kinds, who may, the moments and the effects are told by the simulator (its
   ADR 0028).
-- **Rights** (maintainer): narrators plan what moves no money (wall of dust, inspection, convoy);
-  breakdowns are for admins. `/api/events` is apart from `/api/simulation`, which narrators do not have.
+- **Rights** (maintainer): narrators plan every kind, as admins do (2026-12-30; at first, not what costs
+  the treasury), and write missions that pay. `/api/events` is apart from `/api/simulation`, which narrators do not have.
 - **Moments that cannot be are not offered**; the simulator checks again, and its refusal is said.
 
 ### Scenarios (2026-12-29)

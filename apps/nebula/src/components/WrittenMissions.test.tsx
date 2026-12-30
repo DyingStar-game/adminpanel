@@ -20,7 +20,7 @@ const mission = (n: number, credits: number) => ({
   taken: false,
 });
 
-it('lists them; the narration takes back only those that pay nothing', async () => {
+it('lists them; who tells the story takes one back', async () => {
   const gone: string[] = [];
   server.use(
     http.get('*/api/events/missions', () =>
@@ -37,7 +37,9 @@ it('lists them; the narration takes back only those that pay nothing', async () 
     permissions: ['events.plan'],
   });
   expect(await screen.findByRole('button', { name: /Mission 2.*M0001/ })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Take it back' }));
+  const [first] = screen.getAllByRole('button', { name: 'Take it back' });
+  if (!first) throw new Error('a mission to take back');
+  await userEvent.click(first);
   await userEvent.click(screen.getByRole('button', { name: 'Yes, take it back' }));
   await waitFor(() => expect(gone).toEqual([mission(1, 0).missionId]));
   await userEvent.click(screen.getByRole('button', { name: 'Write a mission' }));

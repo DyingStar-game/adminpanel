@@ -13,8 +13,6 @@ const MOST = { players: 100, days: 30, credits: 100_000 };
 
 interface MissionEditorProps {
   villages: readonly Mark[];
-  /** Whether one may have the treasury pay. */
-  pays: boolean;
   pending: boolean;
   onSend: (mission: NewWrittenMission) => void;
   onClose: () => void;
@@ -26,7 +24,7 @@ const within = (text: string, least: number, most: number) => {
 };
 
 /** A mission written by hand: a village to go to, a title and a text in the languages of the game. */
-export function MissionEditor({ villages, pays, pending, onSend, onClose }: MissionEditorProps) {
+export function MissionEditor({ villages, pending, onSend, onClose }: MissionEditorProps) {
   const { n } = useNebulaText();
   const [title, setTitle] = useState({ fr: '', en: '' });
   const [text, setText] = useState({ fr: '', en: '' });
@@ -102,17 +100,15 @@ export function MissionEditor({ villages, pays, pending, onSend, onClose }: Miss
             onChange={(event) => setDays(event.target.value)}
           />
         </label>
-        {pays && (
-          <label className={field}>
-            {n('written.credits')}
-            <Input
-              inputMode="numeric"
-              value={credits}
-              aria-invalid={numbers.credits === null}
-              onChange={(event) => setCredits(event.target.value)}
-            />
-          </label>
-        )}
+        <label className={field}>
+          {n('written.credits')}
+          <Input
+            inputMode="numeric"
+            value={credits}
+            aria-invalid={numbers.credits === null}
+            onChange={(event) => setCredits(event.target.value)}
+          />
+        </label>
       </div>
       <p className="text-xs text-fg-3">{n('written.hint')}</p>
       <div className="flex flex-wrap gap-2">

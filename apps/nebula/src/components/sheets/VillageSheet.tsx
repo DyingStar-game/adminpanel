@@ -58,11 +58,13 @@ export function VillageSheet({
     />
   );
   if (!village) {
+    // Who only tells its story reads neither its stocks nor its people: its events are enough.
+    const reads = can('simulation.view');
     return (
       <Sheet
         kind={n('kinds.village')}
         title={title}
-        sentence={n('village.notSimulated')}
+        sentence={n(reads ? 'village.notSimulated' : 'village.story')}
         footer={where}
         actions={
           <Button size="sm" variant="outline" asChild>
@@ -73,6 +75,7 @@ export function VillageSheet({
         }
       >
         {governed}
+        {!reads && events}
         {weather}
       </Sheet>
     );

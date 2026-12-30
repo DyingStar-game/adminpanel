@@ -18,7 +18,6 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
   const { data: missions, isError } = useWrittenMissions();
   const { write, withdraw } = useMissionDesk();
   const [writing, setWriting] = useState(false);
-  const pays = can('simulation.manage');
   const failed = write.isError || withdraw.isError;
   const error = failed && (
     <p role="alert" className="text-sm text-destructive">
@@ -30,7 +29,6 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
       <>
         <MissionEditor
           villages={villages}
-          pays={pays}
           pending={write.isPending}
           onSend={(mission) => write.mutate(mission, { onSuccess: () => setWriting(false) })}
           onClose={() => {
@@ -71,7 +69,7 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
                   .join(' · ')}
               </span>
             </button>
-            {can('events.plan') && (pays || m.credits === 0) && (
+            {can('events.plan') && (
               <ConfirmButton
                 label={n('written.withdraw')}
                 effect={n('written.withdrawEffect')}

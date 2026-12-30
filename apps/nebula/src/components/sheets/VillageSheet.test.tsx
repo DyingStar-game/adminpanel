@@ -39,3 +39,12 @@ it('offers no change to who may only look, and knows a village the simulation ig
   });
   expect(await screen.findByText('The simulation does not run this village.')).toBeInTheDocument();
 });
+
+it('leaves who only tells its story what happens there', async () => {
+  renderNebula(
+    <VillageSheet mark={mark()} where="Day" world={world({})} events={<p>A convoy</p>} />,
+    { permissions: ['events.plan'] },
+  );
+  expect(await screen.findByText('What happens here is yours to tell.')).toBeInTheDocument();
+  expect(screen.getByText('A convoy')).toBeInTheDocument();
+});

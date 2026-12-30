@@ -163,7 +163,7 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   [Permission.inventoryRead]: ['inventory:read'],
   // Its README's `PATCH /api/internal/pois/:poiId` (ADR 0032).
   [Permission.inventoryPoiManage]: ['inventory:poi:manage'],
-  // Mirror of `universesimulator`'s `events_layer` and `Right` (`src/auth/mod.rs`): the narration
+  // Mirror of `universesimulator`'s `events_layer` and `may_narrate` (`src/auth/mod.rs`): the narration
   // teams have its events, and nothing else of it.
   [Permission.eventsView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.eventsPlan]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
