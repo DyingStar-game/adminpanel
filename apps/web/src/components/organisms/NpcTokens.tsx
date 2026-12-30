@@ -47,6 +47,7 @@ import {
   type TokenForm,
 } from '@/lib/npcModeration';
 import { npcErrorKey, writeError, type NpcFormError } from '@/lib/npcs';
+import { copyText } from '@/lib/browser';
 
 type Open =
   | { kind: 'create' }
@@ -245,7 +246,7 @@ export function NpcTokens({ onOpenToken }: { onOpenToken: (id: string) => void }
               <Button
                 variant="outline"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(open.key);
+                  void copyText(open.key);
                   toast.success(t('npcs.tokens.copied'));
                 }}
               >

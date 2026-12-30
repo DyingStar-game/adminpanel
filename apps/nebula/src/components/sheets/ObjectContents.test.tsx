@@ -1,22 +1,38 @@
 import { expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
-import { ids } from '@dyingstar-admin/testing';
+import { createDataset, haulingCrate, ids } from '@dyingstar-admin/testing';
 import { useInProcessBff } from '@/test/bff';
 import { renderNebula } from '~/test/render';
 import { ObjectContents } from './ObjectContents';
 
-it('leads to what is inside, and to what it is in', async () => {
-  useInProcessBff();
-  renderNebula(<ObjectContents id={ids.vehicle} holder={ids.planet} />, {
-    permissions: ['persistence.read'],
-  });
+const PERMISSIONS = { permissions: ['persistence.read' as const] };
+const find = (id: string) => {
+  const item = createDataset().find((i) => i.object_uuid === id);
+  if (!item) throw new Error(`No ${id} in the dataset`);
+  return item;
+};
+
+it('tells the parts of a truck from its load, and leads to what it is in', async () => {
+  const stolen = {
+    ...haulingCrate,
+    object_data: {
+      ...haulingCrate.object_data,
+      content: { mineral: 'gold', mass_kg: 84, stolen: { by: 'x', at: 1 } },
+    },
+  };
+  useInProcessBff([...createDataset(), stolen]);
+  const truck = find(ids.vehicle);
+  const slots = { ...truck, object_data: { ...truck.object_data, components: { slot_rr: '' } } };
+  renderNebula(<ObjectContents item={slots} holder={find(ids.planet)} />, PERMISSIONS);
   expect(await screen.findByRole('link', { name: 'SandBox' })).toBeInTheDocument();
-  expect(await screen.findByText(/^\d+ things inside$/)).toBeInTheDocument();
-  expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+  expect(await screen.findByRole('link', { name: 'Crate · Gold' })).toBeInTheDocument();
+  expect(screen.getByText('Stolen')).toBeInTheDocument();
+  expect(screen.getByText('Empty')).toBeInTheDocument();
+  expect(screen.getByText('Rear right')).toBeInTheDocument();
 });
 
 it('takes no room for an empty thing on the ground', async () => {
   useInProcessBff();
-  const { container } = renderNebula(<ObjectContents id={ids.rock} holder={undefined} />);
+  const { container } = renderNebula(<ObjectContents item={find(ids.rock)} holder={undefined} />);
   await expect.poll(() => container.querySelector('section')).toBeNull();
 });

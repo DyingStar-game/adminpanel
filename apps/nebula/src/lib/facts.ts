@@ -35,6 +35,7 @@ const number = (value: number, locale: string, style?: Intl.NumberFormatOptions)
 const metres = (value: number, locale: string) => `${number(value, locale)} m`;
 const kmh = (perSecond: number, locale: string) =>
   `${number(Math.abs(perSecond) * 3.6, locale)} km/h`;
+const energy = (joules: number, locale: string) => `${number(joules / 3.6e6, locale)} kWh`;
 const percent = (value: number, locale: string) => number(value, locale, { style: 'percent' });
 
 const withName = (name: string | undefined) => (name ? { name } : {});
@@ -99,6 +100,9 @@ const READERS: Record<string, Reader | undefined> = {
       ).in(locale),
     }),
   ),
+  vehicle_component: reader(z.object({ charge_j: optional }), ({ charge_j }, locale) => ({
+    figures: figures(['facts.charge', charge_j, energy]).in(locale),
+  })),
   crate_container: reader(
     z.object({
       content: z

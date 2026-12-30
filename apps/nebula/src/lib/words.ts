@@ -39,6 +39,17 @@ export function typeText(n: NebulaText, type: string): string {
   return type in en.types ? n(`types.${type as keyof typeof en.types}`) : readable(type);
 }
 
+/** A part of a vehicle, from its scene; one Nebula does not know yet, by the game's own word. */
+export function partText(n: NebulaText, scene: unknown): string {
+  const path = typeof scene === 'string' ? scene : '';
+  const part = (path.split('/').at(-1) ?? '').replace(/\.tscn$/, '');
+  return part in en.parts ? n(`parts.${part as keyof typeof en.parts}`) : readable(part);
+}
+
+/** A place for a part in a vehicle, as one says it. */
+export const slotText = (n: NebulaText, slot: string): string =>
+  slot in en.slots ? n(`slots.${slot as keyof typeof en.slots}`) : readable(slot);
+
 /** A weight one reads at a glance: kilograms, then tonnes. */
 export const formatMass = (kilos: number, locale: string) =>
   kilos >= 1000

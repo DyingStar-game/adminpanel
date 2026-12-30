@@ -13,6 +13,7 @@ import {
   tally,
   underWay,
   villageHour,
+  wantedAt,
 } from './events';
 import { clockOf } from './sky';
 
@@ -233,4 +234,9 @@ describe('openings', () => {
       expect(Math.abs(villageHour(10, at, a.at, clock) - at)).toBeLessThan(60);
     }
   });
+});
+
+it('asks for a whole second, as the simulator wants it', () => {
+  const kind = eventKind('dust_wall');
+  expect(wantedAt(kind, 1_000_000.25, 0)).toEqual({ kind: 'dust_wall', from: 1_000_001 });
 });

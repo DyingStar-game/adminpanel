@@ -267,4 +267,4 @@ export function nextOpening(kind: EventKind, ground: Ground, wanted: number): nu
 
 /** What is asked of the simulator: the soonest is for it to work out, time has passed since. */
 export const wantedAt = ({ id, plan }: EventKind, at: number, now: number) =>
-  at <= now + (plan?.ahead ?? 0) ? { kind: id } : { kind: id, from: at };
+  at <= now + (plan?.ahead ?? 0) ? { kind: id } : { kind: id, from: Math.ceil(at) };

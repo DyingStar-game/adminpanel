@@ -10,6 +10,7 @@ import type { Mark } from '~/lib/marks';
 import { NOWHERE } from '~/lib/placing';
 import { mineralText, readable, typeText } from '~/lib/words';
 import { useView } from '~/stores/view';
+import { CrateFate } from './CrateFate';
 import { ObjectContents } from './ObjectContents';
 import { Sheet } from './Sheet';
 
@@ -22,7 +23,8 @@ export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; 
   const can = useCan();
   const { edit, remove } = useItemActions();
   const place = useView((s) => s.place);
-  const holder = item?.object_data.parent_id;
+  const parent = item?.object_data.parent_id;
+  const holder = useItem(parent && parent !== body.id ? parent : undefined).data;
   const scene = item?.object_data.scenename;
   const title =
     mark.name ??
@@ -69,7 +71,10 @@ export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; 
         </>
       }
     >
-      <ObjectContents id={mark.id} holder={holder && holder !== body.id ? holder : undefined} />
+      {item && mark.objectType === 'crate_container' && (
+        <CrateFate data={item.object_data} kept={!!holder} />
+      )}
+      {item && <ObjectContents item={item} holder={holder ?? undefined} />}
       {can('persistence.delete') && (
         <button
           type="button"

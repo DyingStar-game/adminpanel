@@ -108,6 +108,22 @@ export default tseslint.config(
     },
   },
   {
+    // Missing without HTTPS, as on the dev cluster: a page using them breaks there.
+    files: ['apps/{web,nebula}/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'apps/web/src/lib/browser.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'crypto', property: 'randomUUID', message: 'Use `newUuid` (`@/lib/browser`).' },
+        {
+          object: 'navigator',
+          property: 'clipboard',
+          message: 'Use `copyText` (`@/lib/browser`).',
+        },
+      ],
+    },
+  },
+  {
     // Sizes come from the Tailwind scale and the theme (`text-2xs`, `w-60`…), not arbitrary
     // pixels, so the UI stays consistent. Composite values (`clamp(…px…)`) stay possible.
     // Generated shadcn/ui primitives are left as they are.
