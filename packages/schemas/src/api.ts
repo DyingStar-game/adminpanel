@@ -207,6 +207,12 @@ export const AudienceQuerySchema = z.union([
 ]);
 
 /** Players in game it is for, then those whose message left. */
+/** Who is in game now; a player who is not there is offline (`GET /api/players/online`). */
+export const OnlinePlayersSchema = z.object({
+  players: z.array(z.object({ playerId: z.string(), status: z.enum(['online', 'mission']) })),
+});
+export type OnlinePlayers = z.infer<typeof OnlinePlayersSchema>;
+
 export const AnnouncementAudienceSchema = z.object({ audience: z.int().nonnegative() });
 export const AnnouncementResultSchema = AnnouncementAudienceSchema.extend({
   delivered: z.int().nonnegative(),

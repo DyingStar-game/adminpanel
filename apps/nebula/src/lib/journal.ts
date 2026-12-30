@@ -56,6 +56,7 @@ export const ACTION_NAMES: Record<string, ActionName> = {
   'simulation PUT /village-policies': 'threshold',
   'simulation PUT /village-policies/many': 'thresholdMany',
   'events POST /missions': 'missionWrite',
+  'events POST /missions/issuers/:id/funds': 'missionFund',
   'events DELETE /missions/:id': 'missionWithdraw',
   'simulation DELETE /village-policies/:village/:resource': 'thresholdRemove',
   'simulation PUT /warehouse-capacities': 'capacity',

@@ -11,6 +11,17 @@ import { createSocialClient } from '../clients/social';
 import { buildApp, mswServer } from '../test/harness';
 
 describe('social moderation routes (ADR 0024)', () => {
+  it('tells who is in game, a status each, and nothing without svc-admin', async () => {
+    const { presence } = createSocialDataset();
+    const expected = Object.entries(presence).filter(([, status]) => status !== 'offline');
+    const { players } = (await (await buildApp().request('/api/players/online')).json()) as {
+      players: { playerId: string; status: string }[];
+    };
+    expect(players.map((p) => [p.playerId, p.status])).toEqual(expected);
+    const reading = createSocialClient({ baseUrl: SOCIAL_URL, timeoutMs: 1000 });
+    expect((await buildApp({ social: reading }).request('/api/players/online')).status).toBe(404);
+  });
+
   it('lists the services this panel manages', async () => {
     const res = await buildApp().request('/api/panel');
     expect(await res.json()).toMatchObject({

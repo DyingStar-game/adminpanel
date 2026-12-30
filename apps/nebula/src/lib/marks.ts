@@ -40,8 +40,9 @@ export interface Mark {
   at: V;
   /** A village's worst stock, when it is simulated. */
   health?: StockHealth;
-  /** An NPC someone plays now, and whether it is on the move. */
+  /** In game now: an NPC its client plays, a player online (not said when not known). */
   live?: boolean;
+  /** An NPC on the move. */
   walking?: boolean;
   /** Placed by the building it is in: not seen from outside. */
   inside?: boolean;
@@ -95,14 +96,17 @@ export function villageHealth(village: NetworkVillage, resource?: string): Stock
 
 /** What each NPC client says its NPC is doing (`GET /api/npc/remote-npcs`). */
 export type NpcStates = ReadonlyMap<string, string | null>;
+/** What the players in game are doing; the others are offline. */
+export type PlayerStates = ReadonlyMap<string, 'online' | 'mission'>;
 /** States in which an NPC goes from one place to another. */
 const ON_THE_MOVE = /walk|going|driv|travel|deliver|patrol/;
 
 export function buildMarks(
   map: BodyMapResponse | undefined,
   network: Network | undefined,
-  npcs: NpcStates,
+  npcs: NpcStates | undefined,
   resource?: string,
+  online?: PlayerStates,
 ): Mark[] {
   const simulated = new Map(network?.villages.map((v) => [v.id, v]));
   const inOrbit = new Set(map?.inOrbit);
@@ -111,7 +115,7 @@ export function buildMarks(
   );
   return things.map((point) => {
     const village = simulated.get(point.object_uuid);
-    const isNpc = point.npc === true || npcs.has(point.object_uuid);
+    const isNpc = point.npc === true || !!npcs?.has(point.object_uuid);
     const kind =
       point.object_type === 'player'
         ? isNpc
@@ -132,10 +136,11 @@ export function buildMarks(
       ...(village ? { health: villageHealth(village, resource) } : {}),
       ...(kind === 'npc'
         ? {
-            live: npcs.has(point.object_uuid),
-            walking: ON_THE_MOVE.test(npcs.get(point.object_uuid) ?? ''),
+            ...(npcs ? { live: npcs.has(point.object_uuid) } : {}),
+            walking: ON_THE_MOVE.test(npcs?.get(point.object_uuid) ?? ''),
           }
         : {}),
+      ...(kind === 'player' && online ? { live: online.has(point.object_uuid) } : {}),
     } satisfies Mark;
   });
 }

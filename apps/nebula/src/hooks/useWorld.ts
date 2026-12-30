@@ -9,6 +9,7 @@ import { toBody, type Body } from '~/lib/bodies';
 import { buildMarks, isPlace, type NpcStates } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { useAccess } from './useAccess';
+import { useOnline } from './useOnline';
 import { useNetworkThen } from './usePast';
 import { usePolitics } from './usePolitics';
 import { useRoads } from './useRoads';
@@ -54,8 +55,10 @@ export function useBodies(): { bodies: Body[]; ready: boolean; failed: boolean }
   };
 }
 
-/** What NPC clients say their NPCs do now, by NPC. */
-function useNpcStates(): NpcStates {
+const NOBODY: NpcStates = new Map();
+
+/** What NPC clients say their NPCs do now, by NPC; undefined while it is not known. */
+function useNpcStates(): NpcStates | undefined {
   const enabled = useAccess()({ service: 'npc', permission: 'npc.view' });
   const refetchInterval = useLiveInterval('list', enabled);
   const { data } = useQuery({
@@ -66,8 +69,9 @@ function useNpcStates(): NpcStates {
   });
   return useMemo(
     () =>
+      data &&
       new Map(
-        (data?.items ?? []).map((npc) => {
+        data.items.map((npc) => {
           const status = npc.client?.state?.status;
           return [npc.id, typeof status === 'string' ? status : null];
         }),
@@ -102,13 +106,14 @@ export function useWorld(bodyId: string | null) {
   const home = useSimulatedBody();
   const ways = useRoads(simulated && !!bodyId && bodyId === home);
   const states = useNpcStates();
+  const online = useOnline();
   const politics = usePolitics(now);
   const points = map.data?.body.object_uuid === bodyId ? map.data : undefined;
   const marks = useMemo(() => {
-    const all = buildMarks(points, network, states, resource);
+    const all = buildMarks(points, network, states, resource, online);
     // Where things that move were is not written down: only places are shown in the past.
     return then ? all.filter(isPlace) : all;
-  }, [points, network, then, states, resource]);
+  }, [points, network, then, states, resource, online]);
   return {
     marks,
     network,
@@ -117,7 +122,8 @@ export function useWorld(bodyId: string | null) {
     /** The instant looked at, when one went back in time. */
     then: then?.time ?? null,
     ways,
-    states,
+    states: states ?? NOBODY,
+    online,
     ...politics,
     loading: map.isPending && !!bodyId && readsMap,
     failed: map.isError,

@@ -27,7 +27,31 @@ export const zManyPolicies = z.object({
   targetLevel: z.int().gte(0),
 });
 
+export const zIssuer = z.object({
+  id: zUuid,
+  name: z.string(),
+  type: z.enum(['politics', 'corporation']),
+  nature: z.enum(['power', 'company', 'village']),
+});
+
+export const zIssuerPurse = z.object({
+  balance: z.int(),
+  funder: z
+    .object({
+      id: zUuid,
+      name: z.string(),
+      balance: z.int(),
+    })
+    .nullable(),
+});
+
+export const zNewFunding = z.object({
+  amount: z.int().gte(1).lte(100000),
+  requestId: zUuid,
+});
+
 export const zNewWrittenMission = z.object({
+  issuerId: zUuid,
   villageId: zUuid,
   title: z.object({
     en: z.string().min(1).max(120),
@@ -45,6 +69,9 @@ export const zNewWrittenMission = z.object({
 export const zWrittenMission = z.object({
   missionId: zUuid,
   villageId: zUuid,
+  issuerId: zUuid,
+  issuerType: z.enum(['politics', 'corporation']),
+  issuerName: z.string(),
   titleEn: z.string(),
   titleFr: z.string(),
   credits: z.int(),
@@ -2195,6 +2222,37 @@ export const zListWrittenMissionsResponse = z.object({
 });
 
 export const zWriteMissionBody = zNewWrittenMission;
+
+/**
+ * The powers first, then the companies, then the villages
+ */
+export const zListIssuersResponse = z.object({
+  issuers: z.array(zIssuer),
+});
+
+export const zGetIssuerPursePath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Its purse
+ */
+export const zGetIssuerPurseResponse = zIssuerPurse;
+
+export const zFundIssuerBody = zNewFunding;
+
+export const zFundIssuerPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Its purse, once funded
+ */
+export const zFundIssuerResponse = zIssuerPurse;
 
 export const zWithdrawWrittenMissionPath = z.object({
   id: z

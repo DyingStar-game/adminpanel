@@ -51,6 +51,7 @@ export const world = (over: Partial<World> = {}): World => ({
   ways: null,
   states: new Map(),
   hierarchy: new Hierarchy([]),
+  online: undefined,
   communes: new Map(),
   loading: false,
   failed: false,

@@ -3,9 +3,11 @@ import type { NewWrittenMission } from '@dyingstar-admin/contracts/universesimul
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useIssuerPurse, useIssuers } from '~/hooks/useWrittenMissions';
 import { useNebulaText } from '~/i18n';
 import type { Mark } from '~/lib/marks';
 import { ConfirmButton } from './ConfirmButton';
+import { IssuerPurse } from './IssuerPurse';
 
 const LANGUAGES = ['fr', 'en'] as const;
 /** The bounds of the simulator (its ADR 0032). */
@@ -29,6 +31,12 @@ export function MissionEditor({ villages, pending, onSend, onClose }: MissionEdi
   const [title, setTitle] = useState({ fr: '', en: '' });
   const [text, setText] = useState({ fr: '', en: '' });
   const [place, setPlace] = useState('');
+  const { data: issuers = [] } = useIssuers();
+  // The first is the power itself: who most often sends people somewhere.
+  const [by, setBy] = useState<string>();
+  const from = by ?? issuers[0]?.name ?? '';
+  const issuer = issuers.find((i) => i.name.toLowerCase() === from.trim().toLowerCase());
+  const { data: purse } = useIssuerPurse(issuer?.id);
   const [players, setPlayers] = useState('1');
   const [days, setDays] = useState('3');
   const [credits, setCredits] = useState('0');
@@ -39,8 +47,11 @@ export function MissionEditor({ villages, pending, onSend, onClose }: MissionEdi
     credits: within(credits, 0, MOST.credits),
   };
   const told = LANGUAGES.every((l) => title[l].trim() && text[l].trim());
+  const paid = !numbers.credits || (!!purse && purse.balance >= numbers.credits);
   const ready =
     !!village &&
+    !!issuer &&
+    paid &&
     told &&
     numbers.players !== null &&
     numbers.days !== null &&
@@ -48,6 +59,22 @@ export function MissionEditor({ villages, pending, onSend, onClose }: MissionEdi
   const field = 'flex flex-col gap-1 text-sm';
   return (
     <div className="-mr-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-2">
+      <label className={field}>
+        {n('written.issuer')}
+        <Input
+          list="written-issuers"
+          value={from}
+          aria-invalid={!!from && !issuer}
+          onChange={(event) => setBy(event.target.value)}
+        />
+        <datalist id="written-issuers">
+          {issuers.map((i) => (
+            <option key={i.id} value={i.name}>
+              {n(`written.natures.${i.nature}`)}
+            </option>
+          ))}
+        </datalist>
+      </label>
       <label className={field}>
         {n('written.where')}
         <Input
@@ -110,6 +137,7 @@ export function MissionEditor({ villages, pending, onSend, onClose }: MissionEdi
           />
         </label>
       </div>
+      {issuer && !!numbers.credits && <IssuerPurse issuer={issuer} price={numbers.credits} />}
       <p className="text-xs text-fg-3">{n('written.hint')}</p>
       <div className="flex flex-wrap gap-2">
         {ready && (
@@ -118,12 +146,14 @@ export function MissionEditor({ villages, pending, onSend, onClose }: MissionEdi
             effect={n(numbers.credits ? 'written.effectPaid' : 'written.effect', {
               place: village.name ?? '',
               credits: numbers.credits ?? 0,
+              name: issuer.name,
             })}
             confirm={n('written.confirm')}
             cancel={n('desk.back')}
             pending={pending}
             onConfirm={() =>
               onSend({
+                issuerId: issuer.id,
                 villageId: village.id,
                 title,
                 text,

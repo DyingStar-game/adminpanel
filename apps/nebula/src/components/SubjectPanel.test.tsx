@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useInProcessBff } from '@/test/bff';
 import { Hierarchy } from '~/lib/powers';
@@ -97,4 +97,22 @@ it('tells one bar from another by its village', async () => {
   );
   expect(await screen.findByRole('button', { name: /Bar.*M0001/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Bar.*M0002/ })).toBeInTheDocument();
+});
+
+it('tells who is in game from who is not, those in game first', async () => {
+  const player = (id: string, name: string, live: boolean) =>
+    mark({ id, name, kind: 'player', objectType: 'player', live });
+  const marks = [
+    player('1', 'Away', false),
+    player('2', 'Busy', true),
+    player('3', 'Here', true),
+    mark({ id: '4', name: 'Miner', kind: 'npc', objectType: 'player', live: false }),
+  ];
+  const online = new Map([['2', 'mission'] as const, ['3', 'online'] as const]);
+  renderNebula(<SubjectPanel world={world({ marks, online })} />, { view: { subject: 'players' } });
+  expect(await screen.findByText('2 online, of 3 players on this world')).toBeInTheDocument();
+  const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+  expect(rows).toEqual(['BusyOn a mission', 'HereOnline', 'AwayOffline']);
+  act(() => useView.setState({ subject: 'npcs' }));
+  expect(await screen.findByRole('button', { name: /Miner.*Offline/ })).toBeInTheDocument();
 });

@@ -210,6 +210,8 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **A scenario is played in up to 50 villages**, one request each: the hours differ with each village's sun, and a
   village without room does not stop the others; those refused are named.
 - **Missions written by hand** stand beside the scenarios. Only a visit to a village: what the game is known to play.
+  The narrator says who offers it, and that one pays it from its own account. When it lacks money, the form offers a
+  transfer from its power: money that exists, sent where it is needed.
 
 ### What waits for someone (2026-12-30)
 

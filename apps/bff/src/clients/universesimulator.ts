@@ -72,10 +72,14 @@ import {
   type PanelVillageUpdate,
   type PanelWarehouseCapacity,
   type PanelWorldFile,
+  zFundIssuerResponse,
+  zGetIssuerPurseResponse,
+  zListIssuersResponse,
   zListWrittenMissionsResponse,
   zSetManyVillagePoliciesResponse,
   zWithdrawWrittenMissionResponse,
   type ManyPolicies,
+  type NewFunding,
   type NewWrittenMission,
 } from '@dyingstar-admin/contracts/universesimulator';
 import { createUpstream, type Query } from './upstream';
@@ -123,6 +127,19 @@ export function createUniversesimulatorClient({
       get(token, admin('/written-missions'), zListWrittenMissionsResponse),
     writeMission: (token: Token, body: NewWrittenMission) =>
       call('POST', token, admin('/written-missions'), z.unknown(), { body }),
+    missionIssuers: (token: Token) =>
+      get(token, admin('/written-missions/issuers'), zListIssuersResponse),
+    issuerPurse: (token: Token, issuerId: string) =>
+      get(token, admin(`/written-missions/issuers/${id(issuerId)}`), zGetIssuerPurseResponse),
+    /** Its power sends it money it has: nothing is created. */
+    fundIssuer: (token: Token, issuerId: string, body: NewFunding) =>
+      call(
+        'POST',
+        token,
+        admin(`/written-missions/issuers/${id(issuerId)}/funds`),
+        zFundIssuerResponse,
+        { body },
+      ),
     withdrawMission: (token: Token, missionId: string) =>
       call(
         'DELETE',

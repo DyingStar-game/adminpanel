@@ -12,6 +12,9 @@ const VILLAGE = ids.m0002;
 const mission = (n: number, credits: number) => ({
   missionId: `0b1d0000-0000-4000-8000-00000000000${n}`,
   villageId: VILLAGE,
+  issuerId: ids.ares,
+  issuerType: 'politics',
+  issuerName: 'ARES',
   titleEn: `Mission ${n}`,
   titleFr: `Mission ${n}`,
   credits,
@@ -36,7 +39,9 @@ it('lists them; who tells the story takes one back', async () => {
   renderNebula(<WrittenMissions villages={[village]} now={now} />, {
     permissions: ['events.plan'],
   });
-  expect(await screen.findByRole('button', { name: /Mission 2.*M0001/ })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('button', { name: /Mission 2.*by ARES.*M0001/ }),
+  ).toBeInTheDocument();
   const [first] = screen.getAllByRole('button', { name: 'Take it back' });
   if (!first) throw new Error('a mission to take back');
   await userEvent.click(first);

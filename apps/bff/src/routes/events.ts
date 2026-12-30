@@ -5,6 +5,9 @@ import {
   zDeleteScenarioPath,
   zGetEventsQuery,
   zNewEvent,
+  zFundIssuerPath,
+  zGetIssuerPursePath,
+  zNewFunding,
   zNewRun,
   zNewScenario,
   zNewWrittenMission,
@@ -44,6 +47,22 @@ export function eventsRoutes(simulation: UniversesimulatorClient) {
         await simulation.writeMission(token(c), c.req.valid('json'));
         return c.body(null, 201);
       })
+      // Who may offer one and pays it, what they have, and money from their power when they lack some.
+      .get('/missions/issuers', async (c) => c.json(await simulation.missionIssuers(token(c))))
+      .get('/missions/issuers/:id', validate('param', zGetIssuerPursePath), async (c) =>
+        c.json(await simulation.issuerPurse(token(c), c.req.valid('param').id)),
+      )
+      .post(
+        '/missions/issuers/:id/funds',
+        plan,
+        validate('param', zFundIssuerPath),
+        validate('json', zNewFunding),
+        async (c) =>
+          c.json(
+            await simulation.fundIssuer(token(c), c.req.valid('param').id, c.req.valid('json')),
+            201,
+          ),
+      )
       .delete('/missions/:id', plan, validate('param', zWithdrawWrittenMissionPath), async (c) => {
         await simulation.withdrawMission(token(c), c.req.valid('param').id);
         return c.body(null, 204);

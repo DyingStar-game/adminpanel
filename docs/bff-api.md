@@ -196,7 +196,11 @@ default.
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
 | GET | `/api/events/missions` | `events.view` | `{ missions }`: those written by hand, on offer or taken |
-| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ villageId, title, text, players, hours, credits }`, texts in `en` and `fr`, `credits` paid by the treasury |
+| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ issuerId, villageId, title, text, players, hours, credits }`, texts in `en` and `fr`, `credits` paid by who offers it |
+| GET | `/api/events/missions/issuers` | `events.view` | `{ issuers: [{ id, name, type, nature }] }`: the powers, companies and villages which may offer one |
+| GET | `/api/events/missions/issuers/:id` | `events.view` | `{ balance, funder }`: what it has, and the power which may fund it (`null` for the power itself) |
+| POST | `/api/events/missions/issuers/:id/funds` | `events.plan` | `{ amount, requestId }`: the power sends it money it has, nothing is created; the same `requestId` moves it once |
+| GET | `/api/players/online` | `persistence.read` | `{ players: [{ playerId, status }] }`: who is in game, `online` or `mission`; the others are offline |
 | DELETE | `/api/events/missions/:id` | `events.plan` | Takes it back; its credits return to the treasury |
 | GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
 | GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |

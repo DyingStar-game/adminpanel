@@ -58,6 +58,7 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
               {locale.startsWith('fr') ? m.titleFr : m.titleEn}
               <span className="block text-xs text-fg-3">
                 {[
+                  n('written.by', { name: m.issuerName }),
                   villages.find((v) => v.id === m.villageId)?.name,
                   n(m.taken ? 'written.taken' : 'written.waiting'),
                   n('written.until', {

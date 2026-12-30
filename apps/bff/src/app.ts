@@ -248,6 +248,10 @@ export function createApp({
       requirePermission('social.moderate'),
     );
     api.route('/social', socialRoutes(social));
+    // For whoever sees the players on the map, moderator or not: a status, nothing else of them.
+    api.get('/players/online', requirePermission('persistence.read'), async (c) =>
+      c.json(await social.online()),
+    );
   }
   if (economie) {
     api.use('/economie/*', auditWrites('economie', audit, journal));

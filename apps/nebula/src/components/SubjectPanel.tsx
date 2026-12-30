@@ -46,6 +46,7 @@ interface Row {
 
 const pressing = (a: Mark, b: Mark) =>
   compareHealth(a.health ?? 'none', b.health ?? 'none') ||
+  Number(b.live ?? false) - Number(a.live ?? false) ||
   Number(b.walking ?? false) - Number(a.walking ?? false) ||
   Number(!a.name) - Number(!b.name) ||
   (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true });
@@ -55,6 +56,12 @@ function summary(n: NebulaText, subject: SubjectId, marks: readonly Mark[], worl
     return n('summary.npcs', {
       live: marks.filter((m) => m.live).length,
       moving: marks.filter((m) => m.walking).length,
+    });
+  }
+  if (subject === 'players' && world.online) {
+    return n('summary.playersOnline', {
+      online: marks.filter((m) => m.live).length,
+      total: marks.length,
     });
   }
   if (subject === 'economy') {
@@ -283,6 +290,10 @@ function note(n: NebulaText, mark: Mark, world: World): string {
     return mark.health === 'none' && world.network?.villages.some((v) => v.id === mark.id)
       ? n('village.notNeeded')
       : n(`health.${mark.health ?? 'none'}`);
+  }
+  if (mark.live === false) return n('presence.offline');
+  if (mark.kind === 'player' && world.online) {
+    return n(`presence.${world.online.get(mark.id) ?? 'offline'}`);
   }
   if (mark.kind === 'npc') return statusText(n, world.states.get(mark.id));
   return mark.name ? typeText(n, mark.objectType) : '';

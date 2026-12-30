@@ -35,7 +35,7 @@ export const KIND_COLORS: Record<MarkKind, string> = {
 export const markColor = (mark: Mark) =>
   mark.kind === 'village' && mark.health && mark.health !== 'none' && mark.health !== 'ok'
     ? HEALTH_COLORS[mark.health]
-    : mark.kind === 'npc' && mark.live === false
+    : mark.live === false
       ? INK.faint
       : KIND_COLORS[mark.kind];
 

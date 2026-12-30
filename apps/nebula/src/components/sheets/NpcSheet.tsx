@@ -49,7 +49,9 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
       sentence={
         mark?.live
           ? n('npc.doing', { status: statusText(n, world.states.get(id)) || '…' })
-          : n('npc.offline')
+          : mark?.live === false
+            ? n('npc.offline')
+            : undefined
       }
       actions={
         <>

@@ -46,6 +46,7 @@ import {
 } from '@dyingstar-admin/contracts/social';
 import {
   AnnouncementAudienceSchema,
+  OnlinePlayersSchema,
   AnnouncementResultSchema,
   type AnnouncementArea,
 } from '@dyingstar-admin/schemas';
@@ -277,6 +278,8 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
         ...zNotifyPlayerBody.parse(body),
         area,
       }),
+    /** Everybody in game now, whoever asks (`social:profile:read`). */
+    online: () => internalCall('GET', '/players/online', OnlinePlayersSchema),
     /** How many that would be now. */
     announcementAudience: (area?: AnnouncementArea) =>
       internal('POST', '/announcements/preview', AnnouncementAudienceSchema, { area }),

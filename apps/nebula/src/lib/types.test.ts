@@ -59,3 +59,14 @@ it('tells what each new object is about', () => {
     figures: [{ value: '2' }],
   });
 });
+
+it('says who is offline only when who is in game is known', () => {
+  const lives = (npc: boolean, known?: ReadonlyMap<string, 'online'>) => {
+    const someone = { object_uuid: 'x', object_type: 'player', name: null, lat: 0, lon: 0, npc };
+    const map = { points: [someone], inOrbit: [] } as unknown as BodyMapResponse;
+    return buildMarks(map, undefined, known, undefined, known).map((m) => m.live);
+  };
+  expect([lives(true), lives(false)]).toEqual([[undefined], [undefined]]);
+  expect([lives(true, new Map()), lives(false, new Map())]).toEqual([[false], [false]]);
+  expect(lives(true, new Map([['x', 'online']]))).toEqual([true]);
+});

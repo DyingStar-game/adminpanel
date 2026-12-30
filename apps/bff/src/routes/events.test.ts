@@ -66,6 +66,21 @@ describe('events of the villages (ADR 0035)', () => {
     expect((await request('/api/events', post({ kind: 'comet' }))).status).toBe(400);
   });
 
+  it('tells who may offer a mission and what they have, and has their power fund them', async () => {
+    const { request } = buildApp();
+    const { issuers } = (await (await request('/api/events/missions/issuers')).json()) as {
+      issuers: { id: string; nature: string }[];
+    };
+    expect(issuers[0]).toMatchObject({ id: sim.ares, nature: 'power' });
+    const one = `/api/events/missions/issuers/${sim.communeM0002}`;
+    const { funder } = (await (await request(one)).json()) as { funder: { id: string } };
+    expect(funder.id).toBe(sim.ares);
+    const sent = await request(`${one}/funds`, post({ amount: 300, requestId: PLAN }));
+    expect([sent.status, ((await sent.json()) as { balance: number }).balance]).toEqual([201, 300]);
+    const much = post({ amount: 100_001, requestId: PLAN });
+    expect((await request(`${one}/funds`, much)).status).toBe(400);
+  });
+
   it('offers a mission written by hand, and takes it back', async () => {
     const { request } = buildApp();
     const seen: unknown[] = [];
@@ -80,7 +95,14 @@ describe('events of the villages (ADR 0035)', () => {
       }),
     );
     const words = { en: 'The well', fr: 'Le puits' };
-    const mission = { villageId: sim.m0002, title: words, text: words, players: 2, hours: 24 };
+    const mission = {
+      issuerId: sim.ares,
+      villageId: sim.m0002,
+      title: words,
+      text: words,
+      players: 2,
+      hours: 24,
+    };
     expect((await request('/api/events/missions', post(mission))).status).toBe(201);
     expect((await request(`/api/events/missions/${PLAN}`, { method: 'DELETE' })).status).toBe(204);
     expect(seen).toEqual([mission, PLAN]);

@@ -102,6 +102,20 @@ const NO_DETAIL = {
   z: null,
 };
 
+/** Who may offer a mission written by hand: the power, and a village that has nothing. */
+const ISSUERS = [
+  { id: simulationIds.ares, name: 'ARES', type: 'politics', nature: 'power' },
+  { id: simulationIds.communeM0002, name: 'M0002', type: 'politics', nature: 'village' },
+];
+const TREASURY = 1_000_000;
+const purseOf = (id: string, received: number) =>
+  id === simulationIds.ares
+    ? { balance: TREASURY, funder: null }
+    : {
+        balance: received,
+        funder: { id: simulationIds.ares, name: 'ARES', balance: TREASURY - received },
+      };
+
 /** A warehouse's stock as `universesimulator` reads it from inventory. */
 export interface WarehouseLevel {
   warehouseId: string;
@@ -1097,6 +1111,20 @@ export function createUniversesimulatorMock(
     http.get(`${admin}/written-missions`, ({ request }) => {
       seen(request);
       return HttpResponse.json({ missions: [] });
+    }),
+    http.get(`${admin}/written-missions/issuers`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ issuers: ISSUERS });
+    }),
+    http.get(`${admin}/written-missions/issuers/:id`, ({ request, params }) => {
+      seen(request);
+      return HttpResponse.json(purseOf(String(params.id), 0));
+    }),
+    http.post(`${admin}/written-missions/issuers/:id/funds`, async ({ request, params }) => {
+      seen(request);
+      wrote(request);
+      const body = await bodyOf(request);
+      return HttpResponse.json(purseOf(String(params.id), Number(body?.amount)), { status: 201 });
     }),
     http.get(`${admin}/scenarios`, ({ request }) => {
       seen(request);

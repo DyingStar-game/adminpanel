@@ -966,6 +966,13 @@ export function createSocialMock(
           : { delivered: false, reason: 'offline' },
       );
     }),
+    http.get(`${internal}/players/online`, ({ request }) => {
+      seen(request);
+      const players = Object.entries(data.presence)
+        .filter(([, status]) => status !== 'offline')
+        .map(([playerId, status]) => ({ playerId, status }));
+      return HttpResponse.json({ players });
+    }),
     // Everybody in game, or those of an area: one of them, for the mock knows no positions.
     http.post(`${internal}/announcements/preview`, async ({ request }) => {
       seen(request);

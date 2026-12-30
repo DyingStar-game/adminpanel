@@ -11,7 +11,32 @@ export type ManyPolicies = {
   targetLevel: number;
 };
 
+export type Issuer = {
+  id: Uuid;
+  name: string;
+  type: 'politics' | 'corporation';
+  nature: 'power' | 'company' | 'village';
+};
+
+export type IssuerPurse = {
+  balance: number;
+  /**
+   * The power it depends on; null for the power itself
+   */
+  funder: {
+    id: Uuid;
+    name: string;
+    balance: number;
+  } | null;
+};
+
+export type NewFunding = {
+  amount: number;
+  requestId: Uuid;
+};
+
 export type NewWrittenMission = {
+  issuerId: Uuid;
   villageId: Uuid;
   title: {
     en: string;
@@ -24,7 +49,7 @@ export type NewWrittenMission = {
   players: number;
   hours: number;
   /**
-   * Paid by the treasury; 0: for the story
+   * Paid by who offers it; 0: for the story
    */
   credits?: number;
 };
@@ -32,6 +57,9 @@ export type NewWrittenMission = {
 export type WrittenMission = {
   missionId: Uuid;
   villageId: Uuid;
+  issuerId: Uuid;
+  issuerType: 'politics' | 'corporation';
+  issuerName: string;
   titleEn: string;
   titleFr: string;
   credits: number;
@@ -3675,6 +3703,90 @@ export type WriteMissionResponses = {
    */
   201: unknown;
 };
+
+export type ListIssuersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/written-missions/issuers';
+};
+
+export type ListIssuersResponses = {
+  /**
+   * The powers first, then the companies, then the villages
+   */
+  200: {
+    issuers: Array<Issuer>;
+  };
+};
+
+export type ListIssuersResponse = ListIssuersResponses[keyof ListIssuersResponses];
+
+export type GetIssuerPurseData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/written-missions/issuers/{id}';
+};
+
+export type GetIssuerPurseErrors = {
+  /**
+   * Error
+   */
+  404: Error;
+};
+
+export type GetIssuerPurseError = GetIssuerPurseErrors[keyof GetIssuerPurseErrors];
+
+export type GetIssuerPurseResponses = {
+  /**
+   * Its purse
+   */
+  200: IssuerPurse;
+};
+
+export type GetIssuerPurseResponse = GetIssuerPurseResponses[keyof GetIssuerPurseResponses];
+
+export type FundIssuerData = {
+  body: NewFunding;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/written-missions/issuers/{id}/funds';
+};
+
+export type FundIssuerErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type FundIssuerError = FundIssuerErrors[keyof FundIssuerErrors];
+
+export type FundIssuerResponses = {
+  /**
+   * Its purse, once funded
+   */
+  201: IssuerPurse;
+};
+
+export type FundIssuerResponse = FundIssuerResponses[keyof FundIssuerResponses];
 
 export type WithdrawWrittenMissionData = {
   body?: never;
