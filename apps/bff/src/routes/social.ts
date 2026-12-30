@@ -34,6 +34,8 @@ import {
 import { requirePermission, type SessionContext } from '../auth/auth';
 import { ApiError } from '../lib/errors';
 import {
+  AnnouncementSchema,
+  AudienceQuerySchema,
   ErrorCode,
   MessageSchema,
   REPORT_LEVEL_PERMISSION,
@@ -99,6 +101,22 @@ export function socialRoutes(social: SocialClient) {
           const { message } = c.req.valid('json');
           const told = { type: 'staff.message', title: 'DyingStar', body: message };
           return c.json(await social.notifyPlayer(c.req.valid('param').playerId, told));
+        },
+      )
+      .get(
+        '/announcements/audience',
+        requirePermission('social.notify'),
+        validate('query', AudienceQuerySchema),
+        async (c) => c.json(await social.announcementAudience(c.req.valid('query'))),
+      )
+      .post(
+        '/announcements',
+        requirePermission('social.notify'),
+        validate('json', AnnouncementSchema),
+        async (c) => {
+          const { message, area } = c.req.valid('json');
+          const told = { type: 'staff.announcement', title: 'DyingStar', body: message };
+          return c.json(await social.announce(told, area));
         },
       )
       .get('/report-cases', async (c) => c.json(await readCases(social, token(c.var.session))))

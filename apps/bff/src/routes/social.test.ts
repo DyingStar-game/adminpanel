@@ -516,6 +516,31 @@ describe('social moderation routes (ADR 0024)', () => {
       });
     });
 
+    it('tells everybody in game something, or those of an area, and counts them first', async () => {
+      const { request, social } = buildApp();
+      const post = async (body: unknown) =>
+        request('/api/social/announcements', { method: 'POST', ...json(body) });
+      const area = { scene: 'tarsis_3', position: { x: 0, y: 0, z: 6e6 }, radiusM: 500 };
+      const audience = async (query: string) => {
+        const res = await request(`/api/social/announcements/audience${query}`);
+        return res.ok ? ((await res.json()) as { audience: number }).audience : res.status;
+      };
+      expect(await audience('')).toBeGreaterThan(0);
+      expect(await audience('?scene=tarsis_3&x=0&y=-1.5&z=6000000&radiusM=500')).toBe(1);
+      expect(await audience('?scene=tarsis_3&x=0')).toBe(400);
+      expect(await (await post({ message: 'Storm tonight.', area })).json()).toEqual({
+        audience: 1,
+        delivered: 1,
+      });
+      expect(social.writes.at(-1)?.body).toEqual({
+        type: 'staff.announcement',
+        title: 'DyingStar',
+        body: 'Storm tonight.',
+        area,
+      });
+      expect((await post({ message: ' ' })).status).toBe(400);
+    });
+
     it('gathers the open reports by person, and acts on several, each on its own', async () => {
       const { request, social } = buildApp();
       expect(await (await request('/api/social/report-cases')).json()).toMatchObject({

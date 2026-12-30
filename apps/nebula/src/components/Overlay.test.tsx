@@ -11,6 +11,7 @@ it.each([
   ['journal', 'The journal'],
   ['laws', 'Laws'],
   ['build', 'Build'],
+  ['announce', 'Announce to players'],
   ['doings', 'What players do'],
   ['money', 'Money and taxes'],
   ['corporations', 'Corporations'],

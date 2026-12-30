@@ -20,6 +20,7 @@ import {
   ListTreeIcon,
   MapIcon,
   MapPinnedIcon,
+  MegaphoneIcon,
   MessageSquareWarningIcon,
   OrbitIcon,
   PackagePlusIcon,
@@ -102,7 +103,8 @@ export type OverlayId =
   | 'corporations'
   | 'treasury'
   | 'build'
-  | 'doings';
+  | 'doings'
+  | 'announce';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -365,6 +367,13 @@ export const SUBJECTS: readonly Subject[] = [
         icon: BanIcon,
         to: '/moderation',
         search: tab('sanctions'),
+      },
+      {
+        service: 'social-management',
+        permission: 'social.notify',
+        label: 'tools.announce',
+        desk: 'announce',
+        icon: MegaphoneIcon,
       },
       {
         // Of people, by name: for who moderates them.

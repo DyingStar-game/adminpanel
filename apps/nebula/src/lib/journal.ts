@@ -35,6 +35,7 @@ export const ACTION_NAMES: Record<string, ActionName> = {
   'social POST /politics/:entityId/transfer': 'powerTransfer',
   'social POST /players/:playerId/sanctions': 'sanction',
   'social POST /players/:playerId/message': 'message',
+  'social POST /announcements': 'announce',
   'npc POST /speech-blocklist': 'wordForbid',
   'npc DELETE /speech-blocklist/:id': 'wordAllow',
   'social DELETE /sanctions/:id': 'sanctionLift',

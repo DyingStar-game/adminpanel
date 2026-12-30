@@ -1,7 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zHolderGoods, type HolderType } from '@dyingstar-admin/contracts/inventory';
 import { zPlayerMissions } from '@dyingstar-admin/contracts/mission';
 import { zSearchProfilesResponse } from '@dyingstar-admin/contracts/social';
+import {
+  AnnouncementAudienceSchema,
+  AnnouncementResultSchema,
+  type AnnouncementArea,
+} from '@dyingstar-admin/schemas';
 import { z } from 'zod';
 import { apiGet, apiSend } from '@/lib/api';
 
@@ -46,6 +51,37 @@ export function useMessagePlayer(id: string) {
         body: { message },
         schema: Told,
       }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['journal'] }),
+  });
+}
+
+/** How many players would hear an announcement now. */
+export const useAudience = (area: AnnouncementArea | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['social', 'audience', area],
+    queryFn: () => {
+      const query = area
+        ? new URLSearchParams(
+            Object.entries({ scene: area.scene, ...area.position, radiusM: area.radiusM }).map(
+              ([name, value]) => [name, String(value)],
+            ),
+          )
+        : '';
+      return apiGet(`/api/social/announcements/audience?${query}`, AnnouncementAudienceSchema);
+    },
+    enabled,
+    // They come and go.
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    placeholderData: keepPreviousData,
+  });
+
+/** Says something to everybody in game, or to those of an area. */
+export function useAnnounce() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { message: string; area?: AnnouncementArea | undefined }) =>
+      apiSend('POST', '/api/social/announcements', { body, schema: AnnouncementResultSchema }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['journal'] }),
   });
 }

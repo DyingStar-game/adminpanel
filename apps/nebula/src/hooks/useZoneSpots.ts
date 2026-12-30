@@ -14,7 +14,7 @@ export const useCentres = ({ marks }: Pick<World, 'marks'>) =>
     [marks],
   );
 
-/** The zones to show on the ground: only while someone looks at them. */
+/** The zones to show on the ground: only while someone looks at them, or draws one. */
 export function useZoneSpots(world: World, bodyRadius: number): ZoneSpot[] {
   const looking = useView((s) => s.desk === 'zones' || s.selection?.kind === 'zone');
   const drawing = useView((s) => s.drawing);
@@ -22,9 +22,10 @@ export function useZoneSpots(world: World, bodyRadius: number): ZoneSpot[] {
   const { data } = useZones(looking && reads);
   const centres = useCentres(world);
   return useMemo(() => {
-    if (!looking || !data || !bodyRadius) return NONE;
-    const spots = zoneSpots(data.items, centres, bodyRadius);
+    if (!bodyRadius) return NONE;
+    const spots = looking && data ? zoneSpots(data.items, centres, bodyRadius) : NONE;
     if (!drawing) return spots;
+    // What is being drawn shows whatever it is for.
     const { id, name, at, radiusM } = drawing;
     return [
       ...spots.filter((z) => z.id !== id),

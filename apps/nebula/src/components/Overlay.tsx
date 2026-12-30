@@ -3,6 +3,7 @@ import type { Body } from '~/lib/bodies';
 import { isDesk } from '~/lib/subjects';
 import { useView } from '~/stores/view';
 import { AuthorizationsPanel } from './AuthorizationsPanel';
+import { AnnouncePanel } from './AnnouncePanel';
 import { BuildPanel } from './BuildPanel';
 import { DoingsPanel } from './DoingsPanel';
 import { CorporationsPanel } from './CorporationsPanel';
@@ -32,6 +33,7 @@ export function Overlay({ world, bodies }: { world: World; bodies: readonly Body
   if (desk === 'money') return <MoneyPanel />;
   if (desk === 'corporations') return <CorporationsPanel />;
   if (desk === 'treasury') return <TreasuryPanel />;
+  if (desk === 'announce') return <AnnouncePanel body={body} />;
   if (desk === 'doings') return <DoingsPanel world={world} />;
   if (desk === 'build') return <BuildPanel />;
   if (desk === 'laws') return <LawsPanel />;

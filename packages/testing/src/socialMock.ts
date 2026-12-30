@@ -491,6 +491,7 @@ export function createSocialMock(
   const writes: { call: string; body: unknown }[] = [];
   // Actor of the writes: the fixtures' moderator (the mock does not read tokens).
   const actor = socialIds.moderator;
+  const online = () => Object.values(data.presence).filter((s) => s !== 'offline').length;
   const now = () => new Date().toISOString();
   const nextId = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
   const badRequest = (message: string) =>
@@ -964,6 +965,20 @@ export function createSocialMock(
           ? { delivered: true }
           : { delivered: false, reason: 'offline' },
       );
+    }),
+    // Everybody in game, or those of an area: one of them, for the mock knows no positions.
+    http.post(`${internal}/announcements/preview`, async ({ request }) => {
+      seen(request);
+      const { area } = (await request.json()) as { area?: unknown };
+      return HttpResponse.json({ audience: area ? 1 : online() });
+    }),
+    http.post(`${internal}/announcements`, async ({ request }) => {
+      seen(request);
+      const body = (await request.json()) as { type?: unknown; area?: unknown };
+      writes.push({ call: 'POST /internal/announcements', body });
+      if (typeof body.type !== 'string' || !body.type.trim()) return badRequest('Invalid body');
+      const audience = body.area ? 1 : online();
+      return HttpResponse.json({ audience, delivered: audience });
     }),
     http.post(`${internal}/players/:playerId/activity`, async ({ request, params }) => {
       seen(request);
