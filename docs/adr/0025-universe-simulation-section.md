@@ -80,7 +80,7 @@ inside their village**.
 | Configuration | `UNIVERSESIMULATOR_URL` (minikube: `http://services.dyingstar.local:<port>/universesimulator`); unset, hidden |
 | Contract | `packages/contracts/src/universesimulator/openapi.yaml`, pinned from `develop` (`source.json` › commit `a863c00`; first pinned from the back team's working copy, the same file, recorded on 2026-10-23). Ids follow the contract's hex pattern (persistence UUIDs have no RFC version bits) |
 | BFF | `clients/universesimulator.ts` on `clients/upstream.ts`; curated routes `/api/simulation/…` (`docs/bff-api.md`), **all with the person's token** on the Admin API; writes recorded by `auditWrites` |
-| Permissions | `simulation.view` (`moderator`, `admin`, `supervisor`) and `simulation.manage` (`admin`, `supervisor`), mirroring the service's own checks (ADR 0023 › Universesimulator) |
+| Permissions | `simulation.view` (`moderator`, `admin`, `supervisor`; the narration teams since ADR 0035) and `simulation.manage` (`admin`, `supervisor`), mirroring the service's own checks (ADR 0023 › Universesimulator) |
 | Tests | `createUniversesimulatorMock` in `packages/testing`, typed by the generated types, following the service's code (`views.rs`, `reads.rs`, `admin.rs`, `reconciler.rs`): ARES with four villages (the city C0001, the factory towns F0001 and F0003, the mining village M0002), six warehouses, routes between villages, active legs, prices and history |
 | SPA | Route `/simulation?tab=…`, shown when the service is configured and `simulation.view` is held |
 

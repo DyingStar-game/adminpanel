@@ -42,6 +42,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.socialModerate,
       Permission.economieDashboard,
       Permission.simulationView,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.eventsView,
@@ -54,6 +55,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.economieDashboard,
       Permission.simulationView,
       Permission.simulationManage,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
@@ -72,6 +74,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.economieDashboard,
       Permission.simulationView,
       Permission.simulationManage,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
@@ -84,10 +87,12 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
   });
 
   it("mirrors law's Admin API: narrators write, leads put in force (ADR 0034)", () => {
-    // Beside the laws, the events of the villages and the walls of dust (ADR 0035).
+    // Beside the laws, the economy and the NPCs to read, the events and the walls of dust (ADR 0035).
+    const reads = [Permission.simulationView, Permission.npcSee];
     const events = [Permission.eventsView, Permission.eventsPlan, Permission.weatherDustWall];
-    expect(permissionsOf(['narrator'])).toEqual([Permission.lawWrite, ...events]);
+    expect(permissionsOf(['narrator'])).toEqual([...reads, Permission.lawWrite, ...events]);
     expect(permissionsOf(['narration_lead'])).toEqual([
+      ...reads,
       Permission.lawWrite,
       Permission.lawEnforce,
       ...events,
@@ -105,8 +110,13 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
 
   it("mirrors the npc service's Admin API: reads and interventions moderator+, writes admin+ (ADR 0031, 0033)", () => {
     const npc = (roles: string[]) => permissionsOf(roles).filter((p) => p.startsWith('npc.'));
-    expect(npc(['moderator'])).toEqual([Permission.npcView, Permission.npcModerate]);
+    expect(npc(['moderator'])).toEqual([
+      Permission.npcSee,
+      Permission.npcView,
+      Permission.npcModerate,
+    ]);
     expect(npc(['admin'])).toEqual([
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,

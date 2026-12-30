@@ -203,13 +203,19 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **Without a map** (persistence away, or not open to the account) the subjects and their tools stay: people are
   found by name, reports and NPCs are still handled.
 
+- **The narration reads the economy and the NPCs** (`simulation.view`, `npc.see`): one cannot stage a shortage without
+  seeing the stocks. It changes neither, and what players did, the moderation of NPCs, their memories and the money
+  accounts stay closed to it.
+
 ### Acting widely (2026-12-30)
 
 - **Several villages are chosen the same way everywhere** (`VillagePicker`): by name, or all those a filter keeps.
 - **Thresholds** of a good are set for many villages from its sheet, in one write, all or none.
 - **A scenario is played in up to 50 villages**, one request each: the hours differ with each village's sun, and a
   village without room does not stop the others; those refused are named.
-- **Missions written by hand** stand beside the scenarios. Only a visit to a village: what the game is known to play.
+- **Missions written by hand** stand beside the scenarios. One to five steps, done in order: go to a village, bring a good,
+  carry one from a village to another, which are what the game is known to play. The form says what the village of
+  departure has.
   The narrator says who offers it, and that one pays it from its own account. When it lacks money, the form offers a
   transfer from its power: money that exists, sent where it is needed.
 

@@ -15,7 +15,7 @@ interface NotableLineProps {
 /** Someone of a village. Only who has a body in the game has a name, and a sheet of their own. */
 export function NotableLine({ notable, years, posts = [] }: NotableLineProps) {
   const { n, locale } = useNebulaText();
-  const meets = useAccess()({ service: 'npc', permission: 'npc.view' });
+  const meets = useAccess()({ service: 'npc', permission: 'npc.see' });
   const character = characterOf(notable);
   const about = [
     ...posts,

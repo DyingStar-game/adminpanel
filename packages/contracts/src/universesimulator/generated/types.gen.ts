@@ -35,9 +35,34 @@ export type NewFunding = {
   requestId: Uuid;
 };
 
+/**
+ * What a written mission asks for; quantities are in the unit of the good
+ */
+export type MissionStep =
+  | {
+      kind: 'visit';
+      villageId: Uuid;
+    }
+  | {
+      kind: 'deliver';
+      villageId: Uuid;
+      resourceId: Uuid;
+      quantity: number;
+    }
+  | {
+      kind: 'transport';
+      fromVillageId: Uuid;
+      villageId: Uuid;
+      resourceId: Uuid;
+      quantity: number;
+    };
+
 export type NewWrittenMission = {
   issuerId: Uuid;
-  villageId: Uuid;
+  /**
+   * Done in this order
+   */
+  steps: Array<MissionStep>;
   title: {
     en: string;
     fr: string;
@@ -57,6 +82,7 @@ export type NewWrittenMission = {
 export type WrittenMission = {
   missionId: Uuid;
   villageId: Uuid;
+  steps: Array<MissionStep>;
   issuerId: Uuid;
   issuerType: 'politics' | 'corporation';
   issuerName: string;

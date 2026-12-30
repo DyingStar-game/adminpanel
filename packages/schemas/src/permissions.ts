@@ -50,6 +50,8 @@ export const Permission = {
   simulationView: 'simulation.view',
   /** Pausing, resuming or ticking the simulation, cancelling an order (its Admin writes). */
   simulationManage: 'simulation.manage',
+  /** Who the NPCs are and what they do now: the narration's as well. */
+  npcSee: 'npc.see',
   /** The `npc` service's views: roster, an NPC's routine, tasks, logs and events (ADR 0031). */
   npcView: 'npc.view',
   /**
@@ -137,13 +139,14 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   [Permission.economieWalletCredit]: ['economie:wallet:credit'],
   [Permission.economieWalletDebit]: ['economie:wallet:debit'],
   [Permission.economieMoneyIssue]: ['economie:money:issue'],
-  // Mirror of `universesimulator`'s Admin API (ADR 0025): its reads need a moderation role, its
+  // Mirror of `universesimulator`'s Admin API (ADR 0025): its reads need a moderation or narration role, its
   // writes `admin` or `supervisor` (`src/auth/mod.rs` › `MODERATION`, `require_admin`); it checks
   // them itself on the person's token.
-  [Permission.simulationView]: ['moderator', 'admin', 'supervisor'],
+  [Permission.simulationView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.simulationManage]: ['admin', 'supervisor'],
   // Mirror of the `npc` service's Admin API (ADR 0031), same model as universesimulator's
   // (`src/auth/mod.rs` › `MODERATION`, `Caller::require_admin`), checked on the person's token.
+  [Permission.npcSee]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.npcView]: ['moderator', 'admin', 'supervisor'],
   [Permission.npcModerate]: ['moderator', 'admin', 'supervisor'],
   [Permission.npcManage]: ['admin', 'supervisor'],
@@ -164,7 +167,7 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   // Its README's `PATCH /api/internal/pois/:poiId` (ADR 0032).
   [Permission.inventoryPoiManage]: ['inventory:poi:manage'],
   // Mirror of `universesimulator`'s `events_layer` and `may_narrate` (`src/auth/mod.rs`): the narration
-  // teams have its events, and nothing else of it.
+  // teams make its events, and only read the rest.
   [Permission.eventsView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.eventsPlan]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
   // The panel's own rule (maintainer, 2026-12-29): a wall is an object of the game, which who writes

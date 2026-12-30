@@ -330,6 +330,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'npcs',
     icon: BotIcon,
     ...npc,
+    permission: 'npc.see',
     marks: ['npc'],
     routes: 'plain',
     layers: [EVENTS],

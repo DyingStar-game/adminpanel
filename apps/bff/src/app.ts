@@ -275,7 +275,7 @@ export function createApp({
   if (npc) {
     // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on
     // its API, behind the same permissions (ADR 0033).
-    api.use('/npc/*', auditWrites('npc', audit, journal), requirePermission('npc.view'));
+    api.use('/npc/*', auditWrites('npc', audit, journal), requirePermission('npc.see'));
     api.route('/npc', npcRoutes(npc));
   }
   if (weather) {

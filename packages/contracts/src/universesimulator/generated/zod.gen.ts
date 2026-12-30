@@ -50,9 +50,32 @@ export const zNewFunding = z.object({
   requestId: zUuid,
 });
 
+/**
+ * What a written mission asks for; quantities are in the unit of the good
+ */
+export const zMissionStep = z.union([
+  z.object({
+    kind: z.enum(['visit']),
+    villageId: zUuid,
+  }),
+  z.object({
+    kind: z.enum(['deliver']),
+    villageId: zUuid,
+    resourceId: zUuid,
+    quantity: z.int().gte(1).lte(100000),
+  }),
+  z.object({
+    kind: z.enum(['transport']),
+    fromVillageId: zUuid,
+    villageId: zUuid,
+    resourceId: zUuid,
+    quantity: z.int().gte(1).lte(100000),
+  }),
+]);
+
 export const zNewWrittenMission = z.object({
   issuerId: zUuid,
-  villageId: zUuid,
+  steps: z.array(zMissionStep).min(1).max(5),
   title: z.object({
     en: z.string().min(1).max(120),
     fr: z.string().min(1).max(120),
@@ -69,6 +92,7 @@ export const zNewWrittenMission = z.object({
 export const zWrittenMission = z.object({
   missionId: zUuid,
   villageId: zUuid,
+  steps: z.array(zMissionStep),
   issuerId: zUuid,
   issuerType: z.enum(['politics', 'corporation']),
   issuerName: z.string(),

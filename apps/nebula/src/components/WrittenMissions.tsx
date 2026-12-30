@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/useCan';
+import { ApiError } from '@/lib/api';
 import { formatAmount } from '@/lib/economy';
 import { useMissionDesk, useWrittenMissions } from '~/hooks/useWrittenMissions';
 import { useNebulaText } from '~/i18n';
@@ -18,10 +19,12 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
   const { data: missions, isError } = useWrittenMissions();
   const { write, withdraw } = useMissionDesk();
   const [writing, setWriting] = useState(false);
-  const failed = write.isError || withdraw.isError;
+  const failed = write.error ?? withdraw.error;
   const error = failed && (
     <p role="alert" className="text-sm text-destructive">
-      {n('written.failed')}
+      {n(
+        failed instanceof ApiError && failed.status === 409 ? 'written.refused' : 'written.failed',
+      )}
     </p>
   );
   if (writing) {
@@ -60,6 +63,7 @@ export function WrittenMissions({ villages, now }: { villages: readonly Mark[]; 
                 {[
                   n('written.by', { name: m.issuerName }),
                   villages.find((v) => v.id === m.villageId)?.name,
+                  m.steps.length > 1 ? n('written.steps', { count: m.steps.length }) : null,
                   n(m.taken ? 'written.taken' : 'written.waiting'),
                   n('written.until', {
                     time: delayText(n, Date.parse(m.expiresAt) / 1000 - now, locale),

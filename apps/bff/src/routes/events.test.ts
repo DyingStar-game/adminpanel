@@ -95,9 +95,10 @@ describe('events of the villages (ADR 0035)', () => {
       }),
     );
     const words = { en: 'The well', fr: 'Le puits' };
+    const step = { kind: 'visit', villageId: sim.m0002 };
     const mission = {
       issuerId: sim.ares,
-      villageId: sim.m0002,
+      steps: [step],
       title: words,
       text: words,
       players: 2,
@@ -164,7 +165,7 @@ describe('events of the villages (ADR 0035)', () => {
     );
   });
 
-  it('has narrators see and plan events, and nothing else of the simulator', async () => {
+  it('has narrators plan events and read the economy, and neither change it nor see who did what', async () => {
     const as = async (role: string) => {
       const ctx = setup(fakeProvider(() => tokens({ realmRoles: [role], clientRoles: {} })));
       mswServer.use(
@@ -185,13 +186,15 @@ describe('events of the villages (ADR 0035)', () => {
         await ask('GET', '/api/events'),
         await ask('POST', '/api/events', { villageId: sim.m0002, kind: 'comet' }),
         await ask('GET', '/api/simulation/dashboard'),
+        await ask('GET', '/api/simulation/doings'),
+        await ask('POST', '/api/simulation/simulation/pause'),
         await ask('GET', '/api/events/scenarios'),
         await ask('DELETE', `/api/events/scenarios/${PLAN}`),
       ];
     };
-    expect(await as('narrator')).toEqual([200, 201, 403, 200, 204]);
-    expect(await as('moderator')).toEqual([200, 403, 200, 200, 403]);
-    expect(await as('admin')).toEqual([200, 201, 200, 200, 204]);
-    expect(await as('player')).toEqual([403, 403, 403, 403, 403]);
+    expect(await as('narrator')).toEqual([200, 201, 200, 403, 403, 200, 204]);
+    expect(await as('moderator')).toEqual([200, 403, 200, 200, 403, 200, 403]);
+    expect(await as('admin')).toEqual([200, 201, 200, 200, 200, 200, 204]);
+    expect(await as('player')).toEqual([403, 403, 403, 403, 403, 403, 403]);
   });
 });

@@ -41,13 +41,14 @@ const DialogueToMany = z
  * person's token, which it checks itself. How the NPCs live is managed in their client's studio
  * (the cluster client's is linked from the SPA, `npcStudioUrl` of `GET /api/panel`): nothing here.
  *
- * `npc.view` opens the section (checked where it is mounted), `npc.moderate` the interventions
+ * `npc.see` opens who the NPCs are and what they do (checked where it is mounted), `npc.view` the rest, `npc.moderate` the interventions
  * on an NPC in game, `npc.manage` the writes. Inputs are validated with the pinned contract (and
  * its `code.ts`) before any call; `int64` ids go through `jsonSafe`.
  */
 export function npcRoutes(npc: NpcClient) {
   const session = (c: Context) => (c.var as SessionContext['Variables']).session;
   const token = (c: Context) => session(c)?.tokens.accessToken;
+  const staff = requirePermission('npc.view');
   const manage = requirePermission('npc.manage');
   const moderate = requirePermission('npc.moderate');
   const json = (c: Context, data: unknown, status: 200 | 201 = 200) =>
@@ -55,7 +56,7 @@ export function npcRoutes(npc: NpcClient) {
   return (
     new Hono<SessionContext>()
       // ─── The gateway: who the NPCs are ───────────────────────────────────────
-      .get('/settings', async (c) => json(c, await npc.settings(token(c))))
+      .get('/settings', staff, async (c) => json(c, await npc.settings(token(c))))
       .get('/npcs', validate('query', fromQuery(zPanelListNpcsQuery)), async (c) =>
         json(c, await npc.npcs(token(c), c.req.valid('query'))),
       )
@@ -64,12 +65,13 @@ export function npcRoutes(npc: NpcClient) {
       )
       .get(
         '/npcs/:id/events',
+        staff,
         validate('param', NpcPath),
         validate('query', fromQuery(zGetNpcEventsQuery)),
         async (c) =>
           json(c, await npc.npcEvents(token(c), c.req.valid('param').id, c.req.valid('query'))),
       )
-      .get('/events', validate('query', fromQuery(zListEventsQuery)), async (c) =>
+      .get('/events', staff, validate('query', fromQuery(zListEventsQuery)), async (c) =>
         json(c, await npc.events(token(c), c.req.valid('query'))),
       )
       .put('/settings', manage, validate('json', zPanelSettings), async (c) =>
@@ -96,7 +98,7 @@ export function npcRoutes(npc: NpcClient) {
       })
 
       // ─── The gateway: interventions on an NPC in game ────────────────────────
-      .get('/npcs/:id/moderation', validate('param', NpcPath), async (c) =>
+      .get('/npcs/:id/moderation', staff, validate('param', NpcPath), async (c) =>
         json(c, await npc.moderation(token(c), c.req.valid('param').id)),
       )
       .get('/remote-npcs', async (c) => json(c, await npc.remoteNpcs(token(c))))
@@ -191,10 +193,13 @@ export function npcRoutes(npc: NpcClient) {
       .get('/npcs/:id/names', validate('param', NpcPath), async (c) =>
         json(c, await npc.names(token(c), c.req.valid('param').id)),
       )
-      .get('/interventions', validate('query', fromQuery(zListModerationAuditQuery)), async (c) =>
-        json(c, await npc.interventions(token(c), c.req.valid('query'))),
+      .get(
+        '/interventions',
+        staff,
+        validate('query', fromQuery(zListModerationAuditQuery)),
+        async (c) => json(c, await npc.interventions(token(c), c.req.valid('query'))),
       )
-      .get('/speech-blocklist', async (c) => json(c, await npc.forbiddenWords(token(c))))
+      .get('/speech-blocklist', staff, async (c) => json(c, await npc.forbiddenWords(token(c))))
       .post('/speech-blocklist', manage, validate('json', zPanelPhrase), async (c) =>
         json(c, await npc.forbid(token(c), c.req.valid('json')), 201),
       )
@@ -202,12 +207,12 @@ export function npcRoutes(npc: NpcClient) {
         await npc.allow(token(c), c.req.valid('param').id);
         return c.body(null, 204);
       })
-      .post('/speech-blocklist/test', validate('json', zPanelSpeechTest), async (c) =>
+      .post('/speech-blocklist/test', staff, validate('json', zPanelSpeechTest), async (c) =>
         json(c, await npc.testSpeech(token(c), c.req.valid('json'))),
       )
 
       // ─── The gateway: the NPC clients' keys ──────────────────────────────────
-      .get('/gateway-tokens', async (c) => json(c, await npc.tokens(token(c))))
+      .get('/gateway-tokens', staff, async (c) => json(c, await npc.tokens(token(c))))
       .post('/gateway-tokens', manage, validate('json', zPanelGatewayTokenCreate), async (c) =>
         json(c, await npc.createToken(token(c), c.req.valid('json')), 201),
       )

@@ -38,7 +38,7 @@ it('offers a mission once it is told in both languages and leads somewhere', asy
   await userEvent.click(screen.getByRole('button', { name: 'Yes, offer it' }));
   expect(onSend).toHaveBeenCalledWith({
     issuerId: ids.ares,
-    villageId: 'v',
+    steps: [{ kind: 'visit', villageId: 'v' }],
     title: { fr: 'Le puits', en: 'The well' },
     text: { fr: 'Allez voir.', en: 'Go and see.' },
     players: 1,

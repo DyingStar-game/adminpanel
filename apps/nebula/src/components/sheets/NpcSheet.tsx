@@ -80,11 +80,13 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
               {n('power.money')}
             </Button>
           )}
-          <Button size="sm" variant="ghost" asChild>
-            <Link to="/npcs/$npcId" params={{ npcId: id }} search={{ tab: 'overview' }}>
-              {n('npc.page')}
-            </Link>
-          </Button>
+          {can('npc.view') && (
+            <Button size="sm" variant="ghost" asChild>
+              <Link to="/npcs/$npcId" params={{ npcId: id }} search={{ tab: 'overview' }}>
+                {n('npc.page')}
+              </Link>
+            </Button>
+          )}
         </>
       }
       footer={where}

@@ -57,7 +57,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
   const may: Record<Tab, boolean> = {
     story: true,
     missions: access({ service: 'mission', permission: 'mission.read' }),
-    doings: access({ service: 'universesimulator', permission: 'simulation.view' }),
+    doings: access({ service: 'universesimulator', permission: 'social.moderate' }),
     goods: access({ service: 'inventory', permission: 'inventory.read' }),
     money: access({ service: 'economie-wallets', permission: 'economie.walletRead' }),
   };

@@ -196,7 +196,7 @@ default.
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
 | GET | `/api/events/missions` | `events.view` | `{ missions }`: those written by hand, on offer or taken |
-| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ issuerId, villageId, title, text, players, hours, credits }`, texts in `en` and `fr`, `credits` paid by who offers it |
+| POST | `/api/events/missions` | `events.plan` | Offers players a mission: `{ issuerId, steps, title, text, players, hours, credits }`, one to five `steps` done in order (`{ kind: visit, villageId }`, `{ kind: deliver, villageId, resourceId, quantity }`, `{ kind: transport, fromVillageId, … }`), texts in `en` and `fr`, `credits` paid by who offers it |
 | GET | `/api/events/missions/issuers` | `events.view` | `{ issuers: [{ id, name, type, nature }] }`: the powers, companies and villages which may offer one |
 | GET | `/api/events/missions/issuers/:id` | `events.view` | `{ balance, funder }`: what it has, and the power which may fund it (`null` for the power itself) |
 | POST | `/api/events/missions/issuers/:id/funds` | `events.plan` | `{ amount, requestId }`: the power sends it money it has, nothing is created; the same `requestId` moves it once |
@@ -264,7 +264,7 @@ tokens. How the NPCs live (adding them, roles, routines, villages, tasks, logs) 
 their client's studio, not through the BFF: `GET /api/panel` gives the cluster client's studio
 as `npcStudioUrl` (`NPC_STUDIO_URL`, a public address; `null` unset) and the SPA links to it.
 
-The panel mirrors the roles with `npc.view` (the whole section), `npc.moderate` (interventions)
+The panel mirrors the roles with `npc.see` (who the NPCs are and what they do now, the narration teams as well), `npc.view` (the whole section), `npc.moderate` (interventions)
 and `npc.manage` (the writes). Inputs are validated with the pinned contract (and
 `contracts/npc/code.ts`) before any call (400 `VALIDATION_ERROR`); the gateway's refusals keep
 their status (403, 404, 409 — not in game —; a 400 of its own comes back as
@@ -273,13 +273,13 @@ their status (403, 404, 409 — not in game —; a 400 of its own comes back as
 | Method | Route | Permission | Upstream | Notes |
 |--------|-------|------------|----------|-------|
 | GET · PUT | `/api/npc/settings` | `npc.view` / `npc.manage` | gateway | Global switch (`npcsEnabled`) and counts |
-| GET | `/api/npc/npcs?token&online&q&limit&offset` | `npc.view` | gateway | The gateway's page: each NPC, its token and live status |
-| GET · PATCH · DELETE | `/api/npc/npcs/:id` | `npc.view` / `npc.manage` | gateway | The NPC and its live status; PATCH its names, planet, notes; DELETE 204 (Keycloak user and row) |
+| GET | `/api/npc/npcs?token&online&q&limit&offset` | `npc.see` | gateway | The gateway's page: each NPC, its token and live status |
+| GET · PATCH · DELETE | `/api/npc/npcs/:id` | `npc.see` / `npc.manage` | gateway | The NPC and its live status; PATCH its names, planet, notes; DELETE 204 (Keycloak user and row) |
 | POST | `/api/npc/npcs/bulk-delete` | `npc.manage` | gateway | `{ ids 1–1000 }`; `{ deleted, errors }` |
 | POST | `/api/npc/npcs/:id/reset-credentials` | `npc.manage` | gateway | 204; a new random Keycloak password |
 | GET | `/api/npc/npcs/:id/events?kind&before&limit` · `/api/npc/events?…` | `npc.view` | gateway | Key events, newest first |
-| GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
-| GET | `/api/npc/npcs/:id/names` · `/api/npc/interventions?npc&kind&before&limit` | `npc.view` | gateway | The names it had; every intervention on every NPC, the newest first |
+| GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view`; the connected ones: `npc.see` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
+| GET | `/api/npc/npcs/:id/names` · `/api/npc/interventions?npc&kind&before&limit` | the names: `npc.see`; the interventions: `npc.view` | gateway | The names it had; every intervention on every NPC, the newest first |
 | GET, POST | `/api/npc/speech-blocklist` · `/speech-blocklist/test` | `npc.view`; adding: `npc.manage` | gateway | The words and phrases (≤ 8 words) no NPC may say; would a text be refused? Adding `{ phrase }` is in force at once, 409 when listed |
 | DELETE | `/api/npc/speech-blocklist/:id` | `npc.manage` | gateway | Allows it again → 204 |
 | POST · DELETE | `/api/npc/npcs/:id/quiet` | `npc.moderate` | gateway | `{ durationS?, reason? }` (a moderator: 3600 s at most); DELETE lifts it |

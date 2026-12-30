@@ -12,6 +12,7 @@ const VILLAGE = ids.m0002;
 const mission = (n: number, credits: number) => ({
   missionId: `0b1d0000-0000-4000-8000-00000000000${n}`,
   villageId: VILLAGE,
+  steps: Array.from({ length: n }, () => ({ kind: 'visit', villageId: VILLAGE })),
   issuerId: ids.ares,
   issuerType: 'politics',
   issuerName: 'ARES',
@@ -40,7 +41,7 @@ it('lists them; who tells the story takes one back', async () => {
     permissions: ['events.plan'],
   });
   expect(
-    await screen.findByRole('button', { name: /Mission 2.*by ARES.*M0001/ }),
+    await screen.findByRole('button', { name: /Mission 2.*by ARES.*M0001 · 2 steps/ }),
   ).toBeInTheDocument();
   const [first] = screen.getAllByRole('button', { name: 'Take it back' });
   if (!first) throw new Error('a mission to take back');

@@ -59,7 +59,7 @@ const NOBODY: NpcStates = new Map();
 
 /** What NPC clients say their NPCs do now, by NPC; undefined while it is not known. */
 function useNpcStates(): NpcStates | undefined {
-  const enabled = useAccess()({ service: 'npc', permission: 'npc.view' });
+  const enabled = useAccess()({ service: 'npc', permission: 'npc.see' });
   const refetchInterval = useLiveInterval('list', enabled);
   const { data } = useQuery({
     queryKey: ['npc', 'remote-npcs'],

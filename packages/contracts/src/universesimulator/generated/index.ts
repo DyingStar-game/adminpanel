@@ -299,6 +299,7 @@ export type {
   MineralSourceList,
   MintEvent,
   MintEventList,
+  MissionStep,
   Network,
   NetworkVillage,
   NewEvent,
