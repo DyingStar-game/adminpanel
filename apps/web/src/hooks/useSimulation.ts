@@ -21,7 +21,7 @@ import {
 } from '@dyingstar-admin/contracts/universesimulator';
 import { simulationLegOf, type MissionObjective } from '@dyingstar-admin/contracts/mission';
 import { SimulationNetworkExtrasSchema } from '@dyingstar-admin/schemas';
-import { apiGet } from '@/lib/api';
+import { apiGet, apiGetKept } from '@/lib/api';
 import { useLiveInterval } from './useLive';
 
 /**
@@ -49,7 +49,7 @@ function useLive<S extends z.ZodType>(key: unknown[], path: string, schema: S, e
   const refetchInterval = useLiveInterval('list', enabled);
   return useQuery({
     queryKey: ['simulation', ...key],
-    queryFn: () => apiGet(path, schema),
+    queryFn: () => apiGetKept(path, schema),
     placeholderData: keepPreviousData,
     refetchInterval,
     enabled,

@@ -34,20 +34,24 @@ export const writes: {
   refused: (error: ApiError) => void;
 } = { headers: () => ({}), refused: () => undefined };
 
-async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+const send = (method: string, path: string, body?: unknown, more: Record<string, string> = {}) => {
   const url = new URL(path, window.location.origin);
   const headers: Record<string, string> = {
     Accept: 'application/json',
     // The panel's language, not the browser's: a service words its refusals in it.
     'Accept-Language': i18n.language,
   };
-  if (method !== 'GET') Object.assign(headers, writes.headers());
+  Object.assign(headers, method === 'GET' ? more : writes.headers());
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(url, {
+  return fetch(url, {
     method,
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
+};
+
+/** The answer's body; throws on a refusal. */
+async function read(method: string, res: Response): Promise<unknown> {
   const payload: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const error = new ApiError(res.status, payload);
@@ -55,6 +59,30 @@ async function request(method: string, path: string, body?: unknown): Promise<un
     throw error;
   }
   return payload;
+}
+
+async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+  return read(method, await send(method, path, body));
+}
+
+/** What was last read of the large answers asked for again and again, and its mark. */
+const kept = new Map<string, { etag: string; data: unknown }>();
+
+/**
+ * `apiGet` for a large answer polled often: the server sends nothing when it is still the same, and
+ * the very same object is given back, so nothing is parsed nor drawn again.
+ */
+export async function apiGetKept<T extends z.ZodType>(
+  path: string,
+  schema: T,
+): Promise<z.infer<T>> {
+  const before = kept.get(path);
+  const res = await send('GET', path, undefined, before ? { 'If-None-Match': before.etag } : {});
+  if (before && res.status === 304) return before.data as z.infer<T>;
+  const data = schema.parse(await read('GET', res));
+  const etag = res.headers.get('etag');
+  if (etag) kept.set(path, { etag, data });
+  return data;
 }
 
 /** Fetches a BFF endpoint and validates the JSON response against a Zod schema. */

@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
+import { etag } from 'hono/etag';
 import { z } from 'zod';
 import {
   zCancelOrderPath,
@@ -152,6 +154,8 @@ export function universesimulatorRoutes(
 
   return (
     new Hono<SessionContext>()
+      // Polled by every screen, and changed at each step only: sent again when it differs.
+      .use(compress(), etag())
       .get('/dashboard', validate('query', fromQuery(zGetDashboardQuery)), async (c) =>
         c.json(await simulation.dashboard(token(c.var.session), c.req.valid('query'))),
       )

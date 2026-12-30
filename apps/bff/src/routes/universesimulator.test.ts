@@ -42,6 +42,16 @@ describe('universesimulator routes (ADR 0025)', () => {
     });
   });
 
+  it('sends nothing again while nothing changed', async () => {
+    const { request, universesimulator } = buildApp();
+    const network = (etag?: string) =>
+      request('/api/simulation/network', etag ? { headers: { 'If-None-Match': etag } } : {});
+    const etag = (await network()).headers.get('etag') ?? '';
+    expect((await network(etag)).status).toBe(304);
+    Object.assign(universesimulator.data.villages[0] ?? {}, { name: 'Renamed' });
+    expect((await network(etag)).status).toBe(200);
+  });
+
   it('passes on the roads the routes follow', async () => {
     const { request, universesimulator } = buildApp();
     const roads = async () => (await request('/api/simulation/roads')).json();
