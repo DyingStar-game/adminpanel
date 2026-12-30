@@ -11,7 +11,13 @@ const ROW =
   'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring';
 
 /** The tools one needs now and then, by name: out of the row, a click away. */
-export function MoreTools({ tools, bodyId }: { tools: readonly Tool[]; bodyId: string }) {
+export function MoreTools({
+  tools,
+  bodyId,
+}: {
+  tools: readonly Tool[];
+  bodyId: string | undefined;
+}) {
   const { n } = useNebulaText();
   const { desk, openDesk } = useView();
   const [open, setOpen] = useState(false);

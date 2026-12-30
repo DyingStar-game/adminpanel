@@ -16,7 +16,8 @@ export function SubjectDock({
   bodyId,
   network,
 }: {
-  bodyId: string;
+  /** None when the map cannot be read: people are still acted on by their name. */
+  bodyId: string | undefined;
   network?: Network | undefined;
 }) {
   const { n } = useNebulaText();

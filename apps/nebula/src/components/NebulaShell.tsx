@@ -16,7 +16,9 @@ import { useEvents } from '~/hooks/useEvents';
 import { useLayer } from '~/hooks/useLayer';
 import { useTeamwork } from '~/hooks/useTeam';
 import { useBodies, useSimulatedBody, useWorld, type World } from '~/hooks/useWorld';
+import { cn } from '@/lib/cn';
 import { useNebulaText } from '~/i18n';
+import { openingSubject } from '~/lib/subjects';
 import { sunDirection } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
 import { toHash, useView } from '~/stores/view';
@@ -92,6 +94,13 @@ export function NebulaShell() {
     [body, bodies],
   );
 
+  // An address says what to look at; without one, it is what this account acts on.
+  useEffect(() => {
+    if (!useView.getState().bodyId) useView.setState({ subject: openingSubject(can) });
+    // Once: afterwards the person chooses.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const toMap = () => void navigate({ to: '/' });
   const onScreen = pathname !== '/';
   const { permission, deniedKey } = SECTION_ACCESS[sectionOf(pathname)];
@@ -128,11 +137,16 @@ export function NebulaShell() {
         {!body && (
           <p
             role="status"
-            className="pointer-events-none absolute inset-x-0 bottom-8 text-center text-sm text-fg-2"
+            className={cn(
+              'pointer-events-none absolute inset-x-0 text-center text-sm text-fg-2',
+              failed ? 'top-1/2' : 'bottom-8',
+            )}
           >
             {n(failed ? 'system.unavailable' : ready ? 'system.hint' : 'system.loading')}
           </p>
         )}
+        {/* Without a map, people are still found by name and what waits is still handled. */}
+        {!body && failed && <SubjectDock bodyId={undefined} network={world.now} />}
         {body && (
           <>
             {placing && <PlaceObject world={world} body={body} />}

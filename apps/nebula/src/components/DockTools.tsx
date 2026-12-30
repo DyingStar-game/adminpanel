@@ -11,17 +11,20 @@ import { Panel } from './Panel';
 import { ToolLink } from './ToolLink';
 
 /** What the subject at hand offers, over its bar: what the map shows, then the screens. */
-export function DockTools({ bodyId }: { bodyId: string }) {
+export function DockTools({ bodyId }: { bodyId: string | undefined }) {
   const { n } = useNebulaText();
   const access = useAccess();
   const subject = subjectOf(useView((s) => s.subject));
-  const tools = subject.tools.filter(access);
+  const tools = subject.tools.filter((tool) => access(tool) && (bodyId || !tool.ofBody));
   const aside = tools.filter((t) => t.aside);
   // One alone is as well in the row.
   const more = aside.length > 1 ? aside : [];
   const { moment, goBack, desk, openDesk } = useView();
-  const layers = (subject.layers ?? []).filter((l) => access(l) && !(moment && l.live));
-  const past = subject.past && access(subject);
+  // What the map shows needs a map.
+  const layers = (bodyId ? (subject.layers ?? []) : []).filter(
+    (l) => access(l) && !(moment && l.live),
+  );
+  const past = bodyId && subject.past && access(subject);
   if (tools.length === 0 && layers.length === 0 && !past) return null;
   return (
     <Panel

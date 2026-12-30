@@ -60,3 +60,22 @@ it('says so when the account may not open a screen', async () => {
   expect(await screen.findByRole('main')).toHaveTextContent(/laws/i);
   expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
 });
+
+it('lets who moderates act on people, even without a map', async () => {
+  useNebulaAt('/', ['social.moderate', 'npc.view', 'npc.moderate']);
+  expect(await screen.findByRole('button', { name: 'Players' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(screen.getByText(/bodies cannot be read/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Reports' }));
+  expect(useView.getState().desk).toBe('reports');
+  await userEvent.click(screen.getByRole('button', { name: 'NPCs' }));
+  expect(screen.queryByRole('button', { name: 'Events' })).not.toBeInTheDocument();
+});
+
+it('opens on the world for who makes things happen there', async () => {
+  useNebulaAt('/');
+  await screen.findByRole('application', { name: 'System' });
+  expect(useView.getState().subject).toBe('territory');
+});

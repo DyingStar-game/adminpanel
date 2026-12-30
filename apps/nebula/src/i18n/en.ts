@@ -524,7 +524,7 @@ export const en = {
     miningrock: 'Minable rock',
     miningzone: 'Mining field',
     planet: 'World',
-    player: 'Person',
+    player: 'Player',
     poi_village: 'Village',
     shelf: 'Shelf',
     simple_building: 'Building or scenery',

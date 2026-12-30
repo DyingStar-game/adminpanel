@@ -534,7 +534,7 @@ export const fr: typeof en = {
     miningrock: 'Roche minable',
     miningzone: 'Champ minier',
     planet: 'Astre',
-    player: 'Personne',
+    player: 'Joueur',
     poi_village: 'Village',
     shelf: 'Étagère',
     simple_building: 'Bâtiment ou décor',

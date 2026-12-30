@@ -196,6 +196,13 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **All or nothing** when played, and stopped as a whole: what has begun goes on.
 - One village at a time.
 
+### Each one's own work (2026-12-30)
+
+- **Nebula opens on the first subject one acts in** (`acts` in `subjects.ts`): the world for who tells its story,
+  the players for who moderates them. An address that is shared still says what to look at.
+- **Without a map** (persistence away, or not open to the account) the subjects and their tools stay: people are
+  found by name, reports and NPCs are still handled.
+
 ### Acting widely (2026-12-30)
 
 - **Several villages are chosen the same way everywhere** (`VillagePicker`): by name, or all those a filter keeps.

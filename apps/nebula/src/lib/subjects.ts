@@ -135,6 +135,8 @@ export interface Subject extends Access {
   past?: true;
   /** The layer it opens with; none unless said. */
   layer?: LayerId;
+  /** Whose work it is: Nebula opens on the first subject one acts in. */
+  acts?: Permission;
 }
 
 const persistence: Access = { service: 'persistence', permission: 'persistence.read' };
@@ -167,6 +169,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'territory',
     icon: LandmarkIcon,
     ...simulation,
+    acts: 'events.plan',
     marks: ['village'],
     routes: 'plain',
     layers: [EVENTS],
@@ -366,6 +369,7 @@ export const SUBJECTS: readonly Subject[] = [
     id: 'players',
     icon: UsersIcon,
     ...social,
+    acts: 'social.moderate',
     marks: ['player'],
     routes: 'plain',
     tools: [
@@ -496,6 +500,10 @@ export const SUBJECTS: readonly Subject[] = [
 export const DESKS = SUBJECTS.flatMap((s) =>
   s.tools.flatMap((tool) => (tool.desk && isDesk(tool.desk) ? [{ ...tool, desk: tool.desk }] : [])),
 );
+
+/** Where Nebula opens: the world for who tells its story, its people for who moderates them. */
+export const openingSubject = (can: (permission: Permission) => boolean): SubjectId =>
+  SUBJECTS.find((s) => s.acts && can(s.acts))?.id ?? 'territory';
 
 export const subjectOf = (id: SubjectId): Subject =>
   SUBJECTS.find((s) => s.id === id) ?? (SUBJECTS[0] as Subject);
