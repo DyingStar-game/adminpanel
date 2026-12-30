@@ -22,13 +22,23 @@ it('tells the parts of a truck from its load, and leads to what it is in', async
   };
   useInProcessBff([...createDataset(), stolen]);
   const truck = find(ids.vehicle);
-  const slots = { ...truck, object_data: { ...truck.object_data, components: { slot_rr: '' } } };
+  const slots = {
+    ...truck,
+    object_data: { ...truck.object_data, components: { slot_rr: '' }, scenename: 'new.tscn' },
+  };
   renderNebula(<ObjectContents item={slots} holder={find(ids.planet)} />, PERMISSIONS);
   expect(await screen.findByRole('link', { name: 'SandBox' })).toBeInTheDocument();
   expect(await screen.findByRole('link', { name: 'Crate · Gold' })).toBeInTheDocument();
   expect(screen.getByText('Stolen')).toBeInTheDocument();
   expect(screen.getByText('Empty')).toBeInTheDocument();
   expect(screen.getByText('Rear right')).toBeInTheDocument();
+});
+
+it('draws a vehicle the panel knows, its parts in place', async () => {
+  useInProcessBff();
+  renderNebula(<ObjectContents item={find(ids.vehicle)} holder={undefined} />, PERMISSIONS);
+  expect(await screen.findByRole('img', { name: /truck/i })).toBeInTheDocument();
+  expect(screen.queryByText('Parts')).toBeNull();
 });
 
 it('takes no room for an empty thing on the ground', async () => {

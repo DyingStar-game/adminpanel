@@ -3,10 +3,12 @@ import { Link } from '@tanstack/react-router';
 import type { Item } from '@dyingstar-admin/schemas';
 import { useItemsPage } from '@/hooks/queries';
 import { itemLabel } from '@/lib/itemLabel';
+import { schematicFor } from '@/lib/schematics';
 import { useNebulaText, type NebulaText } from '~/i18n';
 import { crateStory } from '~/lib/crate';
 import { factsOf } from '~/lib/facts';
 import { mineralText, partText, slotText, typeText } from '~/lib/words';
+import { VehicleDrawing } from './VehicleDrawing';
 
 const SHOWN = 6;
 /** A truck's parts and its load are told apart from one reading. */
@@ -98,10 +100,12 @@ export function ObjectContents({ item, holder }: ObjectContentsProps) {
   const vehicle = item.object_type === 'vehicle';
   const { data } = useItemsPage({ parentId: item.object_uuid }, 1, vehicle ? ABOARD : SHOWN);
   const inside = data?.items ?? [];
-  const parts = vehicle ? fitted(n, locale, item, inside.filter(slotOf)) : [];
+  // Drawn with its parts in place, when the panel has a drawing of it; else they are listed.
+  const drawn = vehicle && !!schematicFor(item.object_data.scenename)?.bays.length;
+  const parts = vehicle && !drawn ? fitted(n, locale, item, inside.filter(slotOf)) : [];
   const load = vehicle ? inside.filter((i) => !slotOf(i)) : inside;
   const total = (data?.total ?? 0) - (inside.length - load.length);
-  if (!holder && !data?.total && !parts.length) return null;
+  if (!holder && !data?.total && !parts.length && !drawn) return null;
   return (
     <section className="flex flex-col gap-1.5 text-sm">
       {holder && (
@@ -112,6 +116,7 @@ export function ObjectContents({ item, holder }: ObjectContentsProps) {
           </Link>
         </p>
       )}
+      {drawn && <VehicleDrawing item={item} />}
       {parts.length > 0 && <Rows title={n('object.parts')} rows={parts} />}
       {vehicle && data && !total && <p className="text-fg-2">{n('object.unloaded')}</p>}
       {total > 0 && (
