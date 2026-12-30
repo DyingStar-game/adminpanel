@@ -195,6 +195,9 @@ default.
 | GET | `/api/events/scenarios` | `events.view` | `{ scenarios: [{ id, name, steps: [{ kind, after }] }] }`: `after` in seconds after the step before |
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
+| GET | `/api/events/missions` | `events.view` | `{ missions }`: those written by hand, on offer or taken |
+| POST | `/api/events/missions` | `events.plan` | Sends players to a village: `{ villageId, title, text, players, hours, credits }`, texts in `en` and `fr`; the simulator lets only admins have the treasury pay |
+| DELETE | `/api/events/missions/:id` | `events.plan` | Takes it back; its credits return to the treasury |
 | GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
 | GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |
@@ -219,6 +222,7 @@ default.
 | PUT | `/api/simulation/villages/:id` | `simulation.manage` | `{ mainWarehouseId?, active? }`, at least one; the main warehouse must be one of the village's |
 | PUT | `/api/simulation/villages/:id/settings` | `simulation.manage` | 204; `{ settings }`: settings of this village's economy, one at least (`zPanelVillageSettings`), saved in turn: a refusal stops there |
 | PUT | `/api/simulation/village-policies` | `simulation.manage` | Upsert `{ villageId, resourceId, minThreshold, targetLevel }`: whole numbers, `0 ≤ minThreshold ≤ targetLevel` (`code.ts` › `zPanelVillagePolicy`) |
+| PUT | `/api/simulation/village-policies/many` | `simulation.manage` | The same thresholds of one good in many villages, all or none: `{ villageIds, resourceId, minThreshold, targetLevel }` → `{ changed }` |
 | DELETE | `/api/simulation/village-policies/:village/:resource` | `simulation.manage` | 204 |
 | PUT | `/api/simulation/warehouse-capacities` | `simulation.manage` | Upsert `{ warehouseId, resourceId, capacity }`: whole units ≥ 0, or `null` for no limit (required) |
 | DELETE | `/api/simulation/warehouse-capacities/:warehouse/:resource` | `simulation.manage` | 204 |

@@ -15,7 +15,7 @@ import { useAccess } from '~/hooks/useAccess';
 import { useEvents } from '~/hooks/useEvents';
 import { useLayer } from '~/hooks/useLayer';
 import { useTeamwork } from '~/hooks/useTeam';
-import { useBodies, useSimulatedBody, useWorld } from '~/hooks/useWorld';
+import { useBodies, useSimulatedBody, useWorld, type World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { sunDirection } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
@@ -36,6 +36,12 @@ import { PersonSheet } from './sheets/PersonSheet';
 import { ThingSheet } from './sheets/ThingSheet';
 import { TopBar } from './TopBar';
 import { UniverseCanvas } from './UniverseCanvas';
+
+/** The villages things can happen in: those simulated, when one may know which. */
+const livingVillages = ({ marks, now }: World) => {
+  const simulated = now && new Set(now.villages.map((v) => v.id));
+  return marks.filter((m) => m.kind === 'village' && m.name && (!simulated || simulated.has(m.id)));
+};
 
 /**
  * Nebula's one page (ADR 0035): the map is the screen, everything else is over it and comes on
@@ -132,7 +138,11 @@ export function NebulaShell() {
             {placing && <PlaceObject world={world} body={body} />}
             {!desk &&
               !placing &&
-              (announcing ? <EventsPanel eventful={eventful} /> : <SubjectPanel world={world} />)}
+              (announcing ? (
+                <EventsPanel eventful={eventful} villages={livingVillages(world)} />
+              ) : (
+                <SubjectPanel world={world} />
+              ))}
             <SubjectDock bodyId={body.id} network={world.now} />
             {!world.then && <LifeLegend running={running} roads={!!world.ways} />}
             {selection && !placing && (

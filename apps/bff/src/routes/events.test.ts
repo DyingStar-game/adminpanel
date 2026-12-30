@@ -66,6 +66,29 @@ describe('events of the villages (ADR 0035)', () => {
     expect((await request('/api/events', post({ kind: 'comet' }))).status).toBe(400);
   });
 
+  it('offers a mission written by hand, and takes it back', async () => {
+    const { request } = buildApp();
+    const seen: unknown[] = [];
+    mswServer.use(
+      http.post('*/api/admin/written-missions', async ({ request: r }) => {
+        seen.push(await r.json());
+        return HttpResponse.json({}, { status: 201 });
+      }),
+      http.delete('*/api/admin/written-missions/:id', ({ params }) => {
+        seen.push(params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const words = { en: 'The well', fr: 'Le puits' };
+    const mission = { villageId: sim.m0002, title: words, text: words, players: 2, hours: 24 };
+    expect((await request('/api/events/missions', post(mission))).status).toBe(201);
+    expect((await request(`/api/events/missions/${PLAN}`, { method: 'DELETE' })).status).toBe(204);
+    expect(seen).toEqual([mission, PLAN]);
+    expect(await (await request('/api/events/missions')).json()).toEqual({ missions: [] });
+    const short = post({ ...mission, title: { en: 'The well' } });
+    expect((await request('/api/events/missions', short)).status).toBe(400);
+  });
+
   it('keeps the scenarios, plays one in a village and stops it', async () => {
     const { request } = buildApp();
     const seen: unknown[] = [];

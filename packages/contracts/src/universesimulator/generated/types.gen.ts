@@ -4,6 +4,42 @@ export type ClientOptions = {
   baseUrl: 'http://localhost:9600' | (string & {});
 };
 
+export type ManyPolicies = {
+  villageIds: Array<Uuid>;
+  resourceId: Uuid;
+  minThreshold: number;
+  targetLevel: number;
+};
+
+export type NewWrittenMission = {
+  villageId: Uuid;
+  title: {
+    en: string;
+    fr: string;
+  };
+  text: {
+    en: string;
+    fr: string;
+  };
+  players: number;
+  hours: number;
+  /**
+   * Paid by the treasury; 0: for the story
+   */
+  credits?: number;
+};
+
+export type WrittenMission = {
+  missionId: Uuid;
+  villageId: Uuid;
+  titleEn: string;
+  titleFr: string;
+  credits: number;
+  writtenAt: string;
+  expiresAt: string;
+  taken: boolean;
+};
+
 /**
  * A place from its planet's centre (m).
  */
@@ -3552,6 +3588,130 @@ export type UpsertVillagePolicyResponses = {
 
 export type UpsertVillagePolicyResponse =
   UpsertVillagePolicyResponses[keyof UpsertVillagePolicyResponses];
+
+export type SetManyVillagePoliciesData = {
+  body: ManyPolicies;
+  path?: never;
+  query?: never;
+  url: '/api/admin/village-policies/many';
+};
+
+export type SetManyVillagePoliciesErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+};
+
+export type SetManyVillagePoliciesError =
+  SetManyVillagePoliciesErrors[keyof SetManyVillagePoliciesErrors];
+
+export type SetManyVillagePoliciesResponses = {
+  /**
+   * How many villages have them now
+   */
+  200: {
+    changed: number;
+  };
+};
+
+export type SetManyVillagePoliciesResponse =
+  SetManyVillagePoliciesResponses[keyof SetManyVillagePoliciesResponses];
+
+export type ListWrittenMissionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/written-missions';
+};
+
+export type ListWrittenMissionsResponses = {
+  /**
+   * Missions, the newest first
+   */
+  200: {
+    missions: Array<WrittenMission>;
+  };
+};
+
+export type ListWrittenMissionsResponse =
+  ListWrittenMissionsResponses[keyof ListWrittenMissionsResponses];
+
+export type WriteMissionData = {
+  body: NewWrittenMission;
+  path?: never;
+  query?: never;
+  url: '/api/admin/written-missions';
+};
+
+export type WriteMissionErrors = {
+  /**
+   * Error
+   */
+  400: Error;
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type WriteMissionError = WriteMissionErrors[keyof WriteMissionErrors];
+
+export type WriteMissionResponses = {
+  /**
+   * On offer (`taken` is not said)
+   */
+  201: unknown;
+};
+
+export type WithdrawWrittenMissionData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/admin/written-missions/{id}';
+};
+
+export type WithdrawWrittenMissionErrors = {
+  /**
+   * Error
+   */
+  403: Error;
+  /**
+   * Error
+   */
+  404: Error;
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type WithdrawWrittenMissionError =
+  WithdrawWrittenMissionErrors[keyof WithdrawWrittenMissionErrors];
+
+export type WithdrawWrittenMissionResponses = {
+  /**
+   * Done
+   */
+  204: void;
+};
+
+export type WithdrawWrittenMissionResponse =
+  WithdrawWrittenMissionResponses[keyof WithdrawWrittenMissionResponses];
 
 export type DeleteVillagePolicyData = {
   body?: never;

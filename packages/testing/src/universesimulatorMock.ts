@@ -1094,6 +1094,10 @@ export function createUniversesimulatorMock(
       seen(request);
       return HttpResponse.json(data.events ?? { kinds: [], events: [] });
     }),
+    http.get(`${admin}/written-missions`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ missions: [] });
+    }),
     http.get(`${admin}/scenarios`, ({ request }) => {
       seen(request);
       return HttpResponse.json({ scenarios: [] });
@@ -1480,6 +1484,18 @@ export function createUniversesimulatorMock(
       seen(request);
       const village = new URL(request.url).searchParams.get('village');
       return listed(data.policies.filter((p) => !village || p.villageId === village));
+    }),
+    http.put(`${admin}/village-policies/many`, async ({ request }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      const villages = (body?.villageIds ?? []) as string[];
+      for (const policy of data.policies) {
+        if (villages.includes(policy.villageId) && policy.resourceId === body?.resourceId) {
+          policy.minThreshold = body.minThreshold as number;
+          policy.targetLevel = body.targetLevel as number;
+        }
+      }
+      return HttpResponse.json({ changed: villages.length });
     }),
     http.put(`${admin}/village-policies`, async ({ request }) => {
       seen(request);

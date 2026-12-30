@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
+import { useCan } from '@/hooks/useCan';
 import { useMineralSources } from '@/hooks/useSimulation';
 import { cn } from '@/lib/cn';
 import { formatAutonomy, formatQuantity, HEALTH_COLORS } from '@/lib/simulation';
@@ -11,6 +12,7 @@ import { buildChain, buildFlow, STEPS, type Chain, type Shortage, type Step } fr
 import { needHealth, type Network } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { FlowDiagram } from '../FlowDiagram';
+import { ManyThresholds } from './ManyThresholds';
 import { ResourcePrices } from './ResourcePrices';
 import { Sheet } from './Sheet';
 
@@ -45,6 +47,8 @@ interface LoadedProps {
 function Loaded({ id, network, sources }: LoadedProps) {
   const { n, locale } = useNebulaText();
   const { goTo, follow, openDesk } = useView.getState();
+  const can = useCan();
+  const [setting, setSetting] = useState(false);
   const resources = useResources();
   const resource = resources.find((r) => r.id === id);
   const input = resources.find((r) => r.code === resource?.refinedFrom);
@@ -86,9 +90,17 @@ function Loaded({ id, network, sources }: LoadedProps) {
               {n('tools.prices')}
             </Link>
           </Button>
+          {resource && can('simulation.manage') && (
+            <Button size="sm" variant="outline" onClick={() => setSetting(!setting)}>
+              {n('thresholds.title')}
+            </Button>
+          )}
         </>
       }
     >
+      {setting && resource && (
+        <ManyThresholds resource={resource} network={network} onClose={() => setSetting(false)} />
+      )}
       {(input || products.length > 0) && (
         <p className="text-sm text-fg-2">
           {n(input ? 'chain.madeFrom' : 'chain.makes')}{' '}

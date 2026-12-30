@@ -42,6 +42,19 @@ describe('universesimulator routes (ADR 0025)', () => {
     });
   });
 
+  it('sets one good in many villages', async () => {
+    const { request, universesimulator } = buildApp();
+    const [policy] = universesimulator.data.policies;
+    if (!policy) throw new Error('a policy');
+    const { villageId, resourceId } = policy;
+    const body = { villageIds: [villageId], resourceId, minThreshold: 7, targetLevel: 9 };
+    const res = await request('/api/simulation/village-policies/many', json('PUT', body));
+    expect(await res.json()).toEqual({ changed: 1 });
+    expect(policy).toMatchObject({ minThreshold: 7, targetLevel: 9 });
+    const none = json('PUT', { ...body, villageIds: [] });
+    expect((await request('/api/simulation/village-policies/many', none)).status).toBe(400);
+  });
+
   it('sends nothing again while nothing changed', async () => {
     const { request, universesimulator } = buildApp();
     const network = (etag?: string) =>

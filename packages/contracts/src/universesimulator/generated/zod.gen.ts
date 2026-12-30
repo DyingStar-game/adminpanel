@@ -20,6 +20,39 @@ export const zUuid = z
   .string()
   .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
 
+export const zManyPolicies = z.object({
+  villageIds: z.array(zUuid).min(1).max(5000),
+  resourceId: zUuid,
+  minThreshold: z.int().gte(0),
+  targetLevel: z.int().gte(0),
+});
+
+export const zNewWrittenMission = z.object({
+  villageId: zUuid,
+  title: z.object({
+    en: z.string().min(1).max(120),
+    fr: z.string().min(1).max(120),
+  }),
+  text: z.object({
+    en: z.string().min(1).max(2000),
+    fr: z.string().min(1).max(2000),
+  }),
+  players: z.int().gte(1).lte(100),
+  hours: z.int().gte(1).lte(720),
+  credits: z.int().gte(0).lte(100000).optional(),
+});
+
+export const zWrittenMission = z.object({
+  missionId: zUuid,
+  villageId: zUuid,
+  titleEn: z.string(),
+  titleFr: z.string(),
+  credits: z.int(),
+  writtenAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  taken: z.boolean(),
+});
+
 export const zTimestamp = z.iso.datetime();
 
 export const zResourceCategory = z.enum(['ore', 'food', 'water', 'fuel', 'material']);
@@ -2144,6 +2177,35 @@ export const zUpsertVillagePolicyBody = zVillagePolicy;
  * Saved
  */
 export const zUpsertVillagePolicyResponse = zVillagePolicy;
+
+export const zSetManyVillagePoliciesBody = zManyPolicies;
+
+/**
+ * How many villages have them now
+ */
+export const zSetManyVillagePoliciesResponse = z.object({
+  changed: z.int(),
+});
+
+/**
+ * Missions, the newest first
+ */
+export const zListWrittenMissionsResponse = z.object({
+  missions: z.array(zWrittenMission),
+});
+
+export const zWriteMissionBody = zNewWrittenMission;
+
+export const zWithdrawWrittenMissionPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zWithdrawWrittenMissionResponse = z.void();
 
 export const zDeleteVillagePolicyPath = z.object({
   village: zUuid,

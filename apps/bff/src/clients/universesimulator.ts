@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   zCancelEventResponse,
   zCancelOrderResponse,
@@ -71,6 +72,11 @@ import {
   type PanelVillageUpdate,
   type PanelWarehouseCapacity,
   type PanelWorldFile,
+  zListWrittenMissionsResponse,
+  zSetManyVillagePoliciesResponse,
+  zWithdrawWrittenMissionResponse,
+  type ManyPolicies,
+  type NewWrittenMission,
 } from '@dyingstar-admin/contracts/universesimulator';
 import { createUpstream, type Query } from './upstream';
 
@@ -113,6 +119,17 @@ export function createUniversesimulatorClient({
       call('POST', token, admin('/event-runs'), zPlayEventsResponse, { body }),
     stopEvents: (token: Token, runId: string) =>
       call('DELETE', token, admin(`/event-runs/${id(runId)}`), zStopEventsResponse),
+    writtenMissions: (token: Token) =>
+      get(token, admin('/written-missions'), zListWrittenMissionsResponse),
+    writeMission: (token: Token, body: NewWrittenMission) =>
+      call('POST', token, admin('/written-missions'), z.unknown(), { body }),
+    withdrawMission: (token: Token, missionId: string) =>
+      call(
+        'DELETE',
+        token,
+        admin(`/written-missions/${id(missionId)}`),
+        zWithdrawWrittenMissionResponse,
+      ),
     scenarios: (token: Token) => get(token, admin('/scenarios'), zListScenariosResponse),
     createScenario: (token: Token, body: NewScenario) =>
       call('POST', token, admin('/scenarios'), zCreateScenarioResponse, { body }),
@@ -219,6 +236,11 @@ export function createUniversesimulatorClient({
       }),
     saveVillagePolicy: (token: Token, body: PanelVillagePolicy) =>
       call('PUT', token, admin('/village-policies'), zUpsertVillagePolicyResponse, { body }),
+    /** The same thresholds of one good in many villages, all or none. */
+    saveManyPolicies: (token: Token, body: ManyPolicies) =>
+      call('PUT', token, admin('/village-policies/many'), zSetManyVillagePoliciesResponse, {
+        body,
+      }),
     deleteVillagePolicy: (token: Token, villageId: string, resourceId: string) =>
       call(
         'DELETE',

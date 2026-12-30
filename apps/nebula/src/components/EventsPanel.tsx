@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import type { Eventful } from '~/hooks/useEvents';
 import { useNebulaText } from '~/i18n';
 import { chosen, FAMILIES, tally, underWay, type Happening } from '~/lib/events';
+import type { Mark } from '~/lib/marks';
 import { inLanguage } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { EventRow } from './EventRow';
@@ -13,20 +14,31 @@ import { EventStrip } from './EventStrip';
 import { LIST_PLACE, Panel } from './Panel';
 import { PeriodPicker } from './PeriodPicker';
 import { ScenarioBook } from './ScenarioBook';
+import { WrittenMissions } from './WrittenMissions';
 
 /** Rows shown, whatever the world lives through. */
 const ROWS = 50;
+/** What people prepare, beside what happens. */
+const BOOKS = { scenarios: 'events.scenarios', written: 'written' } as const;
 const PERIODS = [1, 3, 7, 14] as const;
 /** Kinds told in the sentence; the others are in the list. */
 const SAID = 3;
 
+const NONE: readonly Mark[] = [];
+
 /** What happens in the villages: now, then in the days to come. */
-export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
+export function EventsPanel({
+  eventful,
+  villages = NONE,
+}: {
+  eventful: Eventful | null;
+  villages?: readonly Mark[];
+}) {
   const { n, locale } = useNebulaText();
   const { eventFamily, setEventFamily, setLayer, goTo } = useView();
   const [days, setDays] = useState<number>(PERIODS[1]);
   const [filter, setFilter] = useState('');
-  const [book, setBook] = useState(false);
+  const [book, setBook] = useState<'scenarios' | 'written' | null>(null);
   const wanted = useDeferredValue(filter.trim().toLowerCase());
   const now = eventful?.now ?? 0;
   const matches = ({ village, kind, subject }: Happening) =>
@@ -64,14 +76,18 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
         : n('events.quiet');
   if (book) {
     return (
-      <Panel aria-label={n('events.scenarios.title')} className={LIST_PLACE}>
+      <Panel aria-label={n(`${BOOKS[book]}.title`)} className={LIST_PLACE}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{n('events.scenarios.title')}</h2>
-          <Button variant="ghost" size="sm" onClick={() => setBook(false)}>
+          <h2 className="text-lg font-semibold">{n(`${BOOKS[book]}.title`)}</h2>
+          <Button variant="ghost" size="sm" onClick={() => setBook(null)}>
             {n('events.scenarios.back')}
           </Button>
         </div>
-        <ScenarioBook kinds={eventful?.kinds ?? []} />
+        {book === 'scenarios' ? (
+          <ScenarioBook kinds={eventful?.kinds ?? []} villages={villages} eventful={eventful} />
+        ) : (
+          <WrittenMissions villages={villages} now={now} />
+        )}
       </Panel>
     );
   }
@@ -109,9 +125,13 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
           </Button>
         ))}
       </div>
-      <Button variant="outline" size="sm" onClick={() => setBook(true)}>
-        {n('events.scenarios.title')}
-      </Button>
+      <div className="grid grid-cols-2 gap-1">
+        {(['scenarios', 'written'] as const).map((of) => (
+          <Button key={of} variant="outline" size="sm" onClick={() => setBook(of)}>
+            {n(`${BOOKS[of]}.title`)}
+          </Button>
+        ))}
+      </div>
       <PeriodPicker
         label={n('forecast.period')}
         periods={PERIODS}

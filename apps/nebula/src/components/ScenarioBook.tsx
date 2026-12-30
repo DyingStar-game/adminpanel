@@ -2,21 +2,33 @@ import { useState } from 'react';
 import type { Scenario } from '@dyingstar-admin/contracts/universesimulator';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/useCan';
+import type { Eventful } from '~/hooks/useEvents';
 import { useScenarioBook, useScenarios } from '~/hooks/useScenarios';
 import { useNebulaText } from '~/i18n';
 import type { EventKind } from '~/lib/events';
+import type { Mark } from '~/lib/marks';
 import { mayPlay, plannable } from '~/lib/scenarios';
 import { ConfirmButton } from './ConfirmButton';
 import { EventSign } from './EventSign';
+import { PlayWidely } from './PlayWidely';
 import { ScenarioEditor } from './ScenarioEditor';
 
 /** The scenarios the staff wrote; each is played from the sheet of a village. */
-export function ScenarioBook({ kinds }: { kinds: readonly EventKind[] }) {
+export function ScenarioBook({
+  kinds,
+  villages = [],
+  eventful = null,
+}: {
+  kinds: readonly EventKind[];
+  villages?: readonly Mark[];
+  eventful?: Eventful | null;
+}) {
   const { n } = useNebulaText();
   const can = useCan();
   const { data: scenarios, isError } = useScenarios();
   const { write, remove } = useScenarioBook();
   const [writing, setWriting] = useState<Scenario | 'new' | null>(null);
+  const [widely, setWidely] = useState<string | null>(null);
   const mine = can('events.plan') ? plannable(kinds) : [];
   if (writing) {
     const scenario = writing === 'new' ? null : writing;
@@ -56,6 +68,11 @@ export function ScenarioBook({ kinds }: { kinds: readonly EventKind[] }) {
             </span>
             {mine.length > 0 && mayPlay(scenario.steps, kinds) && (
               <span className="flex flex-wrap gap-2">
+                {eventful && villages.length > 0 && (
+                  <Button size="sm" onClick={() => setWidely(scenario.id)}>
+                    {n('widely.open')}
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => setWriting(scenario)}>
                   {n('events.scenarios.change')}
                 </Button>
@@ -68,6 +85,14 @@ export function ScenarioBook({ kinds }: { kinds: readonly EventKind[] }) {
                   onConfirm={() => remove.mutate(scenario.id)}
                 />
               </span>
+            )}
+            {eventful && widely === scenario.id && (
+              <PlayWidely
+                scenario={scenario}
+                villages={villages}
+                eventful={eventful}
+                onClose={() => setWidely(null)}
+              />
             )}
           </li>
         ))}

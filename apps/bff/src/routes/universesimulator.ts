@@ -45,6 +45,7 @@ import {
   zPutPostHolderPath,
   zUpdateVillagePath,
   type NetworkVillage,
+  zManyPolicies,
 } from '@dyingstar-admin/contracts/universesimulator';
 import {
   latLonOf,
@@ -305,6 +306,9 @@ export function universesimulatorRoutes(
       )
       .put('/village-policies', manage, validate('json', zPanelVillagePolicy), async (c) =>
         c.json(await simulation.saveVillagePolicy(token(c.var.session), c.req.valid('json'))),
+      )
+      .put('/village-policies/many', manage, validate('json', zManyPolicies), async (c) =>
+        c.json(await simulation.saveManyPolicies(token(c.var.session), c.req.valid('json'))),
       )
       .delete(
         '/village-policies/:village/:resource',

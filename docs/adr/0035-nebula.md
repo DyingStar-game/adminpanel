@@ -196,6 +196,14 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **All or nothing** when played, and stopped as a whole: what has begun goes on.
 - One village at a time.
 
+### Acting widely (2026-12-30)
+
+- **Several villages are chosen the same way everywhere** (`VillagePicker`): by name, or all those a filter keeps.
+- **Thresholds** of a good are set for many villages from its sheet, in one write, all or none.
+- **A scenario is played in up to 50 villages**, one request each: the hours differ with each village's sun, and a
+  village without room does not stop the others; those refused are named.
+- **Missions written by hand** stand beside the scenarios. Only a visit to a village: what the game is known to play.
+
 ### What waits for someone (2026-12-30)
 
 - **A desk over the map**, opened from "To handle" or the icon row: reports, sanctions in force, place
