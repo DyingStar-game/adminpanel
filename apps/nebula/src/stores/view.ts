@@ -3,7 +3,7 @@ import type { MarkKind } from '~/lib/marks';
 import type { Family } from '~/lib/events';
 import type { Moment } from '~/lib/past';
 import type { PoliticalLevel } from '~/lib/powers';
-import { SUBJECT_IDS, type DeskId, type LayerId, type SubjectId } from '~/lib/subjects';
+import { SUBJECT_IDS, type OverlayId, type LayerId, type SubjectId } from '~/lib/subjects';
 
 /** What is picked on the map: a thing drawn on the ground, a route, or a body. */
 export type Selection = {
@@ -31,7 +31,7 @@ interface ViewState {
   /** An NPC waiting for the place to be sent to: the next place picked is it. */
   sending: { id: string; name: string } | null;
   /** What waits for someone and is being handled, over the subject's list. */
-  desk: DeskId | null;
+  desk: OverlayId | null;
   /** Where the camera should go; taken by the map once. */
   target: { markId: string } | 'everything' | null;
   enterBody: (id: string) => void;
@@ -52,7 +52,7 @@ interface ViewState {
   goBack: (moment: Moment | null) => void;
   setEventFamily: (family: Family | null) => void;
   send: (npc: { id: string; name: string } | null) => void;
-  openDesk: (desk: DeskId | null) => void;
+  openDesk: (desk: OverlayId | null) => void;
   arrived: () => void;
 }
 

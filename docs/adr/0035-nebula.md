@@ -205,3 +205,12 @@ that signs and names stay in front. Every new thing drawn follows that look.
 - **Several at once**, under the rules of ADR 0024: claimed first, each at its own level. One that is
   refused does not hold the others, and is told.
 - **A place name is judged with its place under the eyes**, on whichever body it is.
+
+### The journal (2026-12-30)
+
+- **One for every service**: who changed what, when, and the reason they gave. Written by the BFF, which
+  every change goes through and which alone knows the person; each account reads the sections it may.
+- **A file of JSON lines a day**, 180 days, rather than a database for lines only ever added. It needs a
+  disk (`JOURNAL_DIR`) and a single copy of the panel; without a disk it says it is brief.
+- **Done from the panel only**: what is done in game or in the studio of the NPCs is in their services.
+- `journal.test.ts` refuses a change of the server without words for it.

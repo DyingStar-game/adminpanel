@@ -24,6 +24,7 @@ import { DeskPanel } from './desk/DeskPanel';
 import { PlaceNameSheet } from './desk/PlaceNameSheet';
 import { EnginePill } from './EnginePill';
 import { EventsPanel } from './EventsPanel';
+import { JournalPanel } from './JournalPanel';
 import { LifeLegend } from './LifeLegend';
 import { ScreenDrawer } from './ScreenDrawer';
 import { SendNpc } from './SendNpc';
@@ -135,7 +136,8 @@ export function NebulaShell() {
             )}
           </>
         )}
-        {desk && <DeskPanel desk={desk} bodies={bodies} />}
+        {desk === 'journal' && <JournalPanel />}
+        {desk && desk !== 'journal' && <DeskPanel desk={desk} bodies={bodies} />}
         {selection?.kind === 'report' && <CaseSheet id={selection.id} world={world} />}
         {selection?.kind === 'placeName' && <PlaceNameSheet id={selection.id} bodies={bodies} />}
         <EnginePill />

@@ -91,6 +91,14 @@ not configured or without `svc-admin`, or a person without the matching permissi
 | POST | `/api/exploration/discoveries/:uuid/approve` | `persistence.write` + `social.notify` | `{ base, name? }`: `name` (the proposal by default) under the game's rule (3–40 characters, letters, digits, spaces, `'`, `-`) → `{ item, poiRenamed, notified, recorded }`. Sets `status: approved`, `approved_name`, `decided_at`; then renames the POI `poi_id` with `metadata.uncharted: false` (`PATCH /api/internal/pois/:id`, for `inventory.poiManage`), notifies the discoverer (`place_name_approved`, `{ kind, name, discoveryId }`) and records it in their activity (for `social.playerWrite`). 404 when not a discovery; **409 `DISCOVERY_NOT_PENDING`** when not awaiting review; **409 `EDIT_CONFLICT`** when its status or proposal changed since `base` |
 | POST | `/api/exploration/discoveries/:uuid/refuse` | `persistence.write` + `social.notify` | `{ base, reason }` (1–500 characters) → `{ item, notified, recorded }`. Sets `status: refused`, `refusal_reason`, `decided_at`; then tells the discoverer the same two ways (`place_name_refused`, `{ kind, name, reason, discoveryId }`). Same errors |
 
+## Journal (`/api/journal`)
+
+What the staff changed through the panel, whatever the service (ADR 0035): kept by the BFF in `JOURNAL_DIR` (a file of JSON lines a day, `JOURNAL_DAYS` days), in memory without it.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/journal?before&section&user&target` | the section's (`JOURNAL_SECTIONS`) | 50 lines, the newest first; the same action done several times within 5 minutes is one line with a `count`; `next` is the `before` of the next page |
+
 ## `social`
 
 Shown when `SOCIAL_URL` is set; every route needs `social.moderate` (`moderator`, `admin`,

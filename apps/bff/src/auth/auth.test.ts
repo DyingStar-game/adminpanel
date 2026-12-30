@@ -66,6 +66,7 @@ describe('sign-in with Keycloak', () => {
         'persistence.check',
         'persistence.write',
         'persistence.delete',
+        'weather.dustWall',
       ],
       access: true,
     });

@@ -6,6 +6,7 @@ export * from './geometry';
 export * from './health';
 export * from './healpix';
 export * from './import';
+export * from './journal';
 export * from './permissions';
 export * from './persistence';
 export * from './relations';

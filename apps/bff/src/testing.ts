@@ -108,6 +108,7 @@ export function createInProcessBff({
   };
 
   return {
+    routes: app.routes,
     persistence,
     social,
     economie,

@@ -38,6 +38,12 @@ const EnvSchema = z.object({
   LAW_URL: optionalString,
   /** The game's weather service (ADR 0035), without `/api`; unset, Nebula has no weather. */
   WEATHER_URL: optionalString,
+  /**
+   * Folder of the common journal (ADR 0035), on a disk that outlives the container. Unset, the
+   * journal is lost when the panel restarts.
+   */
+  JOURNAL_DIR: optionalString,
+  JOURNAL_DAYS: z.coerce.number().int().positive().default(180),
   MISSION_URL: optionalString,
   INVENTORY_URL: optionalString,
   /**

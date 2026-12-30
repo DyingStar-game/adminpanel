@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronRightIcon, ScrollTextIcon } from 'lucide-react';
 import { UserMenu } from '@/components/molecules/UserMenu';
 import { Button } from '@/components/ui/button';
 import { signOut, useSession } from '@/hooks/useSession';
@@ -29,7 +29,7 @@ export function TopBar({ body, bodies, world, attention, total, home }: TopBarPr
   const { n } = useNebulaText();
   const { me } = useSession();
   const { locale, setLocale } = usePreferences();
-  const leaveBody = useView((s) => s.leaveBody);
+  const { leaveBody, desk, openDesk } = useView();
   const star = bodies.find((b) => b.star);
   return (
     <header className="absolute inset-x-0 top-0 z-40 grid grid-cols-[1fr_minmax(16rem,26rem)_1fr] items-center gap-4 bg-linear-to-b from-background/95 to-transparent px-5 py-3">
@@ -58,6 +58,16 @@ export function TopBar({ body, bodies, world, attention, total, home }: TopBarPr
       <UniversalSearch bodies={bodies} world={world} />
       <div className="flex items-center justify-end gap-2">
         <AttentionMenu attention={attention} total={total} home={home} />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={n('journal.title')}
+          title={n('journal.title')}
+          aria-pressed={desk === 'journal'}
+          onClick={() => openDesk(desk === 'journal' ? null : 'journal')}
+        >
+          <ScrollTextIcon />
+        </Button>
         <Button variant="ghost" size="sm" asChild>
           {/* The panel is another app of the same server: a full page. */}
           <a href="/">{n('bar.panel')}</a>

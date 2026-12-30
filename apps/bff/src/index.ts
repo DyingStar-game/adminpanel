@@ -14,6 +14,7 @@ import { createWeatherClient } from './clients/weather';
 import { createUniversesimulatorClient } from './clients/universesimulator';
 import { authEnv, loadEnv } from './env';
 import { createDefinitionsService } from './services/definitions';
+import { createJournal } from './services/journal';
 
 const env = loadEnv();
 const { issuer, discoveryUrl, clientId, clientSecret, ...session } = authEnv(env);
@@ -101,6 +102,7 @@ const app = createApp({
   readCacheTtlMs: env.READ_CACHE_TTL_MS,
   staticDir: env.STATIC_DIR,
   nebulaDir: env.NEBULA_DIR,
+  journal: createJournal({ dir: env.JOURNAL_DIR, days: env.JOURNAL_DAYS }),
 });
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
@@ -129,5 +131,6 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(
     `Organisation management: ${social?.manages ? env.SVC_ADMIN_CLIENT_ID : 'off (no SVC_ADMIN_CLIENT_SECRET)'}`,
   );
+  console.log(`Journal: ${env.JOURNAL_DIR ?? 'in memory (lost on restart)'}`);
   console.log(`Keycloak: ${issuer} (client ${clientId})`);
 });

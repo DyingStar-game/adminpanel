@@ -29,6 +29,7 @@ import { bodiesRoutes } from './routes/bodies';
 import { auditWrites, type AuditEntry } from './lib/audit';
 import { economieRoutes } from './routes/economie';
 import { explorationRoutes } from './routes/exploration';
+import { journalRoutes } from './routes/journal';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
 import { lawRoutes } from './routes/law';
@@ -40,6 +41,7 @@ import { eventsRoutes } from './routes/events';
 import { universesimulatorRoutes } from './routes/universesimulator';
 import type { DefinitionsService } from './services/definitions';
 import { createItemsService } from './services/items';
+import { createJournal, type Journal } from './services/journal';
 
 export const VERSION = '0.1.0';
 
@@ -111,6 +113,8 @@ export interface AppOptions {
   nebulaDir?: string | undefined;
   /** Where the record of writes to the game services goes (tests); stdout by default. */
   audit?: ((entry: AuditEntry) => void) | undefined;
+  /** What the staff changed, for the staff (ADR 0035); in memory by default. */
+  journal?: Journal | undefined;
 }
 
 /** Builds the BFF application. Kept separate from the server so tests can call `app.request()`. */
@@ -135,6 +139,7 @@ export function createApp({
   staticDir,
   nebulaDir,
   audit,
+  journal = createJournal(),
 }: AppOptions) {
   const items =
     persistenceUrl &&
@@ -195,9 +200,11 @@ export function createApp({
       }
       return c.json(definition);
     })
+    .route('/journal', journalRoutes(journal))
     .route('/terrain', terrainRoutes(terrain));
   if (items) {
     const persistence = withPersistence(items, definitions);
+    api.use('/items/*', auditWrites('persistence', audit, journal));
     api.use('/items/*', requirePersistencePermission, persistence);
     api.use('/items', requirePersistencePermission, persistence);
     api.route('/items', itemsRoutes);
@@ -207,48 +214,60 @@ export function createApp({
     // through `social` and their POI renamed in `inventory` when those are set.
     api.use(
       '/exploration/*',
-      auditWrites('persistence', audit),
+      auditWrites('persistence', audit, journal),
       requirePermission('persistence.read'),
     );
     api.route('/exploration', explorationRoutes(items, { social, inventory }));
   }
   if (social) {
-    api.use('/social/*', auditWrites('social', audit), requirePermission('social.moderate'));
+    api.use(
+      '/social/*',
+      auditWrites('social', audit, journal),
+      requirePermission('social.moderate'),
+    );
     api.route('/social', socialRoutes(social));
   }
   if (economie) {
-    api.use('/economie/*', auditWrites('economie', audit));
+    api.use('/economie/*', auditWrites('economie', audit, journal));
     api.route('/economie', economieRoutes(economie));
   }
   if (universesimulator) {
     // The user's token on its Admin API; persistence (when set) places the warehouses on the map.
     api.use(
       '/simulation/*',
-      auditWrites('universesimulator', audit),
+      auditWrites('universesimulator', audit, journal),
       requirePermission('simulation.view'),
     );
     api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
-    api.use('/events/*', auditWrites('universesimulator', audit), requirePermission('events.view'));
+    api.use(
+      '/events/*',
+      auditWrites('universesimulator', audit, journal),
+      requirePermission('events.view'),
+    );
     api.route('/events', eventsRoutes(universesimulator));
   }
   if (npc) {
     // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on
     // its API, behind the same permissions (ADR 0033).
-    api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
+    api.use('/npc/*', auditWrites('npc', audit, journal), requirePermission('npc.view'));
     api.route('/npc', npcRoutes(npc));
   }
   if (weather) {
     // A reading of the service; the walls of dust an admin calls are the game's own objects.
-    api.use('/weather/*', auditWrites('persistence', audit), requirePermission('persistence.read'));
+    api.use(
+      '/weather/*',
+      auditWrites('persistence', audit, journal),
+      requirePermission('persistence.read'),
+    );
     api.route('/weather', weatherRoutes(weather, items || undefined));
   }
   if (law) {
     // The user's token on its Admin API (ADR 0034).
-    api.use('/law/*', auditWrites('law', audit), requirePermission('law.write'));
+    api.use('/law/*', auditWrites('law', audit, journal), requirePermission('law.write'));
     api.route('/law', lawRoutes(law));
   }
   if (mission?.readsCatalogue) {
-    api.use('/mission/*', auditWrites('mission', audit));
+    api.use('/mission/*', auditWrites('mission', audit, journal));
     api.route('/mission', missionRoutes(mission, inventory));
   }
   app.route('/api', api);

@@ -79,6 +79,8 @@ export interface Tool extends Access {
 
 /** What waits for someone and is handled over the map. */
 export type DeskId = 'reports' | 'placeNames' | 'sanctions';
+/** What takes the place of the subject's list, whatever the subject. */
+export type OverlayId = DeskId | 'journal';
 
 export type LayerId = HeatId | SkyId | 'events';
 
