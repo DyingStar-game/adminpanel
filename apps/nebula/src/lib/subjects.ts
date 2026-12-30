@@ -94,6 +94,7 @@ export type DeskId = (typeof DESK_IDS)[number];
 export type OverlayId =
   | DeskId
   | 'journal'
+  | 'notes'
   | 'npcWatch'
   | 'orders'
   | 'missions'

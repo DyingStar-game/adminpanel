@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { JournalEntry } from '@dyingstar-admin/schemas';
+import { JOURNAL_SECTIONS, type JournalEntry } from '@dyingstar-admin/schemas';
 import { useInProcessBff } from '@/test/bff';
 import { ACTION_NAMES, actionKey, subjectOfEntry } from './journal';
 
@@ -25,8 +25,12 @@ it('has words for every change the server can make, and for no other', () => {
     .filter((r) => !['GET', 'ALL'].includes(r.method) && !ONLY_ASKS.test(r.path))
     .map((r) => {
       const [, section, rest] = /^\/api\/([^/]+)(.*)$/.exec(r.path) ?? [];
-      return `${section} ${r.method} ${rest || '/'}`;
-    });
+      // Notes and presence are the team's own: nothing of the game.
+      return section && section in JOURNAL_SECTIONS
+        ? `${section} ${r.method} ${rest || '/'}`
+        : null;
+    })
+    .filter((change) => change !== null);
   // The weather is not among the mocks.
   const known = Object.keys(ACTION_NAMES).filter((a) => !a.startsWith('weather '));
   expect([...new Set(changes)].sort()).toEqual(known.sort());

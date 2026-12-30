@@ -1,8 +1,9 @@
-import type {
-  JournalEntry,
-  JournalPage,
-  JournalQuery,
-  JournalSection,
+import {
+  JOURNAL_SECTION_IDS,
+  type JournalEntry,
+  type JournalPage,
+  type JournalQuery,
+  type JournalSection,
 } from '@dyingstar-admin/schemas';
 import { memoryJournalStore, type JournalStore, type StoredLine } from '../storage/journalStore';
 
@@ -17,6 +18,16 @@ const RUN_MS = 5 * 60_000;
 export interface Journal {
   /** Never fails: an action is not refused because it could not be written down. */
   add: (entry: Omit<JournalEntry, 'id' | 'at' | 'count'>) => Promise<void>;
+  /** What others did since `after`, the newest first; to `target` only when given. */
+  since: (search: {
+    after: string;
+    user: string | null;
+    sections: ReadonlySet<JournalSection>;
+    target?: string;
+    limit: number;
+  }) => Promise<JournalEntry[]>;
+  /** The id of the last line of all; `0` when there is none. */
+  last: () => Promise<string>;
   read: (query: JournalQuery, sections: ReadonlySet<JournalSection>) => Promise<JournalPage>;
 }
 
@@ -53,12 +64,23 @@ export function createJournal({
         console.error('Journal not written', error);
       }
     },
+    async since({ after, user, sections, target, limit }) {
+      const lines = await store.find(
+        { after, target, doneByOthersThan: user, sections: [...sections] },
+        limit,
+      );
+      return lines.map((line) => ({ ...line, count: 1 }));
+    },
+    async last() {
+      const [line] = await store.find({ sections: [...JOURNAL_SECTION_IDS] }, 1);
+      return line?.id ?? '0';
+    },
     async read(query, sections) {
       const kept = store.lasting ? days : null;
       const entries: JournalEntry[] = [];
       let last: StoredLine | null = null;
       for (let reads = 0; reads < READS_A_PAGE; reads++) {
-        const lines: StoredLine[] = await store.older(
+        const lines: StoredLine[] = await store.find(
           { ...query, before: last?.id ?? query.before, sections: [...sections] },
           BATCH,
         );

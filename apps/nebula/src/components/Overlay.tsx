@@ -12,6 +12,7 @@ import { JournalPanel } from './JournalPanel';
 import { LawsPanel } from './LawsPanel';
 import { MarketPanel } from './MarketPanel';
 import { MissionsPanel } from './MissionsPanel';
+import { NotesPanel } from './NotesPanel';
 import { NpcWatchPanel } from './NpcWatchPanel';
 import { MoneyPanel } from './MoneyPanel';
 import { OffencesPanel } from './OffencesPanel';
@@ -27,6 +28,7 @@ export function Overlay({ world, bodies }: { world: World; bodies: readonly Body
   const body = bodies.find((b) => b.id === bodyId);
   if (isDesk(desk)) return <DeskPanel desk={desk} bodies={bodies} />;
   if (desk === 'journal') return <JournalPanel />;
+  if (desk === 'notes') return <NotesPanel body={body} />;
   if (desk === 'npcWatch') return <NpcWatchPanel world={world} />;
   if (desk === 'orders') return <OrdersPanel world={world} />;
   if (desk === 'missions') return <MissionsPanel />;

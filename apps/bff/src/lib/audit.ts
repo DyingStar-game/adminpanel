@@ -34,8 +34,7 @@ export const auditWrites = (
 ) =>
   createMiddleware<SessionContext>(async (c, next) => {
     await next();
-    if (c.req.method === 'GET' || c.req.method === 'HEAD') return;
-    if (c.req.method === 'POST' && ONLY_ASKS.test(c.req.path)) return;
+    if (!changesSomething(c)) return;
     const session = c.var.session as Session | undefined;
     write({
       audit: 'service-write',
@@ -63,11 +62,12 @@ const REASON_MAX = 300;
 export const actionOf = (method: string, route: string) =>
   `${method} ${route.replace(/^\/api\/[^/]+/, '') || '/'}`;
 
-async function journalLine(c: Context) {
+/** What a write is about: its section, its route, and the thing its path or its body names. */
+export async function aboutWrite(c: Context) {
   const section = c.req.path.split('/')[2] ?? '';
   const route = matchedRoutes(c).findLast((r) => r.method === c.req.method);
   if (!(section in JOURNAL_SECTIONS) || !route) return null;
-  // Read already by the route, and kept.
+  // Read once by hono, and kept for the route.
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
   const text = (...keys: string[]) =>
     keys.map((k) => body?.[k]).find((v): v is string => typeof v === 'string' && v !== '') ?? null;
@@ -79,6 +79,22 @@ async function journalLine(c: Context) {
     section: section as JournalSection,
     action: actionOf(c.req.method, route.path),
     target: (names.length > 0 ? parts[at] : text(...TARGETS)) ?? null,
+    text,
+  };
+}
+
+/** Whether a request changes something, by its method and its address. */
+export const changesSomething = ({ req }: Context) =>
+  req.method !== 'GET' &&
+  req.method !== 'HEAD' &&
+  !(req.method === 'POST' && ONLY_ASKS.test(req.path));
+
+async function journalLine(c: Context) {
+  const about = await aboutWrite(c);
+  if (!about) return null;
+  const { text, ...line } = about;
+  return {
+    ...line,
     name: text('name', 'title')?.slice(0, REASON_MAX) ?? null,
     reason: text('reason', 'note', 'message', 'phrase')?.slice(0, REASON_MAX) ?? null,
     status: c.res.status,

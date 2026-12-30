@@ -28,4 +28,27 @@ export const MIGRATIONS: { name: string; statements: string[] }[] = [
       'CREATE INDEX journal_target ON journal (target, id)',
     ],
   },
+  {
+    name: '0002_team',
+    statements: [
+      // Of the moment only: not worth writing twice, nor copying to the standby.
+      `CREATE UNLOGGED TABLE presence (
+        username text PRIMARY KEY,
+        name text,
+        look text,
+        seen_at timestamptz NOT NULL
+      )`,
+      `CREATE TABLE notes (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        body_id text NOT NULL,
+        lat double precision NOT NULL,
+        lon double precision NOT NULL,
+        text text NOT NULL,
+        username text NOT NULL,
+        name text,
+        at timestamptz NOT NULL
+      )`,
+      'CREATE INDEX notes_body ON notes (body_id, id)',
+    ],
+  },
 ];

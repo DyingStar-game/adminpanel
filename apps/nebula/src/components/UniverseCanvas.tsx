@@ -12,6 +12,7 @@ import { usePlacement } from '~/hooks/usePlacement';
 import { useZoneSpots } from '~/hooks/useZoneSpots';
 import { useLayer } from '~/hooks/useLayer';
 import { useWeather } from '~/hooks/useWeather';
+import { useColleagues, useNotes } from '~/hooks/useTeam';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { sunDirection, type Body } from '~/lib/bodies';
@@ -44,6 +45,9 @@ import {
 } from '~/map/drawBody';
 import { drawSystem, type BodySpot } from '~/map/drawSystem';
 import { markColor } from '~/map/palette';
+import { colorOf, initials } from '~/lib/team';
+import { type TeamOnMap } from '~/map/drawTeam';
+import { useTeam, watching } from '~/stores/team';
 import { useView } from '~/stores/view';
 
 interface UniverseCanvasProps {
@@ -97,7 +101,7 @@ export function UniverseCanvas({
   const { n, locale } = useNebulaText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { subject: subjectId, selection, life, target, sending } = useView();
-  const pointing = useView((s) => !!(s.drawing ?? s.placing));
+  const pointing = useView((s) => !!(s.drawing ?? s.placing ?? s.noting));
   const { select, enterBody, leaveBody, arrived, pointAt } = useView.getState();
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [metresPerPixel, setMetresPerPixel] = useState(1000);
@@ -134,6 +138,28 @@ export function UniverseCanvas({
       announced &&
       announce(chosen(announced.events, eventFamily, announced.now + SOON_S), announced.now),
     [announced, eventFamily],
+  );
+  const people = useColleagues();
+  const notes = useNotes(body?.id);
+  const noting = useView((s) => s.noting?.at ?? null);
+  const team = useMemo<TeamOnMap>(
+    () => ({
+      people: people.flatMap(({ user, name, look }) =>
+        look && look.bodyId === body?.id
+          ? [
+              {
+                user,
+                initials: initials({ user, name }),
+                color: colorOf(user),
+                at: directionOf(look.lat, look.lon),
+              },
+            ]
+          : [],
+      ),
+      notes: notes.map(({ id, lat, lon }) => ({ id, at: directionOf(lat, lon) })),
+      noting,
+    }),
+    [people, notes, noting, body],
   );
   const ground = useGround(body);
   const towns = useTowns(body?.id, near);
@@ -209,6 +235,7 @@ export function UniverseCanvas({
           : [];
       }),
       zones,
+      team,
       ghost,
       selection,
       hovered: null,
@@ -230,6 +257,7 @@ export function UniverseCanvas({
     towns,
     weather,
     zones,
+    team,
     ghost,
   ]);
 
@@ -372,6 +400,7 @@ export function UniverseCanvas({
         s.camera = between(s.journey.from, s.journey.to, t);
         if (t === 1) s.journey = null;
       }
+      watching.camera = scene ? s.camera : null;
       if (scene && s.camera) {
         s.spots = [];
         const close = placesNear(scene, s.camera, s.size);
@@ -419,6 +448,7 @@ export function UniverseCanvas({
         const dy = p.y - drag.y;
         if (!drag.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
         drag = { ...drag, ...p, moved: true };
+        useTeam.getState().follow(null);
         s.journey = null;
         const { body } = inputs.current;
         if (drag.turns && s.camera) {
@@ -496,6 +526,7 @@ export function UniverseCanvas({
     const noMenu = (event: Event) => event.preventDefault();
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
+      useTeam.getState().follow(null);
       const p = at(event);
       const factor = Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.006);
       const { body } = inputs.current;

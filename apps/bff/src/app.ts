@@ -31,6 +31,7 @@ import { auditWrites, type AuditEntry } from './lib/audit';
 import { economieRoutes } from './routes/economie';
 import { explorationRoutes } from './routes/exploration';
 import { journalRoutes } from './routes/journal';
+import { teamRoutes } from './routes/team';
 import { inventoryRoutes } from './routes/inventory';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
@@ -45,6 +46,8 @@ import { universesimulatorRoutes } from './routes/universesimulator';
 import type { DefinitionsService } from './services/definitions';
 import { createItemsService } from './services/items';
 import { createJournal, type Journal } from './services/journal';
+import { memoryTeamStore, type TeamStore } from './storage/teamStore';
+import { refuseStale } from './lib/stale';
 
 export const VERSION = '0.1.0';
 
@@ -122,6 +125,8 @@ export interface AppOptions {
   ready?: (() => Promise<unknown>) | undefined;
   /** What the staff changed, for the staff (ADR 0035); in memory by default. */
   journal?: Journal | undefined;
+  /** Who is there, and the notes left on the map (ADR 0037); in memory by default. */
+  team?: TeamStore | undefined;
 }
 
 /** Builds the BFF application. Kept separate from the server so tests can call `app.request()`. */
@@ -149,6 +154,7 @@ export function createApp({
   audit,
   ready,
   journal = createJournal(),
+  team = memoryTeamStore(),
 }: AppOptions) {
   const items =
     persistenceUrl &&
@@ -178,6 +184,7 @@ export function createApp({
   }
 
   const api = new Hono<SessionContext>()
+    .use(refuseStale(journal))
     .get('/me', (c) => c.json<MeResponse>(auth ? auth.me(c.var.session) : NO_AUTH_ME))
     .get('/panel', (c) =>
       c.json<PanelResponse>({
@@ -215,6 +222,7 @@ export function createApp({
       return c.json(definition);
     })
     .route('/journal', journalRoutes(journal))
+    .route('/team', teamRoutes(team, journal))
     .route('/terrain', terrainRoutes(terrain));
   if (items) {
     const persistence = withPersistence(items, definitions);

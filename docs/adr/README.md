@@ -81,6 +81,7 @@ The rules applied every day: [0010](./0010-frontend-stack.md) (frontend stack, f
 | [0034](./0034-laws-section.md) | Laws section: the `law` service in the panel | Proposed | 2026-12-27 |
 | [0035](./0035-nebula.md) | all | Nebula: the panel as a map one acts on | Proposed | 2026-12-29 |
 | [0036](./0036-shared-storage.md) | BFF | The panel keeps nothing in a pod | Accepted | 2026-12-30 |
+| [0037](./0037-working-together.md) | BFF, Nebula | Working together: presence, news, notes, no stale change | Accepted | 2026-12-30 |
 
 `social` and `economie` have no ADR of their own: their steps follow 0023 (rights) and 0024.
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testDatabase } from '../test/database';
 import { migrate, type Database } from './database';
+import { MIGRATIONS } from './migrations';
 import { createSeal } from './seal';
 import { databaseShelves, memoryShelves, type Shelves } from './shelf';
 
@@ -85,6 +86,6 @@ describe('the shelves of the database', () => {
 
   it('are migrated once, however many pods start', async () => {
     await Promise.all([migrate(db), migrate(db)]);
-    expect(await db.query('SELECT name FROM schema_migrations')).toHaveLength(1);
+    expect(await db.query('SELECT name FROM schema_migrations')).toHaveLength(MIGRATIONS.length);
   });
 });

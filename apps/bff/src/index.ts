@@ -18,6 +18,7 @@ import { createDefinitionsService, SHARED_TTL_MS } from './services/definitions'
 import { createJournal } from './services/journal';
 import { createPostgres, migrate } from './storage/database';
 import { databaseJournalStore } from './storage/journalStore';
+import { databaseTeamStore } from './storage/teamStore';
 import { createSeal } from './storage/seal';
 import { databaseShelves } from './storage/shelf';
 
@@ -126,6 +127,7 @@ const app = createApp({
     ...(database ? { store: databaseJournalStore(database) } : {}),
     days: env.JOURNAL_DAYS,
   }),
+  ...(database ? { team: databaseTeamStore(database) } : {}),
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

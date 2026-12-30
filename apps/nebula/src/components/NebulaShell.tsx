@@ -14,6 +14,7 @@ import { useAttention } from '~/hooks/useAttention';
 import { useAccess } from '~/hooks/useAccess';
 import { useEvents } from '~/hooks/useEvents';
 import { useLayer } from '~/hooks/useLayer';
+import { useTeamwork } from '~/hooks/useTeam';
 import { useBodies, useSimulatedBody, useWorld } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { sunDirection } from '~/lib/bodies';
@@ -23,6 +24,7 @@ import { CaseSheet } from './desk/CaseSheet';
 import { PlaceNameSheet } from './desk/PlaceNameSheet';
 import { EnginePill } from './EnginePill';
 import { EventsPanel } from './EventsPanel';
+import { FollowBanner } from './FollowBanner';
 import { LifeLegend } from './LifeLegend';
 import { Overlay } from './Overlay';
 import { PlaceObject } from './PlaceObject';
@@ -89,6 +91,7 @@ export function NebulaShell() {
   const { permission, deniedKey } = SECTION_ACCESS[sectionOf(pathname)];
   // On a screen, as in the panel; on the map, the new thing is picked and a deleted one let go.
   const { afterCreate, afterDelete } = useItemNavigation();
+  useTeamwork();
   const created = (item: Item) => {
     place(null);
     if (onScreen) afterCreate(item);
@@ -148,6 +151,7 @@ export function NebulaShell() {
         {!placing && <Overlay world={world} bodies={bodies} />}
         {selection?.kind === 'report' && <CaseSheet id={selection.id} world={world} />}
         {selection?.kind === 'placeName' && <PlaceNameSheet id={selection.id} bodies={bodies} />}
+        <FollowBanner />
         <EnginePill />
         {onScreen && (
           <ScreenDrawer onClose={toMap}>

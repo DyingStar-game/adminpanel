@@ -4,12 +4,20 @@ import type { Database } from './database';
 export type JournalLine = Omit<JournalEntry, 'id' | 'count'>;
 export type StoredLine = JournalLine & { id: string };
 
+export type JournalSearch = JournalQuery & {
+  sections: JournalSection[];
+  /** Only what came after this one. */
+  after?: string | undefined;
+  /** What this person did is left out, and what was refused. */
+  doneByOthersThan?: string | null | undefined;
+};
+
 export interface JournalStore {
   /** Outlives the panel. */
   lasting: boolean;
   add(line: JournalLine): Promise<void>;
-  /** The lines before `before`, the newest first. */
-  older(query: JournalQuery & { sections: JournalSection[] }, limit: number): Promise<StoredLine[]>;
+  /** The lines asked for, the newest first. */
+  find(search: JournalSearch, limit: number): Promise<StoredLine[]>;
   forget(before: Date): Promise<void>;
 }
 
@@ -24,11 +32,13 @@ export function memoryJournalStore(): JournalStore {
     async add(line) {
       lines = [{ ...line, id: String(++sequence) }, ...lines.slice(0, IN_MEMORY - 1)];
     },
-    older: async ({ before, sections, section, user, target }, limit) =>
+    find: async ({ before, after, sections, section, user, target, doneByOthersThan }, limit) =>
       lines
         .filter(
           (l) =>
             (!before || Number(l.id) < Number(before)) &&
+            (!after || Number(l.id) > Number(after)) &&
+            (doneByOthersThan === undefined || (l.user !== doneByOthersThan && l.status < 400)) &&
             sections.includes(l.section) &&
             (!section || l.section === section) &&
             (!user || l.user === user) &&
@@ -52,7 +62,7 @@ export const databaseJournalStore = (db: Database): JournalStore => ({
       [at, section, user, action, target, name, reason, status],
     );
   },
-  async older({ before, sections, section, user, target }, limit) {
+  async find({ before, after, sections, section, user, target, doneByOthersThan }, limit) {
     const params: unknown[] = [];
     const given = (value: unknown) => `$${params.push(value)}`;
     const where = [
@@ -60,6 +70,10 @@ export const databaseJournalStore = (db: Database): JournalStore => ({
       `section IN (${sections.map(given).join(', ') || 'NULL'})`,
       ...(section ? [`section = ${given(section)}`] : []),
       ...(before ? [`id < ${given(before)}::bigint`] : []),
+      ...(after ? [`id > ${given(after)}::bigint`] : []),
+      ...(doneByOthersThan === undefined
+        ? []
+        : [`username IS DISTINCT FROM ${given(doneByOthersThan)}::text`, 'status < 400']),
       ...(user ? [`username = ${given(user)}`] : []),
       ...(target ? [`target = ${given(target)}`] : []),
     ];

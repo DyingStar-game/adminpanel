@@ -25,6 +25,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * What an app adds to each write, and hears of each refusal: Nebula says up to which change of the
+ * others one had seen (ADR 0037). The panel says nothing, and is never refused for it.
+ */
+export const writes: {
+  headers: () => Record<string, string>;
+  refused: (error: ApiError) => void;
+} = { headers: () => ({}), refused: () => undefined };
+
 async function request(method: string, path: string, body?: unknown): Promise<unknown> {
   const url = new URL(path, window.location.origin);
   const headers: Record<string, string> = {
@@ -32,6 +41,7 @@ async function request(method: string, path: string, body?: unknown): Promise<un
     // The panel's language, not the browser's: a service words its refusals in it.
     'Accept-Language': i18n.language,
   };
+  if (method !== 'GET') Object.assign(headers, writes.headers());
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(url, {
     method,
@@ -39,7 +49,11 @@ async function request(method: string, path: string, body?: unknown): Promise<un
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   const payload: unknown = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, payload);
+  if (!res.ok) {
+    const error = new ApiError(res.status, payload);
+    if (method !== 'GET') writes.refused(error);
+    throw error;
+  }
   return payload;
 }
 

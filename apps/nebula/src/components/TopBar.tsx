@@ -1,4 +1,4 @@
-import { ChevronRightIcon, ScrollTextIcon } from 'lucide-react';
+import { ChevronRightIcon, ScrollTextIcon, StickyNoteIcon } from 'lucide-react';
 import { UserMenu } from '@/components/molecules/UserMenu';
 import { Button } from '@/components/ui/button';
 import { signOut, useSession } from '@/hooks/useSession';
@@ -11,6 +11,7 @@ import type { Body } from '~/lib/bodies';
 import { useView } from '~/stores/view';
 import { AttentionMenu } from './AttentionMenu';
 import { NebulaMark } from './NebulaMark';
+import { TeamFaces } from './TeamFaces';
 import { UniversalSearch } from './UniversalSearch';
 
 interface TopBarProps {
@@ -57,6 +58,19 @@ export function TopBar({ body, bodies, world, attention, total, home }: TopBarPr
       </nav>
       <UniversalSearch bodies={bodies} world={world} />
       <div className="flex items-center justify-end gap-2">
+        <TeamFaces bodies={bodies} />
+        {body && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={n('notes.title')}
+            title={n('notes.title')}
+            aria-pressed={desk === 'notes'}
+            onClick={() => openDesk(desk === 'notes' ? null : 'notes')}
+          >
+            <StickyNoteIcon />
+          </Button>
+        )}
         <AttentionMenu attention={attention} total={total} home={home} />
         <Button
           variant="ghost"

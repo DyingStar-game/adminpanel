@@ -21,7 +21,8 @@ export type Selection = {
     | 'order'
     | 'law'
     | 'zone'
-    | 'corporation';
+    | 'corporation'
+    | 'note';
   id: string;
 };
 
@@ -54,6 +55,16 @@ interface ViewState {
   drawing: ZoneDraft | null;
   /** Something being placed on the ground, the same way. */
   placing: Placing | null;
+  /** A note being left: the next click on the ground is its place. */
+  noting: { at: V | null } | null;
+  note: (noting: { at: V | null } | null) => void;
+  /** Looks where a colleague does, whatever one had open. */
+  accompany: (look: {
+    bodyId: string;
+    subject: string;
+    selection: Selection | null;
+    target: { at: V; metresPerPixel: number };
+  }) => void;
   enterBody: (id: string) => void;
   leaveBody: () => void;
   setSubject: (subject: SubjectId) => void;
@@ -85,7 +96,7 @@ interface ViewState {
 }
 
 /** Nothing waits for a click on the ground. */
-const IDLE = { drawing: null, placing: null };
+const IDLE = { drawing: null, placing: null, noting: null };
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -149,10 +160,20 @@ export const useView = create<ViewState>()((set) => ({
     }),
   draw: (drawing) => set({ drawing }),
   place: (placing) => set({ placing }),
+  note: (noting) => set({ noting }),
+  accompany: ({ subject, ...look }) =>
+    set({
+      ...look,
+      ...IDLE,
+      desk: null,
+      moment: null,
+      subject: SUBJECT_IDS.find((s) => s === subject) ?? 'territory',
+    }),
   pointAt: (at) =>
     set((s) => ({
       ...(s.drawing ? { drawing: { ...s.drawing, at } } : {}),
       ...(s.placing ? { placing: { ...s.placing, at } } : {}),
+      ...(s.noting ? { noting: { at } } : {}),
     })),
   flyTo: (selection, at, metresPerPixel) => set({ selection, target: { at, metresPerPixel } }),
   arrived: () => set({ target: null }),

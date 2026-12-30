@@ -99,6 +99,20 @@ What the staff changed through the panel, whatever the service (ADR 0035): kept 
 | --- | --- | --- | --- |
 | GET | `/api/journal?before&section&user&target` | the section's (`JOURNAL_SECTIONS`) | 50 lines, the newest first; the same action done several times within 5 minutes is one line with a `count`; `next` is the `before` of the next page |
 
+## The team — `/api/team`
+
+Working together ([ADR 0037](./adr/0037-working-together.md)). None of it is in the journal.
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/live` | `{look, discreet, after}`: says where one looks; answers who else is there, what they changed since `after`, and the `last` change |
+| `GET` | `/notes?body=` | the notes left on a body, the newest first (200 at most) |
+| `POST` | `/notes` | leaves one: `{bodyId, lat, lon, text}` |
+| `DELETE` | `/notes/:id` | its author, or `persistence.delete` |
+
+A write with `X-Seen-Change: <last>` answers **409 `CHANGED_MEANWHILE`** when someone else changed the same
+thing after that change; `details.change` says who and what. Without the header nothing is checked.
+
 ## `social`
 
 Shown when `SOCIAL_URL` is set; every route needs `social.moderate` (`moderator`, `admin`,

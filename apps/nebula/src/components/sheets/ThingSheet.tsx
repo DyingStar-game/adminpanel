@@ -10,6 +10,7 @@ import { useView } from '~/stores/view';
 import { ChainSheet } from './ChainSheet';
 import { CorporationSheet } from './CorporationSheet';
 import { LawSheet } from './LawSheet';
+import { NoteSheet } from './NoteSheet';
 import { NpcSheet } from './NpcSheet';
 import { ObjectSheet } from './ObjectSheet';
 import { OrderSheet } from './OrderSheet';
@@ -48,6 +49,8 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
     return <OrderSheet key={selection.id} id={selection.id} world={world} />;
   }
   if (selection.kind === 'law') return <LawSheet key={selection.id} id={selection.id} />;
+  if (selection.kind === 'note')
+    return <NoteSheet key={selection.id} id={selection.id} body={body} />;
   if (selection.kind === 'corporation') {
     return <CorporationSheet key={selection.id} id={selection.id} />;
   }

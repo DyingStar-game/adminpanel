@@ -25,6 +25,7 @@ import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
 import { WeatherPainter, type WeatherScene } from './drawWeather';
 import { drawGhost, type Ghost } from './drawGhost';
+import { drawTeam, type NoteHit, type TeamOnMap } from './drawTeam';
 import { drawZones, type ZoneHit } from './drawZones';
 import { INK, markColor, shade } from './palette';
 
@@ -62,6 +63,8 @@ export interface BodyScene {
   streets: { id: string; at: V; population: number; radius: number }[];
   /** The zones of the laws, when they are looked at. */
   zones: readonly ZoneSpot[];
+  /** The colleagues and their notes. */
+  team: TeamOnMap;
   ghost: Ghost | null;
   selection: Selection | null;
   hovered: string | null;
@@ -71,6 +74,7 @@ export type Hit =
   | { kind: 'cluster'; cluster: Cluster; x: number; y: number; r: number }
   | { kind: 'power'; id: string; x: number; y: number; w: number }
   | ZoneHit
+  | NoteHit
   /** `x, y, x, y…` on the screen. */
   | { kind: 'route'; id: string; line: number[] };
 
@@ -197,7 +201,8 @@ export function drawBody(
   const marks = drawMarks(ctx, view, camera, projection, scene);
   const powers = drawPowerNames(ctx, view, projection, scene);
   if (scene.ghost) drawGhost(ctx, projection, scene.ghost, camera.metresPerPixel / scene.radius);
-  return [...marks, ...powers, ...zones, ...routes];
+  const notes = drawTeam(ctx, view, projection, scene.team, scene.selection?.id);
+  return [...notes, ...marks, ...powers, ...zones, ...routes];
 }
 
 function drawGlobe(
@@ -753,7 +758,7 @@ export function hitAt(hits: readonly Hit[], x: number, y: number): Hit | null {
   let best: { hit: Hit; distance: number } | null = null;
   for (const hit of hits) {
     const distance =
-      hit.kind === 'cluster'
+      hit.kind === 'cluster' || hit.kind === 'note'
         ? Math.hypot(hit.x - x, hit.y - y) - hit.r
         : hit.kind === 'power'
           ? Math.max(Math.abs(hit.x - x) - hit.w / 2, Math.abs(hit.y - y) - 14)

@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { useNebulaText } from '~/i18n';
 import { useView } from '~/stores/view';
 import { Panel } from '../Panel';
+import { AlsoHere } from './AlsoHere';
 
 interface SheetProps {
   kind: string;
@@ -58,6 +59,7 @@ export function Sheet({
           <XIcon />
         </Button>
       </div>
+      <AlsoHere />
       <p className="text-sm text-fg-2">{sentence}</p>
       {figures.length > 0 && (
         <dl className="flex gap-6">

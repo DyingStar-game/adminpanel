@@ -40,7 +40,7 @@ export function renderNebula(
       </PermissionsContext.Provider>
     </QueryClientProvider>,
   );
-  return { ...rendered, router };
+  return { ...rendered, router, queryClient };
 }
 
 export const world = (over: Partial<World> = {}): World => ({

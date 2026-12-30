@@ -15,3 +15,4 @@ export * from './simulation';
 export * from './terrain';
 export * from './surroundings';
 export * from './weather';
+export * from './team';
