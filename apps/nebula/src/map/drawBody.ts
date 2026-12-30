@@ -24,6 +24,7 @@ import type { Announced } from '~/lib/events';
 import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
 import { WeatherPainter, type WeatherScene } from './drawWeather';
+import { drawGhost, type Ghost } from './drawGhost';
 import { drawZones, type ZoneHit } from './drawZones';
 import { INK, markColor, shade } from './palette';
 
@@ -61,6 +62,7 @@ export interface BodyScene {
   streets: { id: string; at: V; population: number; radius: number }[];
   /** The zones of the laws, when they are looked at. */
   zones: readonly ZoneSpot[];
+  ghost: Ghost | null;
   selection: Selection | null;
   hovered: string | null;
 }
@@ -193,7 +195,9 @@ export function drawBody(
   drawStreets(ctx, view, camera, projection, scene, seconds);
   drawTrips(ctx, view, projection, scene, seconds);
   const marks = drawMarks(ctx, view, camera, projection, scene);
-  return [...marks, ...drawPowerNames(ctx, view, projection, scene), ...zones, ...routes];
+  const powers = drawPowerNames(ctx, view, projection, scene);
+  if (scene.ghost) drawGhost(ctx, projection, scene.ghost, camera.metresPerPixel / scene.radius);
+  return [...marks, ...powers, ...zones, ...routes];
 }
 
 function drawGlobe(

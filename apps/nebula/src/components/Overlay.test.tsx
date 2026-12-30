@@ -10,6 +10,7 @@ it.each([
   ['market', 'Market'],
   ['journal', 'The journal'],
   ['laws', 'Laws'],
+  ['build', 'Build'],
   ['money', 'Money and taxes'],
   ['corporations', 'Corporations'],
   ['treasury', 'Treasury'],

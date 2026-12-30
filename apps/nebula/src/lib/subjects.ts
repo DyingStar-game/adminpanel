@@ -1,6 +1,7 @@
 import {
   BadgeCentIcon,
   ActivityIcon,
+  BlocksIcon,
   BanIcon,
   CalendarClockIcon,
   Building2Icon,
@@ -98,7 +99,8 @@ export type OverlayId =
   | 'authorizations'
   | 'money'
   | 'corporations'
-  | 'treasury';
+  | 'treasury'
+  | 'build';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -407,6 +409,13 @@ export const SUBJECTS: readonly Subject[] = [
         icon: ListTreeIcon,
         to: '/explorer',
         search: (body) => ({ parent: body ?? '', scope: 'level', page: 1 }),
+      },
+      {
+        service: 'persistence',
+        permission: 'persistence.write',
+        label: 'tools.place',
+        desk: 'build',
+        icon: BlocksIcon,
       },
       { ...persistence, label: 'tools.build', icon: HammerIcon, to: '/map/$uuid', ofBody: true },
       {

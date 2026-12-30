@@ -12,7 +12,7 @@ import { useAccess } from '~/hooks/useAccess';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText, type NebulaText } from '~/i18n';
 import type { Heat } from '~/lib/heat';
-import { compareHealth, type Mark } from '~/lib/marks';
+import { compareHealth, nearest, type Mark } from '~/lib/marks';
 import { subjectOf, type SubjectId } from '~/lib/subjects';
 import { formatMass, statusText } from '~/lib/words';
 import { byRank } from '~/lib/powers';
@@ -125,6 +125,12 @@ export function SubjectPanel({ world }: { world: World }) {
     const factor = heat?.id === 'price' ? heat.values.get(mark.id) : undefined;
     return factor ? `× ${formatPrice(factor, locale)}` : undefined;
   };
+  // Every village has its bar: which one it is tells more than its type.
+  const villages = useMemo(
+    () => world.marks.filter((m) => m.kind === 'village' && m.name),
+    [world.marks],
+  );
+  const beside = (mark: Mark) => nearest(villages, mark.at, 1)?.mark.name ?? undefined;
   const matches = (text: string) => !wanted || text.toLowerCase().includes(wanted);
   const found = [
     ...powers.filter((p) => matches(p.name)).map((p) => ({ kind: 'power' as const, power: p })),
@@ -148,7 +154,9 @@ export function SubjectPanel({ world }: { world: World }) {
           note:
             id === 'territory'
               ? n('territory.nobody')
-              : (carried(entry.mark) ?? note(n, entry.mark, world)),
+              : (carried(entry.mark) ??
+                (id === 'objects' ? beside(entry.mark) : undefined) ??
+                note(n, entry.mark, world)),
           color: id === 'territory' ? INK.faint : markColor(entry.mark),
         },
   );

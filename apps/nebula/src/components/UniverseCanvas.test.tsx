@@ -73,3 +73,12 @@ it('takes a click on the ground as the middle of the zone being drawn', async ()
   // The village under the pointer is not picked meanwhile.
   expect(useView.getState().selection).toBeNull();
 });
+
+it('takes it as the place of what is being placed too', async () => {
+  const placing = { act: 'new', of: null, name: '', at: null, turn: 0, lift: 0 } as const;
+  renderNebula(canvas({ body: planet }), { view: { bodyId: 'planet', placing } });
+  await waitFor(() => {
+    click(screen.getByRole('application', { name: 'Sandbox' }), 500, 400);
+    expect(useView.getState().placing?.at).toHaveLength(3);
+  });
+});

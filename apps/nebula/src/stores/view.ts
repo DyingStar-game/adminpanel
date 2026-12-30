@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { V } from '@dyingstar-admin/schemas';
 import type { MarkKind } from '~/lib/marks';
+import type { Placing } from '~/lib/placing';
 import type { ZoneDraft } from '~/lib/zones';
 import type { Family } from '~/lib/events';
 import type { Moment } from '~/lib/past';
@@ -51,6 +52,8 @@ interface ViewState {
   lawsOf: string | undefined;
   /** A zone being drawn: the next click on the ground is its middle. */
   drawing: ZoneDraft | null;
+  /** Something being placed on the ground, the same way. */
+  placing: Placing | null;
   enterBody: (id: string) => void;
   leaveBody: () => void;
   setSubject: (subject: SubjectId) => void;
@@ -73,10 +76,16 @@ interface ViewState {
   /** Opens the laws, of one power or of all. */
   showLaws: (power?: string) => void;
   draw: (zone: ZoneDraft | null) => void;
+  place: (placing: Placing | null) => void;
+  /** The ground was clicked, for what waits for a place. */
+  pointAt: (at: V) => void;
   /** Selects what the map has no mark for, and brings the camera over it. */
   flyTo: (selection: Selection, at: V, metresPerPixel: number) => void;
   arrived: () => void;
 }
+
+/** Nothing waits for a click on the ground. */
+const IDLE = { drawing: null, placing: null };
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -94,8 +103,8 @@ export const useView = create<ViewState>()((set) => ({
   desk: null,
   target: null,
   lawsOf: undefined,
-  drawing: null,
-  enterBody: (bodyId) => set({ bodyId, selection: null }),
+  ...IDLE,
+  enterBody: (bodyId) => set({ bodyId, selection: null, ...IDLE }),
   leaveBody: () =>
     set({
       bodyId: null,
@@ -103,10 +112,9 @@ export const useView = create<ViewState>()((set) => ({
       moment: null,
       sending: null,
       target: null,
-      drawing: null,
+      ...IDLE,
     }),
-  setSubject: (subject) =>
-    set({ subject, selection: null, moment: null, desk: null, drawing: null }),
+  setSubject: (subject) => set({ subject, selection: null, moment: null, desk: null, ...IDLE }),
   select: (selection) => set({ selection }),
   goTo: (selection, subject, markId = selection.id) =>
     set({
@@ -129,7 +137,7 @@ export const useView = create<ViewState>()((set) => ({
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),
   send: (sending) => set({ sending }),
-  openDesk: (desk) => set({ desk, selection: null, moment: null, drawing: null }),
+  openDesk: (desk) => set({ desk, selection: null, moment: null, ...IDLE }),
   showLaws: (lawsOf) =>
     set({
       lawsOf,
@@ -137,9 +145,15 @@ export const useView = create<ViewState>()((set) => ({
       desk: 'laws',
       selection: null,
       moment: null,
-      drawing: null,
+      ...IDLE,
     }),
   draw: (drawing) => set({ drawing }),
+  place: (placing) => set({ placing }),
+  pointAt: (at) =>
+    set((s) => ({
+      ...(s.drawing ? { drawing: { ...s.drawing, at } } : {}),
+      ...(s.placing ? { placing: { ...s.placing, at } } : {}),
+    })),
   flyTo: (selection, at, metresPerPixel) => set({ selection, target: { at, metresPerPixel } }),
   arrived: () => set({ target: null }),
 }));

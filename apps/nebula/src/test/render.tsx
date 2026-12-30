@@ -55,5 +55,6 @@ export const world = (over: Partial<World> = {}): World => ({
   loading: false,
   failed: false,
   counts: [],
+  groundRadius: 6e6,
   ...over,
 });

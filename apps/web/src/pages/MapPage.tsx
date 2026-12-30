@@ -17,7 +17,6 @@ import {
   directionOf,
   ErrorCode,
   latLonOf,
-  Vec3Schema,
   type Item,
   type BodyMapResponse,
   type MapPoint,
@@ -59,7 +58,7 @@ import type { MapSearch as MapSearchState } from '@/lib/mapSearch';
 import { bodyFactList, bodyFacts, wikiUrl } from '@/lib/bodies';
 import { itemLabel } from '@/lib/itemLabel';
 import { typeColor } from '@/lib/objectTypes';
-import { moveOnBody, placeOnBody, spawnHeightFor, type ParentFrame } from '@/lib/spawn';
+import { frameOf, moveOnBody, placeOnBody, spawnHeightFor, type ParentFrame } from '@/lib/spawn';
 import { usePreferences } from '@/stores/preferences';
 
 interface MapPageProps {
@@ -585,13 +584,4 @@ function Message({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid size-full flex-1 place-items-center text-sm text-fg-3">{children}</div>
   );
-}
-
-/** Position and rotation of an item, when it has both (the frame its children are placed in). */
-function frameOf(item: Item): ParentFrame | null {
-  const position = Vec3Schema.safeParse(item.object_data.position);
-  const rotation = Vec3Schema.safeParse(item.object_data.rotation);
-  return position.success && rotation.success
-    ? { position: position.data, rotation: rotation.data }
-    : null;
 }

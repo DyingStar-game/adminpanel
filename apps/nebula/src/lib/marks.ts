@@ -45,6 +45,8 @@ export interface Mark {
   inside?: boolean;
   /** Metres above the floor of that building. */
   up?: number;
+  /** Metres above the body's reference radius, for what stands on the ground. */
+  altitude?: number;
 }
 
 const KIND_OF_TYPE: Record<string, MarkKind> = {
@@ -95,7 +97,8 @@ export function buildMarks(
   resource?: string,
 ): Mark[] {
   const simulated = new Map(network?.villages.map((v) => [v.id, v]));
-  return [...(map?.points ?? []), ...(map?.inOrbit ?? [])].map((point) => {
+  const inOrbit = new Set(map?.inOrbit);
+  return [...(map?.points ?? []), ...inOrbit].map((point) => {
     const village = simulated.get(point.object_uuid);
     const isNpc = point.npc === true || npcs.has(point.object_uuid);
     const kind =
@@ -110,7 +113,11 @@ export function buildMarks(
       objectType: point.object_type,
       name: village?.name ?? point.name,
       at: directionOf(point.lat, point.lon),
-      ...(point.via ? { inside: true, up: point.up ?? 0 } : {}),
+      ...(point.via
+        ? { inside: true, up: point.up ?? 0 }
+        : inOrbit.has(point)
+          ? {}
+          : { altitude: point.altitude }),
       ...(village ? { health: villageHealth(village, resource) } : {}),
       ...(kind === 'npc'
         ? {

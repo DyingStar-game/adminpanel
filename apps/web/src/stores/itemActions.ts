@@ -35,6 +35,8 @@ export interface MoveContext {
 export interface PlaceContext {
   preset: SpawnPreset;
   label: string;
+  /** The scene chosen before the place. */
+  scenename?: string;
 }
 
 interface ItemActionsState {

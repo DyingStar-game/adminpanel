@@ -25,6 +25,7 @@ import { EnginePill } from './EnginePill';
 import { EventsPanel } from './EventsPanel';
 import { LifeLegend } from './LifeLegend';
 import { Overlay } from './Overlay';
+import { PlaceObject } from './PlaceObject';
 import { ScreenDrawer } from './ScreenDrawer';
 import { SendNpc } from './SendNpc';
 import { SubjectDock } from './SubjectDock';
@@ -44,7 +45,7 @@ export function NebulaShell() {
   const navigate = useNavigate();
   const access = useAccess();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { bodyId, subject, selection, sending, desk, goTo, select } = useView();
+  const { bodyId, subject, selection, sending, desk, placing, goTo, select, place } = useView();
   const { t } = useTranslation();
   const can = useCan();
   const { bodies, ready, failed } = useBodies();
@@ -88,8 +89,11 @@ export function NebulaShell() {
   const { permission, deniedKey } = SECTION_ACCESS[sectionOf(pathname)];
   // On a screen, as in the panel; on the map, the new thing is picked and a deleted one let go.
   const { afterCreate, afterDelete } = useItemNavigation();
-  const created = (item: Item) =>
-    onScreen ? afterCreate(item) : goTo({ kind: 'object', id: item.object_uuid });
+  const created = (item: Item) => {
+    place(null);
+    if (onScreen) afterCreate(item);
+    else goTo({ kind: 'object', id: item.object_uuid });
+  };
   const deleted = (item: Item) => (onScreen ? afterDelete(item) : select(null));
 
   return (
@@ -122,11 +126,15 @@ export function NebulaShell() {
         )}
         {body && (
           <>
+            {placing && <PlaceObject world={world} body={body} />}
             {!desk &&
+              !placing &&
               (announcing ? <EventsPanel eventful={eventful} /> : <SubjectPanel world={world} />)}
             <SubjectDock bodyId={body.id} network={world.now} />
             {!world.then && <LifeLegend running={running} roads={!!world.ways} />}
-            {selection && <ThingSheet body={body} world={world} sun={sun} eventful={eventful} />}
+            {selection && !placing && (
+              <ThingSheet body={body} world={world} sun={sun} eventful={eventful} />
+            )}
             {sending && (
               <SendNpc
                 npc={sending}
@@ -137,7 +145,7 @@ export function NebulaShell() {
           </>
         )}
         {!body && selection && <PersonSheet selection={selection} world={world} />}
-        <Overlay world={world} bodies={bodies} />
+        {!placing && <Overlay world={world} bodies={bodies} />}
         {selection?.kind === 'report' && <CaseSheet id={selection.id} world={world} />}
         {selection?.kind === 'placeName' && <PlaceNameSheet id={selection.id} bodies={bodies} />}
         <EnginePill />

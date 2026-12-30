@@ -78,3 +78,23 @@ it('lists powers of every level, highest first, then the villages nobody governs
   await userEvent.click(screen.getByRole('button', { name: /ARES/ }));
   expect(useView.getState().selection).toEqual({ kind: 'power', id: 'f' });
 });
+
+it('tells one bar from another by its village', async () => {
+  const bar = (id: string, at: [number, number, number]) =>
+    mark({ id, kind: 'object', objectType: 'simple_building', name: 'Bar', at });
+  renderNebula(
+    <SubjectPanel
+      world={world({
+        marks: [
+          mark({ id: 'v1', name: 'M0001', at: [1, 0, 0] }),
+          mark({ id: 'v2', name: 'M0002', at: [0, 1, 0] }),
+          bar('b1', [1, 0.01, 0]),
+          bar('b2', [0.01, 1, 0]),
+        ],
+      })}
+    />,
+    { view: { subject: 'objects' } },
+  );
+  expect(await screen.findByRole('button', { name: /Bar.*M0001/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Bar.*M0002/ })).toBeInTheDocument();
+});

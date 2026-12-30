@@ -7,7 +7,10 @@ import { useNebulaText } from '~/i18n';
 import type { Body } from '~/lib/bodies';
 import { factsOf } from '~/lib/facts';
 import type { Mark } from '~/lib/marks';
+import { NOWHERE } from '~/lib/placing';
 import { mineralText, readable } from '~/lib/words';
+import { useView } from '~/stores/view';
+import { ObjectContents } from './ObjectContents';
 import { Sheet } from './Sheet';
 
 /** Anything else the game saves there: its page, and what may be done to it. */
@@ -17,12 +20,15 @@ export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; 
   const { figures, mineral, sentence } = factsOf(mark.objectType, item?.object_data, locale);
   const holds = mineral && mineralText(n, mineral);
   const can = useCan();
-  const { edit, duplicate, remove } = useItemActions();
+  const { edit, remove } = useItemActions();
+  const place = useView((s) => s.place);
+  const holder = item?.object_data.parent_id;
   const scene = item?.object_data.scenename;
+  const title = mark.name ?? holds ?? readable(typeof scene === 'string' ? scene : mark.objectType);
   return (
     <Sheet
       kind={n(`kinds.${mark.kind}`)}
-      title={mark.name ?? holds ?? readable(typeof scene === 'string' ? scene : mark.objectType)}
+      title={title}
       sentence={
         holds
           ? n('object.holds', { mineral: holds })
@@ -42,36 +48,33 @@ export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; 
               <Button size="sm" variant="outline" onClick={() => edit(mark.id)}>
                 {n('object.edit')}
               </Button>
-              <Button size="sm" variant="outline" asChild>
-                <Link to="/map/$uuid" params={{ uuid: body.id }} search={{ selected: mark.id }}>
-                  {n('object.move')}
-                </Link>
-              </Button>
+              {(['move', 'copy'] as const).map((act) => (
+                <Button
+                  key={act}
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    place({ ...NOWHERE, act, of: { kind: mark.kind, id: mark.id }, name: title })
+                  }
+                >
+                  {n(`object.${act}`)}
+                </Button>
+              ))}
             </>
           )}
         </>
       }
     >
-      <div className="flex gap-4 text-sm">
-        {can('persistence.write') && (
-          <button
-            type="button"
-            className="text-link hover:underline"
-            onClick={() => duplicate(mark.id)}
-          >
-            {n('object.duplicate')}
-          </button>
-        )}
-        {can('persistence.delete') && (
-          <button
-            type="button"
-            className="text-destructive hover:underline"
-            onClick={() => remove(mark.id)}
-          >
-            {n('object.remove')}
-          </button>
-        )}
-      </div>
+      <ObjectContents id={mark.id} holder={holder && holder !== body.id ? holder : undefined} />
+      {can('persistence.delete') && (
+        <button
+          type="button"
+          className="self-start text-sm text-destructive hover:underline"
+          onClick={() => remove(mark.id)}
+        >
+          {n('object.remove')}
+        </button>
+      )}
     </Sheet>
   );
 }

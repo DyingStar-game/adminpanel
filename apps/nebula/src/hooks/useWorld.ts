@@ -81,7 +81,9 @@ export function useWorld(bodyId: string | null) {
   const access = useAccess();
   const subject = useView((s) => s.subject);
   const resource = useView((s) => s.resource);
-  const hide = subject === 'objects' ? '' : `?hide=${SCENERY.join(',')}`;
+  // Placing something wants all that stands around: the ground is as high as the closest.
+  const placing = useView((s) => s.placing !== null);
+  const hide = subject === 'objects' || placing ? '' : `?hide=${SCENERY.join(',')}`;
   const readsMap = access({ service: 'persistence', permission: 'persistence.read' });
   const refetchInterval = useLiveInterval('counts');
   const map = useQuery({
@@ -120,6 +122,8 @@ export function useWorld(bodyId: string | null) {
     loading: map.isPending && !!bodyId && readsMap,
     failed: map.isError,
     counts: points?.counts ?? [],
+    /** What altitudes are counted from (metres from the centre of the body). */
+    groundRadius: points?.referenceRadius ?? 0,
   };
 }
 export type World = ReturnType<typeof useWorld>;

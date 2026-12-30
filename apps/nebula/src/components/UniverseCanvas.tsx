@@ -8,6 +8,7 @@ import { usePicked } from '~/hooks/usePicked';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
+import { usePlacement } from '~/hooks/usePlacement';
 import { useZoneSpots } from '~/hooks/useZoneSpots';
 import { useLayer } from '~/hooks/useLayer';
 import { useWeather } from '~/hooks/useWeather';
@@ -95,8 +96,9 @@ export function UniverseCanvas({
 }: UniverseCanvasProps) {
   const { n, locale } = useNebulaText();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { subject: subjectId, selection, life, target, sending, drawing } = useView();
-  const { select, enterBody, leaveBody, arrived, draw: drawZone } = useView.getState();
+  const { subject: subjectId, selection, life, target, sending } = useView();
+  const pointing = useView((s) => !!(s.drawing ?? s.placing));
+  const { select, enterBody, leaveBody, arrived, pointAt } = useView.getState();
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [metresPerPixel, setMetresPerPixel] = useState(1000);
   const [near, setNear] = useState<readonly Nearby[]>([]);
@@ -117,6 +119,14 @@ export function UniverseCanvas({
   );
   const heat = useHeat(world);
   const zones = useZoneSpots(world, body?.radius ?? 0);
+  const placed = usePlacement(world, body);
+  const ghost = useMemo(
+    () =>
+      placed?.placing.at
+        ? { at: placed.placing.at, facing: placed.facing, from: placed.from }
+        : null,
+    [placed],
+  );
   const announced = useLayer(['events']) !== null ? eventful : null;
   const eventFamily = useView((s) => s.eventFamily);
   const events = useMemo(
@@ -199,6 +209,7 @@ export function UniverseCanvas({
           : [];
       }),
       zones,
+      ghost,
       selection,
       hovered: null,
     };
@@ -219,6 +230,7 @@ export function UniverseCanvas({
     towns,
     weather,
     zones,
+    ghost,
   ]);
 
   // What the drawing loop reads: kept in a ref, so a gesture never waits for React.
@@ -244,7 +256,7 @@ export function UniverseCanvas({
     body,
     sending,
     onDestination,
-    drawing,
+    pointing,
   };
   const inputs = useRef(given);
   useEffect(() => {
@@ -425,8 +437,8 @@ export function UniverseCanvas({
           ? hit.cluster.mark.id
           : hit.id
         : (spot?.body.id ?? null);
-      const { sending, drawing } = inputs.current;
-      element.style.cursor = drawing
+      const { sending, pointing } = inputs.current;
+      element.style.cursor = pointing
         ? 'crosshair'
         : id
           ? 'pointer'
@@ -448,15 +460,15 @@ export function UniverseCanvas({
       drag = null;
       if (!click) return;
       const p = at(event);
-      const { body, sending, onDestination, drawing } = inputs.current;
+      const { body, sending, onDestination, pointing } = inputs.current;
       if (!body) {
         const spot = bodyAt(p.x, p.y);
         if (spot && !spot.body.star) enterBody(spot.body.id);
         return;
       }
-      if (drawing && s.camera) {
+      if (pointing && s.camera) {
         const under = createProjection(s.camera, s.size, body.radius).toGround(p.x, p.y);
-        if (under) drawZone({ ...drawing, at: directionOf(under.lat, under.lon) });
+        if (under) pointAt(directionOf(under.lat, under.lon));
         return;
       }
       const hit = hitAt(s.hits, p.x, p.y);
@@ -521,7 +533,7 @@ export function UniverseCanvas({
       element.removeEventListener('pointerup', up);
       element.removeEventListener('wheel', wheel);
     };
-  }, [n, select, enterBody, leaveBody, drawZone]);
+  }, [n, select, enterBody, leaveBody, pointAt]);
 
   const keys = (event: React.KeyboardEvent) => {
     const s = live.current;

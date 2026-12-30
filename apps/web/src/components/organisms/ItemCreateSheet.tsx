@@ -78,7 +78,7 @@ export function ItemCreateSheet({
       uuid: crypto.randomUUID(),
       properties: [
         { key: 'parent_id', kind: 'text', raw: preset?.parentId ?? parentId },
-        { key: 'scenename', kind: 'text', raw: '' },
+        { key: 'scenename', kind: 'text', raw: place?.scenename ?? '' },
         { key: 'position', kind: 'vec3', raw: toRaw(preset?.position, 'vec3') },
         ...(preset
           ? [{ key: 'rotation', kind: 'vec3' as const, raw: toRaw(preset.rotation, 'vec3') }]
