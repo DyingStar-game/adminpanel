@@ -43,7 +43,13 @@ import {
   zListWarehouseCapacitiesResponse,
   zPauseSimulationResponse,
   zPlanEventResponse,
+  zGetPopulationEconomyResponse,
+  zGetPopulationHistoryResponse,
+  zGetPopulationResponse,
+  zListNotablesResponse,
+  zListPostsResponse,
   zPutPopulationSettingResponse,
+  zPutPostHolderResponse,
   zResumeSimulationResponse,
   zUpdateFlowResponse,
   zUpdateVillageResponse,
@@ -58,6 +64,7 @@ import {
   type PanelFlowChange,
   type PanelForecast,
   type PanelMineralSource,
+  type PanelPostHolder,
   type PanelRoute,
   type PanelVillagePolicy,
   type PanelVillageUpdate,
@@ -158,12 +165,12 @@ export function createUniversesimulatorClient({
       call('POST', token, admin('/simulation/pause'), zPauseSimulationResponse),
     resume: (token: Token) =>
       call('POST', token, admin('/simulation/resume'), zResumeSimulationResponse),
-    /** Cancels the published mission, releases the hold, closes the order; 409 once closed. */
     /** What a delivery would be and cost, without ordering it. */
     previewOrder: (token: Token, body: OrderInput) =>
       call('POST', token, admin('/orders/preview'), zPreviewOrderResponse, { body }),
     createOrder: (token: Token, body: OrderInput) =>
       call('POST', token, admin('/orders'), zCreateOrderAdminResponse, { body }),
+    /** Cancels the published mission, releases the hold, closes the order; 409 once closed. */
     cancelOrder: (token: Token, orderId: string) =>
       call('POST', token, admin(`/orders/${id(orderId)}/cancel`), zCancelOrderResponse),
     // Configuration (ADR 0025 › Configuration): villages, their policies and flows, warehouses'
@@ -179,6 +186,28 @@ export function createUniversesimulatorClient({
       call('POST', token, admin(`/villages/${id(villageId)}/forecast`), zForecastVillageResponse, {
         body,
       }),
+    /** The population engine: its clock and its neutral settings. */
+    population: (token: Token) => get(token, admin('/population'), zGetPopulationResponse),
+    /** Ages and comings and goings, by village and day, latest first. */
+    populationHistory: (token: Token, query: Query) =>
+      get(token, admin('/population/history'), zGetPopulationHistoryResponse, query),
+    /** What the crowds earned and spent. */
+    populationEconomy: (token: Token, query: Query) =>
+      get(token, admin('/population/economy'), zGetPopulationEconomyResponse, query),
+    /** The people it follows one by one, oldest first. */
+    notables: (token: Token, query: Query) =>
+      get(token, admin('/population/notables'), zListNotablesResponse, query),
+    posts: (token: Token, query: Query) =>
+      get(token, admin('/population/posts'), zListPostsResponse, query),
+    /** Names who holds a post; null leaves it vacant, for the village's own rule to fill. */
+    namePost: (token: Token, villageId: string, post: string, body: PanelPostHolder) =>
+      call(
+        'PUT',
+        token,
+        admin(`/villages/${id(villageId)}/posts/${id(post)}`),
+        zPutPostHolderResponse,
+        { body },
+      ),
     /** One setting of one village's economy, over those of its type and of the planet. */
     saveVillageSetting: (token: Token, villageId: string, key: string, value: number) =>
       call('PUT', token, admin('/population/settings'), zPutPopulationSettingResponse, {

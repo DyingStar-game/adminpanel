@@ -51,6 +51,7 @@ export const ACTION_NAMES: Record<string, ActionName> = {
   'simulation POST /orders/:id/cancel': 'orderCancel',
   'simulation PUT /villages/:id': 'villageEdit',
   'simulation PUT /villages/:id/settings': 'villageTune',
+  'simulation PUT /villages/:id/posts/:post': 'postName',
   'simulation PUT /village-policies': 'threshold',
   'simulation DELETE /village-policies/:village/:resource': 'thresholdRemove',
   'simulation PUT /warehouse-capacities': 'capacity',

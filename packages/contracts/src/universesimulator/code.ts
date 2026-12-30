@@ -4,11 +4,15 @@ import {
   zForecastInput,
   zGetStockHistoryQuery,
   zMineralSourceInput,
+  zNotable,
   zOrderInput,
+  zPopulationDay,
+  zPutPostHolderBody,
   zTravelRouteInput,
   zUpdateFlowBody,
   zUuid,
   zVillageLever,
+  zVillagePost,
   zVillagePolicy,
   zVillageUpdate,
   zWarehouseCapacityInput,
@@ -156,6 +160,26 @@ export const zPanelVillageSettings = z
   })
   .strict();
 export type PanelVillageSettings = z.infer<typeof zPanelVillageSettings>;
+
+/** Who holds a post of a village (`PUT /api/admin/villages/{id}/posts/{post}`); null leaves it vacant. */
+export const zPanelPostHolder = zPutPostHolderBody.strict();
+export type PanelPostHolder = z.infer<typeof zPanelPostHolder>;
+
+/** The life of one village, as the panel puts it together from the population engine's reads. */
+export const zVillageLife = z.object({
+  /** The engine's clock, in the years its people live. */
+  years: z.number(),
+  /** From this age one may hold a post. */
+  adultYears: z.number(),
+  posts: z.array(zVillagePost),
+  /** The people the simulation follows one by one, oldest first. */
+  notables: z.array(zNotable),
+  /** Latest first. */
+  days: z.array(zPopulationDay),
+  /** Null while the crowd's economy is switched off. */
+  economy: z.object({ fund: z.number(), activity: z.number(), hardship: z.number() }).nullable(),
+});
+export type VillageLife = z.infer<typeof zVillageLife>;
 
 /** A delivery asked by hand (`POST /api/admin/orders`): from the nearest surplus without origin. */
 export const zPanelOrder = zOrderInput

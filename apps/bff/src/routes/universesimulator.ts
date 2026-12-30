@@ -34,10 +34,12 @@ import {
   zPanelVillagePolicy,
   zPanelVillageSettings,
   zPanelOrder,
+  zPanelPostHolder,
   zPanelVillageUpdate,
   zPanelWorldFile,
   zPanelWarehouseCapacity,
   zUpdateFlowPath,
+  zPutPostHolderPath,
   zUpdateVillagePath,
   type NetworkVillage,
 } from '@dyingstar-admin/contracts/universesimulator';
@@ -52,6 +54,7 @@ import type { UniversesimulatorClient } from '../clients/universesimulator';
 import { ApiError } from '../lib/errors';
 import { fromQuery, validate } from '../lib/validate';
 import { projectOnFrame, type BodyFrame } from '../services/bodyMap';
+import { villageLife } from '../services/villageLife';
 import type { ItemsService } from '../services/items';
 
 /** `?body=`: the persistence UUID of the planet whose map frame places the villages. */
@@ -179,6 +182,9 @@ export function universesimulatorRoutes(
             ),
           ),
       )
+      .get('/villages/:id/life', validate('param', zGetVillagePath), async (c) =>
+        c.json(await villageLife(simulation, token(c.var.session), c.req.valid('param').id)),
+      )
       .get('/warehouses/:id', validate('param', zGetWarehousePath), async (c) =>
         c.json(await simulation.warehouse(token(c.var.session), c.req.valid('param').id)),
       )
@@ -275,6 +281,18 @@ export function universesimulatorRoutes(
             );
           }
           return c.body(null, 204);
+        },
+      )
+      .put(
+        '/villages/:id/posts/:post',
+        manage,
+        validate('param', zPutPostHolderPath),
+        validate('json', zPanelPostHolder),
+        async (c) => {
+          const { id, post } = c.req.valid('param');
+          return c.json(
+            await simulation.namePost(token(c.var.session), id, post, c.req.valid('json')),
+          );
         },
       )
       .put('/village-policies', manage, validate('json', zPanelVillagePolicy), async (c) =>

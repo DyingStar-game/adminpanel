@@ -1536,12 +1536,7 @@ paths:
                   items:
                     type: array
                     items:
-                      type: object
-                      properties:
-                        villageId: { $ref: '#/components/schemas/Uuid' }
-                        post: { type: string }
-                        holder: { type: string, format: uuid, nullable: true }
-                        vacantSinceYears: { type: number, nullable: true }
+                      $ref: '#/components/schemas/VillagePost'
   /api/admin/villages/{id}/forecast:
     post:
       tags:
@@ -1596,10 +1591,23 @@ paths:
               type: object
               required: [notableId]
               properties:
-                notableId: { type: string, format: uuid, nullable: true }
+                notableId:
+                  anyOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
       responses:
         '200':
           description: The village's posts after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VillagePost'
         '400':
           $ref: '#/components/responses/Error'
         '404':
@@ -3709,6 +3717,23 @@ components:
         live:
           type: boolean
           description: False while the engine is off or has not reached the village; the figures are then the world file's
+    VillagePost:
+      type: object
+      required: [villageId, post]
+      properties:
+        villageId:
+          $ref: '#/components/schemas/Uuid'
+        post:
+          type: string
+          description: mayor, merchant, storekeeper, storekeeper_2...
+        holder:
+          description: The notable who holds it; null when vacant
+          anyOf:
+          - $ref: '#/components/schemas/Uuid'
+          - type: 'null'
+        vacantSinceYears:
+          description: On the engine's clock
+          type: [number, 'null']
     Notable:
       type: object
       required:
@@ -3740,6 +3765,11 @@ components:
           - $ref: '#/components/schemas/Uuid'
           - type: 'null'
         parentB:
+          anyOf:
+          - $ref: '#/components/schemas/Uuid'
+          - type: 'null'
+        npcId:
+          description: The character of the game that is them, once they have a body there
           anyOf:
           - $ref: '#/components/schemas/Uuid'
           - type: 'null'

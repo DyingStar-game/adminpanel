@@ -198,6 +198,8 @@ default.
 | GET | `/api/simulation/resources` · `/entities` · `/simulation` | `simulation.view` | Catalogue, political entities, tick settings |
 | GET | `/api/simulation/village-policies?village` · `/warehouse-capacities?village\|warehouse` | `simulation.view` | Thresholds per village, capacities per warehouse |
 | POST | `/api/simulation/simulation/pause` · `/resume` · `/tick` | `simulation.manage` | Pause, resume, run a tick now |
+| GET | `/api/simulation/villages/:id/life` | `simulation.view` | How a village lives, five reads of the population engine in one: its clock, posts, notables (200 at most, oldest first), the last 30 days of births, deaths, arrivals and departures, and its economy (`null` when switched off) |
+| PUT | `/api/simulation/villages/:id/posts/:post` | `simulation.manage` | `{ notableId }`: names who holds a post, `null` leaves it vacant → the village's posts. 400 for a child or someone from elsewhere |
 | POST | `/api/simulation/orders/preview` · `/orders` | `simulation.manage` | A delivery by hand `{ resourceId, quantity, destinationVillageId, originVillageId? }`: the way it would go and what the treasury would pay, without ordering it; then ordering it (201). 409 `NO_ROUTE` when nobody can supply it |
 | POST | `/api/simulation/orders/:id/cancel` | `simulation.manage` | 204; cancels its mission and releases its hold |
 | PUT | `/api/simulation/villages/:id` | `simulation.manage` | `{ mainWarehouseId?, active? }`, at least one; the main warehouse must be one of the village's |

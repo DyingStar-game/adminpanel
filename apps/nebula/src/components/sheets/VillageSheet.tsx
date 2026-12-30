@@ -15,6 +15,7 @@ import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
 import { SendDelivery } from '../SendDelivery';
 import { ForecastSheet } from './ForecastSheet';
+import { LifeSheet } from './LifeSheet';
 import { PastSheet } from './PastSheet';
 import { Sheet } from './Sheet';
 import { StockGauge } from './StockGauge';
@@ -47,7 +48,7 @@ export function VillageSheet({
   const [adjusting, setAdjusting] = useState<VillageStock | null>(null);
   const [supplying, setSupplying] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [over, setOver] = useState<'past' | 'future' | null>(null);
+  const [over, setOver] = useState<'past' | 'future' | 'life' | null>(null);
   const title = mark.name ?? n('kinds.village');
   const governed = (
     <PowerChain
@@ -77,6 +78,7 @@ export function VillageSheet({
   }
   const back = () => setOver(null);
   if (over === 'future') return <ForecastSheet village={village} onBack={back} />;
+  if (over === 'life') return <LifeSheet village={village} onBack={back} />;
   // Its curves are read against what it needs today.
   const today = world.now?.villages.find((v) => v.id === village.id);
   if (over === 'past') return <PastSheet village={today ?? village} onBack={back} />;
@@ -120,6 +122,11 @@ export function VillageSheet({
             <Button size="sm" onClick={() => setOver('future')}>
               {n('village.foresee')}
             </Button>
+            {!world.then && (
+              <Button size="sm" variant="outline" onClick={() => setOver('life')}>
+                {n('folk.title')}
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={() => setOver('past')}>
               {n('past.title')}
             </Button>

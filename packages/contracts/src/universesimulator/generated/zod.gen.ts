@@ -656,6 +656,13 @@ export const zVillageFacts = z.object({
   live: z.boolean(),
 });
 
+export const zVillagePost = z.object({
+  villageId: zUuid,
+  post: z.string(),
+  holder: zUuid.nullish(),
+  vacantSinceYears: z.number().nullish(),
+});
+
 export const zNotable = z.object({
   id: zUuid,
   villageId: zUuid,
@@ -665,6 +672,7 @@ export const zNotable = z.object({
   traits: z.record(z.string(), z.unknown()),
   parentA: zUuid.nullish(),
   parentB: zUuid.nullish(),
+  npcId: zUuid.nullish(),
   wealthShare: z.int(),
 });
 
@@ -1906,14 +1914,7 @@ export const zListPostsQuery = z.object({
  * Posts
  */
 export const zListPostsResponse = z.object({
-  items: z.array(
-    z.object({
-      villageId: zUuid.optional(),
-      post: z.string().optional(),
-      holder: z.uuid().optional(),
-      vacantSinceYears: z.number().optional(),
-    }),
-  ),
+  items: z.array(zVillagePost),
 });
 
 export const zForecastVillageBody = zForecastInput;
@@ -1928,12 +1929,19 @@ export const zForecastVillagePath = z.object({
 export const zForecastVillageResponse = zVillageForecast;
 
 export const zPutPostHolderBody = z.object({
-  notableId: z.uuid(),
+  notableId: zUuid.nullable(),
 });
 
 export const zPutPostHolderPath = z.object({
   id: zUuid,
   post: z.string(),
+});
+
+/**
+ * The village's posts after the change
+ */
+export const zPutPostHolderResponse = z.object({
+  items: z.array(zVillagePost),
 });
 
 /**

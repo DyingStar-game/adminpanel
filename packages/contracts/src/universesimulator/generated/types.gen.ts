@@ -827,6 +827,22 @@ export type VillageFacts = {
   live: boolean;
 };
 
+export type VillagePost = {
+  villageId: Uuid;
+  /**
+   * mayor, merchant, storekeeper, storekeeper_2...
+   */
+  post: string;
+  /**
+   * The notable who holds it; null when vacant
+   */
+  holder?: Uuid | null;
+  /**
+   * On the engine's clock
+   */
+  vacantSinceYears?: number | null;
+};
+
 export type Notable = {
   id: Uuid;
   villageId: Uuid;
@@ -841,6 +857,10 @@ export type Notable = {
   };
   parentA?: Uuid | null;
   parentB?: Uuid | null;
+  /**
+   * The character of the game that is them, once they have a body there
+   */
+  npcId?: Uuid | null;
   wealthShare: number;
 };
 
@@ -3019,12 +3039,7 @@ export type ListPostsResponses = {
    * Posts
    */
   200: {
-    items: Array<{
-      villageId?: Uuid;
-      post?: string;
-      holder?: string;
-      vacantSinceYears?: number;
-    }>;
+    items: Array<VillagePost>;
   };
 };
 
@@ -3063,7 +3078,7 @@ export type ForecastVillageResponse = ForecastVillageResponses[keyof ForecastVil
 
 export type PutPostHolderData = {
   body: {
-    notableId: string;
+    notableId: Uuid | null;
   };
   path: {
     id: Uuid;
@@ -3090,8 +3105,12 @@ export type PutPostHolderResponses = {
   /**
    * The village's posts after the change
    */
-  200: unknown;
+  200: {
+    items: Array<VillagePost>;
+  };
 };
+
+export type PutPostHolderResponse = PutPostHolderResponses[keyof PutPostHolderResponses];
 
 export type GetPopulationData = {
   body?: never;

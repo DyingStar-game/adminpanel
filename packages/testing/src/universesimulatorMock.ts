@@ -9,7 +9,9 @@ import type {
   LocalPrice,
   MineralSource,
   MintEvent,
+  Notable,
   Order,
+  PopulationDay,
   PriceHistory,
   PriceIndex,
   Resource,
@@ -22,11 +24,13 @@ import type {
   TravelRoute,
   Village,
   VillagePolicy,
+  VillagePost,
   VillageStock,
   Warehouse,
   WarehouseCapacity,
   WarehouseStock,
 } from '@dyingstar-admin/contracts/universesimulator';
+import { npcIds } from './npcMock';
 
 /** Base URL used by tests for the mocked `universesimulator` service (ADR 0025). */
 export const UNIVERSESIMULATOR_URL = 'http://universesimulator.test';
@@ -57,6 +61,13 @@ export const simulationIds = {
   f0001Annex: '0cde0000-0000-0000-0000-000000000022',
   m0002Main: '0cde0000-0000-0000-0000-000000000031',
   f0003Main: '0cde0000-0000-0000-0000-000000000041',
+  /**
+   * The people followed one by one in C0001; the elder is its mayor and has a body in game. The
+   * engine draws their ids: no RFC version bits either.
+   */
+  elder: 'b1ecc503-e3b0-93d7-4b3b-0000000000c1',
+  adult: '5e1ec94c-7b3d-6ede-786d-0000000000c2',
+  child: 'a7e50000-0000-4000-8000-0000000000c3',
   water: 'a7e50000-0000-4000-8000-0000000000a1',
   food: 'a7e50000-0000-4000-8000-0000000000a2',
   oreFer: 'a7e50000-0000-4000-8000-0000000000a3',
@@ -100,9 +111,16 @@ export const villageLevers: Record<string, number> = {
   work_hours_per_day: 10,
 };
 
+/** The population engine's clock in the fixtures, and the age one stops being a child. */
+const YEARS = 3;
+const CHILD_YEARS = 15;
+
 export interface UniversesimulatorDataset {
   /** Settings saved for one village, by village id. */
   villageSettings: Record<string, Record<string, number>>;
+  notables: Notable[];
+  posts: VillagePost[];
+  populationDays: PopulationDay[];
   federation: Federation;
   entities: Entity[];
   resources: Resource[];
@@ -141,6 +159,37 @@ const near = ([x, y, z]: [number, number, number], dx: number, dz: number) =>
  * demand. Times are relative to `now`, so the service's default windows (last 24 h) hold the
  * history.
  */
+const notable = (
+  id: string,
+  bornYears: number,
+  character: number,
+  over: Partial<Notable> = {},
+): Notable => ({
+  id,
+  villageId: simulationIds.c0001,
+  bornYears,
+  diedYears: null,
+  appearanceUuid: id,
+  traits: { character },
+  parentA: null,
+  parentB: null,
+  npcId: null,
+  wealthShare: 0,
+  ...over,
+});
+
+const day = (
+  date: string,
+  moves: Pick<PopulationDay, 'births' | 'deaths' | 'arrivals' | 'departures'>,
+): PopulationDay => ({
+  day: date,
+  villageId: simulationIds.c0001,
+  children: 60,
+  adults: 200,
+  elders: 40,
+  ...moves,
+});
+
 export function createUniversesimulatorDataset(now = Date.now()): UniversesimulatorDataset {
   const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
   const s = simulationIds;
@@ -321,6 +370,19 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
 
   return {
     villageSettings: {},
+    notables: [
+      notable(s.elder, -58, 0.9, { npcId: npcIds.alain }),
+      notable(s.adult, -27, 0.4),
+      notable(s.child, -2, 0.7, { parentA: s.adult }),
+    ],
+    posts: [
+      { villageId: s.c0001, post: 'mayor', holder: s.elder, vacantSinceYears: null },
+      { villageId: s.c0001, post: 'merchant', holder: null, vacantSinceYears: 2.5 },
+    ],
+    populationDays: [
+      day('2026-10-12', { births: 4, deaths: 1, arrivals: 6, departures: 2 }),
+      day('2026-10-11', { births: 2, deaths: 3, arrivals: 0, departures: 0 }),
+    ],
     federation: {
       id: s.federation,
       code: 'ARES',
@@ -861,6 +923,10 @@ export function createUniversesimulatorMock(
     };
     return { order, preview };
   };
+  const ofVillage = <T extends { villageId: string }>(request: Request, items: T[]) => {
+    const village = new URL(request.url).searchParams.get('village');
+    return items.filter((i) => !village || i.villageId === village);
+  };
   const bodyOf = async (request: Request): Promise<Record<string, unknown> | null> => {
     const body: unknown = await request.json().catch(() => null);
     wrote(request, body);
@@ -1265,6 +1331,57 @@ export function createUniversesimulatorMock(
             )
           : null,
       });
+    }),
+    // The population engine (`routes/population.rs`).
+    http.get(`${admin}/population`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({
+        state: { enabled: true, seed: 0, years: YEARS, lastStepAt: null },
+        defaults: { child_years: CHILD_YEARS },
+      });
+    }),
+    http.get(`${admin}/population/history`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.populationDays) });
+    }),
+    http.get(`${admin}/population/economy`, ({ request }) => {
+      seen(request);
+      const books = {
+        villageId: simulationIds.c0001,
+        fund: 12_500,
+        coupons: 0,
+        wagesPaid: 0,
+        spent: 0,
+        imported: 0,
+        convoys: 0,
+        couponsIssued: 0,
+        couponsSpent: 0,
+        activity: 0.8,
+        hardship: 0.1,
+      };
+      return HttpResponse.json({ items: ofVillage(request, [books]), powers: [] });
+    }),
+    http.get(`${admin}/population/notables`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.notables) });
+    }),
+    http.get(`${admin}/population/posts`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.posts) });
+    }),
+    http.put(`${admin}/villages/:id/posts/:post`, async ({ request, params }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      const holder = (body?.notableId as string | null | undefined) ?? null;
+      const who = data.notables.find((p) => p.id === holder && p.villageId === params.id);
+      if (holder && !who) return notFound(`notable ${holder}`);
+      if (who && YEARS - who.bornYears < CHILD_YEARS)
+        return badRequest('a child cannot hold a post');
+      const post = data.posts.find((p) => p.villageId === params.id && p.post === params.post);
+      if (!post) return badRequest(`unknown post ${String(params.post)}`);
+      post.holder = holder;
+      post.vacantSinceYears = holder ? null : YEARS;
+      return HttpResponse.json({ items: data.posts.filter((p) => p.villageId === params.id) });
     }),
     http.put(`${admin}/population/settings`, async ({ request }) => {
       seen(request);
