@@ -195,3 +195,13 @@ that signs and names stay in front. Every new thing drawn follows that look.
   follows moves with it; one that cannot come keeps the scenario from being played.
 - **All or nothing** when played, and stopped as a whole: what has begun goes on.
 - One village at a time.
+
+### What waits for someone (2026-12-30)
+
+- **A desk over the map**, opened from "To handle" or the icon row: reports, sanctions in force, place
+  names. The panel's tables keep what is over.
+- **One decides on a person, not on a message**: reports are gathered by who they are about, by the BFF,
+  in a bounded number of reads; it says when some are left out. Reports in hand are still to handle.
+- **Several at once**, under the rules of ADR 0024: claimed first, each at its own level. One that is
+  refused does not hold the others, and is told.
+- **A place name is judged with its place under the eyes**, on whichever body it is.

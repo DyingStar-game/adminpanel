@@ -19,6 +19,9 @@ import { useNebulaText } from '~/i18n';
 import { sunDirection } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
 import { toHash, useView } from '~/stores/view';
+import { CaseSheet } from './desk/CaseSheet';
+import { DeskPanel } from './desk/DeskPanel';
+import { PlaceNameSheet } from './desk/PlaceNameSheet';
 import { EnginePill } from './EnginePill';
 import { EventsPanel } from './EventsPanel';
 import { LifeLegend } from './LifeLegend';
@@ -40,7 +43,7 @@ export function NebulaShell() {
   const navigate = useNavigate();
   const access = useAccess();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { bodyId, subject, selection, sending, goTo, select } = useView();
+  const { bodyId, subject, selection, sending, desk, goTo, select } = useView();
   const { t } = useTranslation();
   const can = useCan();
   const { bodies, ready, failed } = useBodies();
@@ -118,7 +121,8 @@ export function NebulaShell() {
         )}
         {body && (
           <>
-            {announcing ? <EventsPanel eventful={eventful} /> : <SubjectPanel world={world} />}
+            {!desk &&
+              (announcing ? <EventsPanel eventful={eventful} /> : <SubjectPanel world={world} />)}
             <SubjectDock bodyId={body.id} network={world.now} />
             {!world.then && <LifeLegend running={running} roads={!!world.ways} />}
             {selection && <ThingSheet body={body} world={world} sun={sun} eventful={eventful} />}
@@ -131,6 +135,9 @@ export function NebulaShell() {
             )}
           </>
         )}
+        {desk && <DeskPanel desk={desk} bodies={bodies} />}
+        {selection?.kind === 'report' && <CaseSheet id={selection.id} world={world} />}
+        {selection?.kind === 'placeName' && <PlaceNameSheet id={selection.id} bodies={bodies} />}
         <EnginePill />
         {onScreen && (
           <ScreenDrawer onClose={toMap}>

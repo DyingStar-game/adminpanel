@@ -19,7 +19,7 @@ export function AttentionMenu({ attention, total, home }: AttentionMenuProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const resources = useResources(attention.some((a) => a.kind === 'shortage'));
-  const { enterBody, setSubject, follow } = useView.getState();
+  const { enterBody, setSubject, follow, openDesk } = useView.getState();
 
   const urgent = attention.some((a) => a.kind === 'report' || a.state === 'failed');
   const worst = urgent ? 'bg-destructive' : total ? 'bg-amber-500' : 'bg-success';
@@ -34,13 +34,10 @@ export function AttentionMenu({ attention, total, home }: AttentionMenuProps) {
   };
   const handle = (item: Attention) => {
     setOpen(false);
-    if (item.kind === 'report')
-      return void navigate({
-        to: '/moderation',
-        search: { tab: 'reports', status: 'open', page: 1, ended: false },
-      });
-    if (item.kind === 'placeName')
-      return void navigate({ to: '/exploration/names', search: { status: 'pending', page: 1 } });
+    if (item.kind === 'report' || item.kind === 'placeName') {
+      openDesk(item.kind === 'report' ? 'reports' : 'placeNames');
+      return void navigate({ to: '/' });
+    }
     if (item.kind === 'simulation')
       return void navigate({ to: '/simulation', search: { tab: 'overview' } });
     // A shortage is seen on the map: its villages in colour, the worst first in the list.

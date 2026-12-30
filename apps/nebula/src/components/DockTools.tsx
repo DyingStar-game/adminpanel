@@ -15,7 +15,7 @@ export function DockTools({ bodyId }: { bodyId: string }) {
   const access = useAccess();
   const subject = subjectOf(useView((s) => s.subject));
   const tools = subject.tools.filter(access);
-  const { moment, goBack } = useView();
+  const { moment, goBack, desk, openDesk } = useView();
   const layers = (subject.layers ?? []).filter((l) => access(l) && !(moment && l.live));
   const past = subject.past && access(subject);
   if (tools.length === 0 && layers.length === 0 && !past) return null;
@@ -38,8 +38,21 @@ export function DockTools({ bodyId }: { bodyId: string }) {
         <span aria-hidden className="mx-1 h-6 w-px bg-line-strong" />
       )}
       {tools.map(({ icon, label, ...tool }) => (
-        <DockIcon key={label} icon={icon} label={n(label)}>
-          <ToolLink tool={{ icon, label, ...tool }} bodyId={bodyId} />
+        <DockIcon
+          key={label}
+          icon={icon}
+          label={n(label)}
+          active={!!tool.desk && desk === tool.desk}
+        >
+          {tool.desk ? (
+            <button
+              type="button"
+              aria-pressed={desk === tool.desk}
+              onClick={() => openDesk(desk === tool.desk ? null : (tool.desk ?? null))}
+            />
+          ) : (
+            <ToolLink tool={{ icon, label, ...tool }} bodyId={bodyId} />
+          )}
         </DockIcon>
       ))}
     </Panel>

@@ -28,6 +28,8 @@ import {
   zSearchProfilesQuery,
   zUpdateReportStatusBody,
   zUpdateReportStatusPath,
+  zReportsAction,
+  type ReportsActionResult,
 } from '@dyingstar-admin/contracts/social';
 import { requirePermission, type SessionContext } from '../auth/auth';
 import { ApiError } from '../lib/errors';
@@ -39,6 +41,7 @@ import {
 } from '@dyingstar-admin/schemas';
 import type { SocialClient } from '../clients/social';
 import { fromQuery, validate } from '../lib/validate';
+import { readCases } from '../services/reportCases';
 
 /**
  * `social`, reading (ADR 0024 step 1): curated routes over `/api/admin/*` and the profile
@@ -85,6 +88,28 @@ export function socialRoutes(social: SocialClient) {
       .get('/reports', validate('query', fromQuery(zListReportsQuery)), async (c) =>
         c.json(await social.reports(token(c.var.session), c.req.valid('query'))),
       )
+      .get('/report-cases', async (c) => c.json(await readCases(social, token(c.var.session))))
+      // One after the other: they change the same player's reputation.
+      .post('/reports/actions', validate('json', zReportsAction), async (c) => {
+        const { ids, action, note } = c.req.valid('json');
+        const by = token(c.var.session);
+        const result: ReportsActionResult = { done: [], failed: [] };
+        for (const id of new Set(ids)) {
+          try {
+            await requireReportAction(c.var.session, id, action);
+            if (action === 'escalate') await social.escalateReport(by, id);
+            else {
+              const body = { status: action, ...(note ? { note } : {}) };
+              await social.updateReportStatus(by, id, body);
+            }
+            result.done.push(id);
+          } catch (error) {
+            if (!(error instanceof ApiError)) throw error;
+            result.failed.push({ id, message: error.message });
+          }
+        }
+        return c.json(result);
+      })
       .get('/reports/:id', validate('param', fromQuery(zGetReportPath)), async (c) =>
         c.json(await social.report(token(c.var.session), c.req.valid('param').id)),
       )

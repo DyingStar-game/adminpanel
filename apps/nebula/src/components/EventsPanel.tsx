@@ -10,7 +10,7 @@ import { useView } from '~/stores/view';
 import { EventRow } from './EventRow';
 import { EventSign } from './EventSign';
 import { EventStrip } from './EventStrip';
-import { Panel } from './Panel';
+import { LIST_PLACE, Panel } from './Panel';
 import { PeriodPicker } from './PeriodPicker';
 import { ScenarioBook } from './ScenarioBook';
 
@@ -19,9 +19,6 @@ const ROWS = 50;
 const PERIODS = [1, 3, 7, 14] as const;
 /** Kinds told in the sentence; the others are in the list. */
 const SAID = 3;
-
-const PLACE =
-  'top-20 bottom-24 left-5 flex h-fit max-h-[calc(100dvh-11rem)] w-80 flex-col gap-3 p-4';
 
 /** What happens in the villages: now, then in the days to come. */
 export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
@@ -67,7 +64,7 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
         : n('events.quiet');
   if (book) {
     return (
-      <Panel aria-label={n('events.scenarios.title')} className={PLACE}>
+      <Panel aria-label={n('events.scenarios.title')} className={LIST_PLACE}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{n('events.scenarios.title')}</h2>
           <Button variant="ghost" size="sm" onClick={() => setBook(false)}>
@@ -79,7 +76,7 @@ export function EventsPanel({ eventful }: { eventful: Eventful | null }) {
     );
   }
   return (
-    <Panel aria-label={n('events.title')} className={PLACE}>
+    <Panel aria-label={n('events.title')} className={LIST_PLACE}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">{n('events.title')}</h2>

@@ -106,6 +106,8 @@ management calls its Interne API **as `svc-admin`**, listed as `social-managemen
 | GET | `/api/social/reports` · `/reports/:id` | same | Reports |
 | PATCH | `/api/social/reports/:id` | the report's level¹ | `{ status, note? }`: claim (`reviewing`) first, then `resolved` or `dismissed`; 409 otherwise |
 | POST | `/api/social/reports/:id/escalate` | the report's level¹ | One level up, back to `open` |
+| GET | `/api/social/report-cases` | same as reports | Open and claimed reports by who they are about: 50 cases at most, read in at most 10 pages; `complete: false` when some are left out |
+| POST | `/api/social/reports/actions` | each report's level¹ | `{ ids (≤ 50), action, note? }`: `reviewing`, `resolved`, `dismissed` or `escalate`, one report after the other; `{ done, failed }` |
 | GET | `/api/social/sanctions` | `social.moderate` | Sanctions |
 | POST | `/api/social/players/:playerId/sanctions` | `social.moderate`; `social.sanctionSevere` for a suspension or ban | Warn, mute, suspend, ban |
 | DELETE | `/api/social/sanctions/:id` | `social.moderate` | Lift |

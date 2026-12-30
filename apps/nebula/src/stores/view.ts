@@ -3,10 +3,13 @@ import type { MarkKind } from '~/lib/marks';
 import type { Family } from '~/lib/events';
 import type { Moment } from '~/lib/past';
 import type { PoliticalLevel } from '~/lib/powers';
-import { SUBJECT_IDS, type LayerId, type SubjectId } from '~/lib/subjects';
+import { SUBJECT_IDS, type DeskId, type LayerId, type SubjectId } from '~/lib/subjects';
 
 /** What is picked on the map: a thing drawn on the ground, a route, or a body. */
-export type Selection = { kind: MarkKind | 'route' | 'body' | 'power' | 'resource'; id: string };
+export type Selection = {
+  kind: MarkKind | 'route' | 'body' | 'power' | 'resource' | 'report' | 'placeName';
+  id: string;
+};
 
 interface ViewState {
   /** The body looked at; null on the system's view. */
@@ -27,14 +30,16 @@ interface ViewState {
   eventFamily: Family | null;
   /** An NPC waiting for the place to be sent to: the next place picked is it. */
   sending: { id: string; name: string } | null;
+  /** What waits for someone and is being handled, over the subject's list. */
+  desk: DeskId | null;
   /** Where the camera should go; taken by the map once. */
   target: { markId: string } | 'everything' | null;
   enterBody: (id: string) => void;
   leaveBody: () => void;
   setSubject: (subject: SubjectId) => void;
   select: (selection: Selection | null) => void;
-  /** Selects a thing and brings the camera to it. */
-  goTo: (selection: Selection, subject?: SubjectId) => void;
+  /** Selects a thing and brings the camera to it, or to the mark that stands for it. */
+  goTo: (selection: Selection, subject?: SubjectId, markId?: string) => void;
   /** Steps back until everything the subject shows is in view. */
   seeAll: () => void;
   setResource: (resource: string | undefined) => void;
@@ -47,6 +52,7 @@ interface ViewState {
   goBack: (moment: Moment | null) => void;
   setEventFamily: (family: Family | null) => void;
   send: (npc: { id: string; name: string } | null) => void;
+  openDesk: (desk: DeskId | null) => void;
   arrived: () => void;
 }
 
@@ -63,28 +69,35 @@ export const useView = create<ViewState>()((set) => ({
   moment: null,
   eventFamily: null,
   sending: null,
+  desk: null,
   target: null,
   enterBody: (bodyId) => set({ bodyId, selection: null }),
   leaveBody: () =>
     set({ bodyId: null, selection: null, moment: null, sending: null, target: null }),
-  setSubject: (subject) => set({ subject, selection: null, moment: null }),
+  setSubject: (subject) => set({ subject, selection: null, moment: null, desk: null }),
   select: (selection) => set({ selection }),
-  goTo: (selection, subject) =>
+  goTo: (selection, subject, markId = selection.id) =>
     set({
       selection,
-      target: { markId: selection.id },
+      target: { markId },
       ...(subject ? { subject, moment: null } : {}),
     }),
   seeAll: () => set({ target: 'everything' }),
   setResource: (resource) => set({ resource }),
   follow: (resource) =>
-    set({ subject: 'economy', resource, selection: { kind: 'resource', id: resource } }),
+    set({
+      subject: 'economy',
+      resource,
+      desk: null,
+      selection: { kind: 'resource', id: resource },
+    }),
   setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
   setLevel: (level) => set({ level }),
   setLife: (life) => set({ life }),
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),
   send: (sending) => set({ sending }),
+  openDesk: (desk) => set({ desk, selection: null, moment: null }),
   arrived: () => set({ target: null }),
 }));
 

@@ -493,6 +493,33 @@ describe('social moderation routes (ADR 0024)', () => {
       expect(social.writes).toHaveLength(0);
     });
 
+    it('gathers the open reports by person, and acts on several, each on its own', async () => {
+      const { request, social } = buildApp();
+      expect(await (await request('/api/social/report-cases')).json()).toMatchObject({
+        cases: [{ id: socialIds.griefer, count: 2, escalation: 'admin' }],
+        total: 2,
+        complete: true,
+      });
+      const act = async (body: unknown) =>
+        request('/api/social/reports/actions', { method: 'POST', ...json(body) });
+      // Report 2 is claimed already, report 3 closed.
+      expect(await (await act({ ids: [1, 2, 3], action: 'reviewing' })).json()).toMatchObject({
+        done: [1],
+        failed: [{ id: 2 }, { id: 3 }],
+      });
+      const note = 'No proof.';
+      expect(await (await act({ ids: [1, 2], action: 'dismissed', note })).json()).toEqual({
+        done: [1, 2],
+        failed: [],
+      });
+      expect(social.writes.map((w) => w.call)).toEqual([
+        'PATCH /reports/1',
+        'PATCH /reports/1',
+        'PATCH /reports/2',
+      ]);
+      expect((await act({ ids: [], action: 'reviewing' })).status).toBe(400);
+    });
+
     it('refuses invalid report actions before calling social', async () => {
       const { request, social } = buildApp();
       const status = (id: string, body: unknown) =>

@@ -71,9 +71,14 @@ export interface Tool extends Access {
   to: NonNullable<LinkProps['to']>;
   /** Search of the route; `body` stands for the body on screen. */
   search?: (body: string | undefined) => Record<string, unknown>;
+  /** Handled over the map; the screen then only has what is over. */
+  desk?: DeskId;
   /** The route is the body's own (`/map/$uuid`). */
   ofBody?: boolean;
 }
+
+/** What waits for someone and is handled over the map. */
+export type DeskId = 'reports' | 'placeNames' | 'sanctions';
 
 export type LayerId = HeatId | SkyId | 'events';
 
@@ -305,6 +310,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.reports',
+        desk: 'reports',
         icon: MessageSquareWarningIcon,
         to: '/moderation',
         search: tab('reports'),
@@ -312,6 +318,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.sanctions',
+        desk: 'sanctions',
         icon: BanIcon,
         to: '/moderation',
         search: tab('sanctions'),
@@ -326,6 +333,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...persistence,
         label: 'tools.placeNames',
+        desk: 'placeNames',
         icon: MapPinnedIcon,
         to: '/exploration/names',
         search: () => ({ status: 'pending', page: 1 }),
@@ -380,6 +388,11 @@ export const SUBJECTS: readonly Subject[] = [
     ],
   },
 ];
+
+/** The desks, whatever the subject they are under. */
+export const DESKS = SUBJECTS.flatMap((s) =>
+  s.tools.flatMap((tool) => (tool.desk ? [{ ...tool, desk: tool.desk }] : [])),
+);
 
 export const subjectOf = (id: SubjectId): Subject =>
   SUBJECTS.find((s) => s.id === id) ?? (SUBJECTS[0] as Subject);
