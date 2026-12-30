@@ -81,6 +81,8 @@ export interface Tool extends Access {
   search?: (body: string | undefined) => Record<string, unknown>;
   /** Handled over the map; the screen then only has what is over. */
   desk?: OverlayId;
+  /** Now and then only, for later, or already on the map: behind « More », out of the way. */
+  aside?: true;
   /** The route is the body's own (`/map/$uuid`). */
   ofBody?: boolean;
 }
@@ -171,6 +173,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.politics',
+        aside: true,
         icon: MapIcon,
         to: '/organisations',
         search: () => ({ tab: 'politics', q: '', page: 1 }),
@@ -183,7 +186,7 @@ export const SUBJECTS: readonly Subject[] = [
         to: '/laws',
         search: () => ({ tab: 'laws', page: 1 }),
       },
-      { ...law, label: 'tools.newLaw', icon: FilePlusIcon, to: '/laws/new' },
+      { ...law, label: 'tools.newLaw', aside: true, icon: FilePlusIcon, to: '/laws/new' },
       {
         ...law,
         label: 'tools.offences',
@@ -195,6 +198,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.zones',
+        aside: true,
         desk: 'zones',
         icon: SquareDashedIcon,
         to: '/laws',
@@ -203,12 +207,13 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.authorizations',
+        aside: true,
         desk: 'authorizations',
         icon: StampIcon,
         to: '/laws',
         search: () => ({ tab: 'authorizations', page: 1 }),
       },
-      { ...law, label: 'tools.importLaws', icon: FileUpIcon, to: '/laws/import' },
+      { ...law, label: 'tools.importLaws', aside: true, icon: FileUpIcon, to: '/laws/import' },
     ],
   },
   {
@@ -228,6 +233,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.stocks',
+        aside: true,
         icon: WarehouseIcon,
         to: '/simulation',
         search: tab('stocks'),
@@ -248,10 +254,11 @@ export const SUBJECTS: readonly Subject[] = [
         to: '/missions',
         search: () => ({ page: 1 }),
       },
-      { ...market, label: 'tools.market', desk: 'market', icon: StoreIcon },
+      { ...market, label: 'tools.market', aside: true, desk: 'market', icon: StoreIcon },
       {
         ...simulation,
         label: 'tools.prices',
+        aside: true,
         icon: TagIcon,
         to: '/simulation',
         search: tab('prices'),
@@ -276,12 +283,14 @@ export const SUBJECTS: readonly Subject[] = [
         service: 'economie-wallets',
         permission: 'economie.politicsRead',
         label: 'tools.unpaid',
+        aside: true,
         desk: 'unpaid',
         icon: ReceiptTextIcon,
       },
       {
         ...simulation,
         label: 'tools.treasury',
+        aside: true,
         desk: 'treasury',
         icon: PiggyBankIcon,
         to: '/simulation',
@@ -290,6 +299,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.network',
+        aside: true,
         icon: WaypointsIcon,
         to: '/simulation',
         search: tab('network'),
@@ -297,6 +307,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.world',
+        aside: true,
         icon: PickaxeIcon,
         to: '/simulation',
         search: tab('world'),
@@ -304,6 +315,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.engine',
+        aside: true,
         icon: GaugeIcon,
         to: '/simulation',
         search: tab('overview'),
@@ -328,6 +340,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...npc,
         label: 'tools.npcActivity',
+        aside: true,
         icon: ActivityIcon,
         to: '/npcs',
         search: () => ({ tab: 'activity', page: 1 }),
@@ -341,6 +354,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...npc,
         label: 'tools.tokens',
+        aside: true,
         icon: KeyRoundIcon,
         to: '/npcs',
         search: () => ({ tab: 'tokens', page: 1 }),
@@ -372,6 +386,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.sanctions',
+        aside: true,
         desk: 'sanctions',
         icon: BanIcon,
         to: '/moderation',
@@ -395,6 +410,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.moderation',
+        aside: true,
         icon: ShieldIcon,
         to: '/moderation',
         search: tab('overview'),
@@ -402,6 +418,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...persistence,
         label: 'tools.placeNames',
+        aside: true,
         desk: 'placeNames',
         icon: MapPinnedIcon,
         to: '/exploration/names',
@@ -445,10 +462,18 @@ export const SUBJECTS: readonly Subject[] = [
         desk: 'build',
         icon: BlocksIcon,
       },
-      { ...persistence, label: 'tools.build', icon: HammerIcon, to: '/map/$uuid', ofBody: true },
+      {
+        ...persistence,
+        label: 'tools.build',
+        aside: true,
+        icon: HammerIcon,
+        to: '/map/$uuid',
+        ofBody: true,
+      },
       {
         ...persistence,
         label: 'tools.orbit',
+        aside: true,
         icon: OrbitIcon,
         to: '/orbit/$uuid',
         ofBody: true,
@@ -457,6 +482,7 @@ export const SUBJECTS: readonly Subject[] = [
         service: 'persistence',
         permission: 'persistence.write',
         label: 'tools.importObjects',
+        aside: true,
         icon: PackagePlusIcon,
         to: '/import',
         search: (body) => (body ? { parent: body } : {}),

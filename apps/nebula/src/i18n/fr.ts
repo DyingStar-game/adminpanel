@@ -498,6 +498,7 @@ export const fr: typeof en = {
     new: { title: 'Construire : {{name}}', do: 'Remplir sa fiche' },
   },
   subjects: {
+    more: 'Plus',
     tools: '{{subject}} : outils',
     label: 'Ce que l’on regarde',
     territory: 'Territoire',

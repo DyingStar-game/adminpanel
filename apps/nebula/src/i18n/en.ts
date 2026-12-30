@@ -488,6 +488,7 @@ export const en = {
     new: { title: 'Build: {{name}}', do: 'Fill in its card' },
   },
   subjects: {
+    more: 'More',
     tools: '{{subject}}: tools',
     label: 'What to look at',
     territory: 'Territory',

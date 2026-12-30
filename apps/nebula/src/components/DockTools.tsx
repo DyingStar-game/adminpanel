@@ -6,6 +6,7 @@ import { subjectOf } from '~/lib/subjects';
 import { useView } from '~/stores/view';
 import { DockIcon } from './DockIcon';
 import { LayerPicker } from './LayerPicker';
+import { MoreTools } from './MoreTools';
 import { Panel } from './Panel';
 import { ToolLink } from './ToolLink';
 
@@ -15,6 +16,9 @@ export function DockTools({ bodyId }: { bodyId: string }) {
   const access = useAccess();
   const subject = subjectOf(useView((s) => s.subject));
   const tools = subject.tools.filter(access);
+  const aside = tools.filter((t) => t.aside);
+  // One alone is as well in the row.
+  const more = aside.length > 1 ? aside : [];
   const { moment, goBack, desk, openDesk } = useView();
   const layers = (subject.layers ?? []).filter((l) => access(l) && !(moment && l.live));
   const past = subject.past && access(subject);
@@ -37,24 +41,27 @@ export function DockTools({ bodyId }: { bodyId: string }) {
       {(past || layers.length > 0) && tools.length > 0 && (
         <span aria-hidden className="mx-1 h-6 w-px bg-line-strong" />
       )}
-      {tools.map(({ icon, label, ...tool }) => (
-        <DockIcon
-          key={label}
-          icon={icon}
-          label={n(label)}
-          active={!!tool.desk && desk === tool.desk}
-        >
-          {tool.desk ? (
-            <button
-              type="button"
-              aria-pressed={desk === tool.desk}
-              onClick={() => openDesk(desk === tool.desk ? null : (tool.desk ?? null))}
-            />
-          ) : (
-            <ToolLink tool={{ icon, label, ...tool }} bodyId={bodyId} />
-          )}
-        </DockIcon>
-      ))}
+      {tools
+        .filter((tool) => !more.includes(tool))
+        .map(({ icon, label, ...tool }) => (
+          <DockIcon
+            key={label}
+            icon={icon}
+            label={n(label)}
+            active={!!tool.desk && desk === tool.desk}
+          >
+            {tool.desk ? (
+              <button
+                type="button"
+                aria-pressed={desk === tool.desk}
+                onClick={() => openDesk(desk === tool.desk ? null : (tool.desk ?? null))}
+              />
+            ) : (
+              <ToolLink tool={{ icon, label, ...tool }} bodyId={bodyId} />
+            )}
+          </DockIcon>
+        ))}
+      {more.length > 0 && <MoreTools tools={more} bodyId={bodyId} />}
     </Panel>
   );
 }
