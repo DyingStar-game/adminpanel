@@ -214,3 +214,18 @@ that signs and names stay in front. Every new thing drawn follows that look.
   disk (`JOURNAL_DIR`) and a single copy of the panel; without a disk it says it is brief.
 - **Done from the panel only**: what is done in game or in the studio of the NPCs is in their services.
 - `journal.test.ts` refuses a change of the server without words for it.
+
+### Doing everything from the map (2026-12-30)
+
+- **What the panel could do, Nebula does**: trade, the life of a village, laws and zones, money, powers and
+  corporations. It uses the panel's own dialogs, hooks and rules, in panels and sheets over the map. The panel keeps
+  law and object imports, NPC keys, and the full tables.
+- **Placing is one gesture** (`lib/placing.ts`): pick what to move, copy or build, click the ground, turn it, then
+  two clicks. An arrow shows where it would stand and look. The checks and writes are those of the panel's forms
+  (ADR 0009, 0017, 0022).
+- **The height of the ground is guessed** from the closest thing standing on it, since the relief of the game is not
+  known here; the distance to it is said.
+- **What players do beside missions** comes from the simulator as one list of one shape (its ADR 0030).
+- **An announcement** goes to everybody in game, or around a point of the ground. How many would read it is said
+  first. `social` sends it on each player's own channel: the game needs no change, and nothing is kept.
+- **Unpaid taxes** are added up by `economie`, a line for each taxpayer and power.
