@@ -10,6 +10,8 @@ export const fr: Translations = {
     breadcrumb: 'Fil d’Ariane',
     admin: 'Admin',
     adminPanel: 'Admin Panel',
+    nebula: 'Nebula, la carte',
+    nebulaHint: 'L’univers sur une carte, pour agir dessus',
     activeServer: 'Serveur actif',
     soon: 'bientôt',
     collapse: 'Réduire le menu',

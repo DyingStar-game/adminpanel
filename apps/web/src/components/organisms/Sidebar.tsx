@@ -7,6 +7,7 @@ import {
   CompassIcon,
   LayoutDashboardIcon,
   NetworkIcon,
+  OrbitIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   ScaleIcon,
@@ -174,6 +175,18 @@ export function Sidebar({ active, onNavigate, onHome, version }: SidebarProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-2">
+        {/* Nebula is another app of the same server (ADR 0035): a full page. */}
+        <a
+          href="/nebula/"
+          title={t('nav.nebulaHint')}
+          className={cn(
+            'mt-1 mb-3 flex items-center gap-3 rounded-md border border-link/40 bg-link-bg py-2.5 text-sm text-link transition-all duration-150 hover:border-link',
+            collapsed ? 'mx-2 justify-center' : 'mx-3 px-3',
+          )}
+        >
+          <OrbitIcon size={16} strokeWidth={1.5} />
+          <span className={collapsed ? 'sr-only' : 'flex-1'}>{t('nav.nebula')}</span>
+        </a>
         {groups.map((section) => (
           <div key={section.title} className={collapsed ? 'mb-2 border-b pb-2' : 'mb-4'}>
             {!collapsed && (

@@ -8,6 +8,8 @@ export const en = {
     breadcrumb: 'Breadcrumb',
     admin: 'Admin',
     adminPanel: 'Admin Panel',
+    nebula: 'Nebula, the map',
+    nebulaHint: 'The universe as a map to act on',
     activeServer: 'Active server',
     soon: 'soon',
     collapse: 'Collapse the menu',

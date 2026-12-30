@@ -37,7 +37,8 @@ Option 3, on a 2D canvas.
 
 - **`apps/nebula`** is a second app, served by the same BFF under `/nebula/` (`NEBULA_DIR`): same
   session, same API, same rights. It takes the panel's generated `routeTree` and replaces the root
-  component and the home page only. The panel knows nothing of Nebula (lint rule).
+  component and the home page only. The panel's code knows nothing of Nebula (lint rule): its menu only
+  links to it, and Nebula links back.
 - **Six subjects** (territory, economy, NPCs, players, nature, objects), one at a time. Each
   colours the map, lists at most fifty things, the most pressing first, and holds the panel's
   screens of its field (`lib/subjects.ts`). **`parity.test.ts` fails when a panel route is under no
