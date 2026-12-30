@@ -459,6 +459,24 @@ export function createMissionMock(
         offset,
       });
     }),
+    http.get(`${baseUrl}/api/internal/players/:playerId/missions`, ({ request, params }) => {
+      tokens.push(request.headers.get('Authorization'));
+      const query = new URL(request.url).searchParams;
+      const limit = Number(query.get('limit') ?? 20);
+      const offset = Number(query.get('offset') ?? 0);
+      const taken = data.assignments
+        .filter((a) => a.playerId === params.playerId)
+        .sort((a, b) => b.acceptedAt.localeCompare(a.acceptedAt));
+      return HttpResponse.json({
+        missions: taken.slice(offset, offset + limit).map((assignment) => ({
+          assignment,
+          mission: data.missions.find((m) => m.id === assignment.missionId) ?? null,
+        })),
+        total: taken.length,
+        limit,
+        offset,
+      });
+    }),
     http.get(`${baseUrl}/api/internal/missions/:missionId`, ({ request, params }) => {
       tokens.push(request.headers.get('Authorization'));
       const id = String(params.missionId);

@@ -408,6 +408,7 @@ export function createNpcMock(
     return bad ? `unknown service '${bad}' (one of: ${SERVICES.join(', ')})` : null;
   };
 
+  const words = [{ id: 1, phrase: 'crapule', addedBy: 'dev-admin', addedAt: nowIso() }];
   const handlers = [
     // ─── Gateway: who the NPCs are ───────────────────────────────────────────
     http.get(`${admin}/settings`, ({ request }) => {
@@ -511,6 +512,57 @@ export function createNpcMock(
     http.get(`${admin}/events`, ({ request }) => {
       seen(request);
       return eventsOf(new URL(request.url), null);
+    }),
+
+    // ─── Gateway: forbidden words, every intervention ────────────────────────
+    http.get(`${admin}/npcs/:id/names`, ({ request, params }) => {
+      seen(request);
+      return HttpResponse.json({
+        items:
+          params.id === npcIds.camille
+            ? [
+                {
+                  oldName: 'Camille Dubois',
+                  newName: 'Camille Renard',
+                  byWhom: 'dev-admin',
+                  byClient: false,
+                  at: '2026-12-01T10:00:00Z',
+                },
+              ]
+            : [],
+      });
+    }),
+    http.get(`${admin}/moderation/audit`, ({ request }) => {
+      seen(request);
+      const items = [npcIds.camille, npcIds.elise]
+        .flatMap((id) => moderationOf(id).audit.map((a) => ({ ...a, npcId: id })))
+        .sort((a, b) => b.ts.localeCompare(a.ts));
+      return HttpResponse.json({ items, next: items.at(-1)?.id ?? null });
+    }),
+    http.get(`${admin}/speech-blocklist`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: words });
+    }),
+    http.post(`${admin}/speech-blocklist`, async ({ request }) => {
+      seen(request);
+      const phrase = String((await bodyOf(request))?.phrase ?? '').toLowerCase();
+      if (words.some((w) => w.phrase === phrase)) return conflict(`'${phrase}' is already listed`);
+      const entry = { id: words.length + 1, phrase, addedBy: 'dev-admin', addedAt: nowIso() };
+      words.push(entry);
+      return HttpResponse.json({ entry }, { status: 201 });
+    }),
+    http.delete(`${admin}/speech-blocklist/:id`, ({ request, params }) => {
+      seen(request);
+      wrote(request);
+      const at = words.findIndex((w) => String(w.id) === params.id);
+      if (at < 0) return notFound(`entry ${String(params.id)}`);
+      words.splice(at, 1);
+      return noContent();
+    }),
+    http.post(`${admin}/speech-blocklist/test`, async ({ request }) => {
+      seen(request);
+      const text = String((await bodyOf(request))?.text ?? '').toLowerCase();
+      return HttpResponse.json({ blocked: words.some((w) => text.includes(w.phrase)) });
     }),
 
     // ─── Gateway: moderation ─────────────────────────────────────────────────

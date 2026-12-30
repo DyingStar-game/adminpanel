@@ -35,6 +35,7 @@ import { requirePermission, type SessionContext } from '../auth/auth';
 import { ApiError } from '../lib/errors';
 import {
   ErrorCode,
+  MessageSchema,
   REPORT_LEVEL_PERMISSION,
   reportActions,
   type ReportAction,
@@ -87,6 +88,18 @@ export function socialRoutes(social: SocialClient) {
       )
       .get('/reports', validate('query', fromQuery(zListReportsQuery)), async (c) =>
         c.json(await social.reports(token(c.var.session), c.req.valid('query'))),
+      )
+      // Said live to a player in game; nothing of it is kept but the journal's line.
+      .post(
+        '/players/:playerId/message',
+        requirePermission('social.notify'),
+        validate('param', zGetPlayerRecordPath),
+        validate('json', MessageSchema),
+        async (c) => {
+          const { message } = c.req.valid('json');
+          const told = { type: 'staff.message', title: 'DyingStar', body: message };
+          return c.json(await social.notifyPlayer(c.req.valid('param').playerId, told));
+        },
       )
       .get('/report-cases', async (c) => c.json(await readCases(social, token(c.var.session))))
       // One after the other: they change the same player's reputation.

@@ -266,3 +266,14 @@ export function simulationLegOf(
   }
   return undefined;
 }
+
+/** `GET /api/internal/players/:playerId/missions`: what a player took, the newest first. */
+export const zPlayerMissions = z.object({
+  missions: z.array(
+    z.object({ assignment: zMissionAssignment, mission: zMissionAsServed.nullable() }),
+  ),
+  total: z.int(),
+  limit: z.int(),
+  offset: z.int(),
+});
+export type PlayerMissions = z.infer<typeof zPlayerMissions>;

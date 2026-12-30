@@ -173,3 +173,6 @@ export const BodyMapResponseSchema = z.object({
   omitted: z.array(z.string()),
 });
 export type BodyMapResponse = z.infer<typeof BodyMapResponseSchema>;
+
+/** A word of the staff to a player in game, `social`'s limit. */
+export const MessageSchema = z.object({ message: z.string().trim().min(1).max(500) });

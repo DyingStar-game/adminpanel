@@ -15,6 +15,10 @@ import { fromQuery, validate } from '../lib/validate';
 import { missionCataloguePage } from '../services/missionCatalogue';
 
 const IdParams = z.object({ id: z.uuid() });
+const PlayerMissionsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+  offset: z.coerce.number().int().min(0).default(0),
+});
 
 /** A POI as `mission`'s objective kinds take it in their `params` (`{ kind: 'poi', poiId }`). */
 const PoiRef = z.object({ kind: z.literal('poi'), poiId: z.uuid() });
@@ -62,6 +66,12 @@ export function missionRoutes(mission: MissionClient, inventory?: InventoryClien
         });
         return c.json<MissionPage>(places ? { ...detail, places } : detail);
       })
+      .get(
+        '/players/:id/missions',
+        validate('param', IdParams),
+        validate('query', PlayerMissionsQuery),
+        async (c) => c.json(await mission.ofPlayer(c.req.valid('param').id, c.req.valid('query'))),
+      )
       // A simulation mission would be published again: it is cancelled through its order
       // (`POST /api/simulation/orders/:id/cancel`), never here (ADR 0028).
       .post(

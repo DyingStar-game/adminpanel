@@ -7,7 +7,8 @@ export function ago(iso: string, locale: string, now = Date.now()): string {
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
   if (seconds < 60) return format.format(-Math.max(0, seconds), 'second');
   if (seconds < 3600) return format.format(-Math.round(seconds / 60), 'minute');
-  return format.format(-Math.round(seconds / 3600), 'hour');
+  if (seconds < 48 * 3600) return format.format(-Math.round(seconds / 3600), 'hour');
+  return format.format(-Math.round(seconds / 86_400), 'day');
 }
 
 const KNOWN_STATUS = ['walking', 'idle', 'going_to_work', 'going_home', 'working'] as const;

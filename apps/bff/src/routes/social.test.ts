@@ -493,6 +493,25 @@ describe('social moderation routes (ADR 0024)', () => {
       expect(social.writes).toHaveLength(0);
     });
 
+    it('says something to a player, and keeps the words in the journal', async () => {
+      const { request, social } = buildApp();
+      const say = (message: string) =>
+        request(`/api/social/players/${socialIds.griefer}/message`, {
+          method: 'POST',
+          ...json({ message }),
+        });
+      expect(await (await say('Calm down.')).json()).toHaveProperty('delivered');
+      expect(social.writes.at(-1)?.body).toEqual({
+        type: 'staff.message',
+        title: 'DyingStar',
+        body: 'Calm down.',
+      });
+      expect((await say('')).status).toBe(400);
+      expect(await (await request('/api/journal')).json()).toMatchObject({
+        entries: [{ status: 400 }, { reason: 'Calm down.', target: socialIds.griefer }],
+      });
+    });
+
     it('gathers the open reports by person, and acts on several, each on its own', async () => {
       const { request, social } = buildApp();
       expect(await (await request('/api/social/report-cases')).json()).toMatchObject({

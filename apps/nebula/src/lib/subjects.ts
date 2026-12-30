@@ -5,6 +5,7 @@ import {
   Building2Icon,
   ClipboardListIcon,
   CoinsIcon,
+  EarIcon,
   ContactIcon,
   FilePlusIcon,
   FileUpIcon,
@@ -72,15 +73,17 @@ export interface Tool extends Access {
   /** Search of the route; `body` stands for the body on screen. */
   search?: (body: string | undefined) => Record<string, unknown>;
   /** Handled over the map; the screen then only has what is over. */
-  desk?: DeskId;
+  desk?: OverlayId;
   /** The route is the body's own (`/map/$uuid`). */
   ofBody?: boolean;
 }
 
 /** What waits for someone and is handled over the map. */
-export type DeskId = 'reports' | 'placeNames' | 'sanctions';
+const DESK_IDS = ['reports', 'placeNames', 'sanctions'] as const;
+export type DeskId = (typeof DESK_IDS)[number];
 /** What takes the place of the subject's list, whatever the subject. */
-export type OverlayId = DeskId | 'journal';
+export type OverlayId = DeskId | 'journal' | 'npcWatch';
+export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
 
@@ -288,6 +291,14 @@ export const SUBJECTS: readonly Subject[] = [
       },
       {
         ...npc,
+        label: 'tools.watch',
+        desk: 'npcWatch',
+        icon: EarIcon,
+        to: '/npcs',
+        search: () => ({ tab: 'activity', page: 1 }),
+      },
+      {
+        ...npc,
         label: 'tools.tokens',
         icon: KeyRoundIcon,
         to: '/npcs',
@@ -393,7 +404,7 @@ export const SUBJECTS: readonly Subject[] = [
 
 /** The desks, whatever the subject they are under. */
 export const DESKS = SUBJECTS.flatMap((s) =>
-  s.tools.flatMap((tool) => (tool.desk ? [{ ...tool, desk: tool.desk }] : [])),
+  s.tools.flatMap((tool) => (tool.desk && isDesk(tool.desk) ? [{ ...tool, desk: tool.desk }] : [])),
 );
 
 export const subjectOf = (id: SubjectId): Subject =>

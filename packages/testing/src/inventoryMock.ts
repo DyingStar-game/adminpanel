@@ -1,5 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import { zUpdatePoi, type Poi, type PoiView } from '@dyingstar-admin/contracts/inventory';
+import {
+  zUpdatePoi,
+  type HolderGoods,
+  type Poi,
+  type PoiView,
+} from '@dyingstar-admin/contracts/inventory';
 
 /** Base URL used by tests for the mocked `inventory` service (ADR 0026). */
 export const INVENTORY_URL = 'http://inventory.test';
@@ -113,6 +118,8 @@ export const createDiscovererPoi = (): Poi =>
 export interface InventoryMock {
   handlers: ReturnType<typeof http.get>[];
   pois: Poi[];
+  /** What each holder owns, by its id; nothing for the others. */
+  goods: Record<string, HolderGoods>;
   /** Writes received (POI edits), newest last: `METHOD path` and body. */
   writes: { call: string; body: unknown }[];
   /** Authorization headers received, newest last. */
@@ -136,9 +143,16 @@ export function createInventoryMock(
   pois: Poi[] = [...createPois(), createDiscovererPoi()],
   baseUrl: string = INVENTORY_URL,
 ): InventoryMock {
+  const goods: Record<string, HolderGoods> = {};
   const tokens: (string | null)[] = [];
   const writes: { call: string; body: unknown }[] = [];
   const handlers = [
+    http.get(`${baseUrl}/api/internal/holders/:type/:id`, ({ request, params }) => {
+      tokens.push(request.headers.get('authorization'));
+      const id = String(params.id);
+      if (!UUID.test(id)) return invalid('Invalid holderId');
+      return HttpResponse.json(goods[id] ?? { stacks: [], instances: [], instancesTotal: 0 });
+    }),
     http.get(`${baseUrl}/api/internal/pois/:poiId`, ({ request, params }) => {
       tokens.push(request.headers.get('authorization'));
       const id = String(params.poiId);
@@ -168,5 +182,5 @@ export function createInventoryMock(
       return HttpResponse.json<Poi>(found);
     }),
   ];
-  return { handlers, pois, tokens, writes };
+  return { handlers, pois, goods, tokens, writes };
 }

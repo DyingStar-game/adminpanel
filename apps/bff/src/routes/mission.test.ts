@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { INVENTORY_URL, MISSION_URL, missionIds, poiIds } from '@dyingstar-admin/testing';
+import {
+  INVENTORY_URL,
+  MISSION_URL,
+  missionIds,
+  poiIds,
+  socialIds,
+} from '@dyingstar-admin/testing';
 import { createInventoryClient } from '../clients/inventory';
 import { createMissionClient } from '../clients/mission';
 import { objectivePoiIds } from './mission';
@@ -19,6 +25,16 @@ describe('mission routes (ADR 0024 step O, reading)', () => {
     const panel = (await (await request('/api/panel')).json()) as { services: string[] };
     expect(panel.services).not.toContain('mission');
     expect((await request('/api/mission/missions')).status).toBe(404);
+  });
+
+  it('reads what a player took', async () => {
+    const { request } = buildApp();
+    const of = (query: string) =>
+      request(`/api/mission/players/${socialIds.reporter}/missions${query}`);
+    const all = (await (await of('')).json()) as { missions: { mission: unknown }[] };
+    expect(all).toMatchObject({ total: 2, limit: 10 });
+    expect(all.missions.every((m) => m.mission !== null)).toBe(true);
+    expect((await of('?limit=500')).status).toBe(400);
   });
 
   it('reads the catalogue as svc-admin', async () => {

@@ -18,6 +18,7 @@ import { useBodies, useSimulatedBody, useWorld } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
 import { sunDirection } from '~/lib/bodies';
 import type { Mark } from '~/lib/marks';
+import { isDesk } from '~/lib/subjects';
 import { toHash, useView } from '~/stores/view';
 import { CaseSheet } from './desk/CaseSheet';
 import { DeskPanel } from './desk/DeskPanel';
@@ -26,10 +27,12 @@ import { EnginePill } from './EnginePill';
 import { EventsPanel } from './EventsPanel';
 import { JournalPanel } from './JournalPanel';
 import { LifeLegend } from './LifeLegend';
+import { NpcWatchPanel } from './NpcWatchPanel';
 import { ScreenDrawer } from './ScreenDrawer';
 import { SendNpc } from './SendNpc';
 import { SubjectDock } from './SubjectDock';
 import { SubjectPanel } from './SubjectPanel';
+import { PersonSheet } from './sheets/PersonSheet';
 import { ThingSheet } from './sheets/ThingSheet';
 import { TopBar } from './TopBar';
 import { UniverseCanvas } from './UniverseCanvas';
@@ -136,8 +139,10 @@ export function NebulaShell() {
             )}
           </>
         )}
+        {!body && selection && <PersonSheet selection={selection} world={world} />}
         {desk === 'journal' && <JournalPanel />}
-        {desk && desk !== 'journal' && <DeskPanel desk={desk} bodies={bodies} />}
+        {desk === 'npcWatch' && <NpcWatchPanel world={world} />}
+        {isDesk(desk) && <DeskPanel desk={desk} bodies={bodies} />}
         {selection?.kind === 'report' && <CaseSheet id={selection.id} world={world} />}
         {selection?.kind === 'placeName' && <PlaceNameSheet id={selection.id} bodies={bodies} />}
         <EnginePill />

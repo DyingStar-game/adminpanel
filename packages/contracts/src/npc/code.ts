@@ -141,3 +141,10 @@ export const zPanelGatewayTokenPatch = zPatchGatewayTokenBody
   .strict()
   .refine((p) => Object.keys(p).length > 0, { message: 'At least one field is required' });
 export type PanelGatewayTokenPatch = z.infer<typeof zPanelGatewayTokenPatch>;
+
+/** Longest phrase the panel sends to the list of forbidden words (the gateway takes 8 words). */
+export const MAX_PHRASE = 200;
+/** `POST /speech-blocklist`: a word or a phrase no NPC may say (`src/admin/speech.rs`). */
+export const zPanelPhrase = z.object({ phrase: z.string().trim().min(1).max(MAX_PHRASE) }).strict();
+/** `POST /speech-blocklist/test`: would an NPC be refused this text? */
+export const zPanelSpeechTest = z.object({ text: z.string().trim().min(1).max(1000) }).strict();

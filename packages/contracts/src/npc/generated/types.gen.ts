@@ -104,6 +104,12 @@ export type RemoteView = {
   reports?: Array<{
     [key: string]: unknown;
   }>;
+  /**
+   * What the gateway refused of its acts since it connected, by reason (`too many acts`, `busy`…)
+   */
+  refused?: {
+    [key: string]: number;
+  };
 };
 
 export type ModerationAudit = {
@@ -134,6 +140,24 @@ export type ServiceGrants = {
   [key: string]: 'read' | 'write';
 };
 
+export type NpcReport = {
+  id: number;
+  npcId: Uuid;
+  reporter: Uuid;
+  reason: 'speech' | 'behaviour' | 'other';
+  note: string;
+  createdAt: Timestamp;
+  handledBy?: string | null;
+  handledAt?: string | null;
+};
+
+export type SpeechEntry = {
+  id: number;
+  phrase: string;
+  addedBy?: string | null;
+  addedAt: string;
+};
+
 export type GatewayToken = {
   id: Uuid;
   label: string;
@@ -150,6 +174,14 @@ export type GatewayToken = {
    */
   provisioned: boolean;
   services: ServiceGrants;
+  /**
+   * Writes to the game's services per hour (0: no limit); null: the service's default
+   */
+  writesPerHour?: number | null;
+  /**
+   * Sentences per minute for each NPC (1 to 600); null: the gateway's default (60)
+   */
+  sayPerMinute?: number | null;
   createdBy: string | null;
   createdAt: Timestamp;
 };
@@ -157,6 +189,18 @@ export type GatewayToken = {
 export type GatewayTokenListed = GatewayToken & {
   npcs: Array<Uuid>;
   connected: number;
+  /**
+   * NPCs its client declared (against maxNpcs)
+   */
+  declared?: number;
+  /**
+   * Epoch seconds, the latest word from any connected NPC of this client
+   */
+  lastSeen?: number | null;
+  /**
+   * Times a channel of this client dropped within the hour
+   */
+  dropsLastHour?: number;
 };
 
 export type GatewayTokenCreate = {
@@ -170,6 +214,14 @@ export type GatewayTokenPatch = {
   maxNpcs?: number;
   vehicles?: boolean;
   services?: ServiceGrants;
+  /**
+   * null: back to the default
+   */
+  writesPerHour?: number | null;
+  /**
+   * null: back to the default
+   */
+  sayPerMinute?: number | null;
 };
 
 export type Error = {
@@ -685,6 +737,39 @@ export type GetNpcEventsResponses = {
 
 export type GetNpcEventsResponse = GetNpcEventsResponses[keyof GetNpcEventsResponses];
 
+export type NpcNamesData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/npcs/{id}/names';
+};
+
+export type NpcNamesErrors = {
+  /**
+   * No such NPC
+   */
+  404: unknown;
+};
+
+export type NpcNamesResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<{
+      oldName: string;
+      newName: string;
+      byWhom: string;
+      byClient: boolean;
+      at: string;
+    }>;
+  };
+};
+
+export type NpcNamesResponse = NpcNamesResponses[keyof NpcNamesResponses];
+
 export type ListEventsData = {
   body?: never;
   path?: never;
@@ -1186,6 +1271,212 @@ export type ListRemoteNpcsResponses = {
 };
 
 export type ListRemoteNpcsResponse = ListRemoteNpcsResponses[keyof ListRemoteNpcsResponses];
+
+export type ReportNpcData = {
+  body: {
+    reason: 'speech' | 'behaviour' | 'other';
+    note?: string;
+  };
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/npcs/{id}/report';
+};
+
+export type ReportNpcErrors = {
+  /**
+   * Already reported
+   */
+  409: unknown;
+};
+
+export type ReportNpcResponses = {
+  /**
+   * Filed
+   */
+  201: {
+    id: number;
+  };
+};
+
+export type ReportNpcResponse = ReportNpcResponses[keyof ReportNpcResponses];
+
+export type ListReportsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Only those nobody handled
+     */
+    open?: boolean;
+    npc?: Uuid;
+    limit?: number;
+  };
+  url: '/api/admin/reports';
+};
+
+export type ListReportsResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<NpcReport>;
+  };
+};
+
+export type ListReportsResponse = ListReportsResponses[keyof ListReportsResponses];
+
+export type HandleReportData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: '/api/admin/reports/{id}/handle';
+};
+
+export type HandleReportErrors = {
+  /**
+   * No such open report
+   */
+  404: unknown;
+};
+
+export type HandleReportResponses = {
+  /**
+   * Handled
+   */
+  204: void;
+};
+
+export type HandleReportResponse = HandleReportResponses[keyof HandleReportResponses];
+
+export type ListSpeechBlocklistData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/speech-blocklist';
+};
+
+export type ListSpeechBlocklistResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<SpeechEntry>;
+  };
+};
+
+export type ListSpeechBlocklistResponse =
+  ListSpeechBlocklistResponses[keyof ListSpeechBlocklistResponses];
+
+export type AddSpeechBlocklistEntryData = {
+  body: {
+    phrase: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/speech-blocklist';
+};
+
+export type AddSpeechBlocklistEntryErrors = {
+  /**
+   * Already listed
+   */
+  409: unknown;
+};
+
+export type AddSpeechBlocklistEntryResponses = {
+  /**
+   * Created, in force at once
+   */
+  201: {
+    entry: SpeechEntry;
+  };
+};
+
+export type AddSpeechBlocklistEntryResponse =
+  AddSpeechBlocklistEntryResponses[keyof AddSpeechBlocklistEntryResponses];
+
+export type TestSpeechBlocklistData = {
+  body: {
+    text: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/admin/speech-blocklist/test';
+};
+
+export type TestSpeechBlocklistResponses = {
+  /**
+   * OK
+   */
+  200: {
+    blocked: boolean;
+  };
+};
+
+export type TestSpeechBlocklistResponse =
+  TestSpeechBlocklistResponses[keyof TestSpeechBlocklistResponses];
+
+export type RemoveSpeechBlocklistEntryData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: '/api/admin/speech-blocklist/{id}';
+};
+
+export type RemoveSpeechBlocklistEntryErrors = {
+  /**
+   * No such entry
+   */
+  404: unknown;
+};
+
+export type RemoveSpeechBlocklistEntryResponses = {
+  /**
+   * Removed
+   */
+  204: void;
+};
+
+export type RemoveSpeechBlocklistEntryResponse =
+  RemoveSpeechBlocklistEntryResponses[keyof RemoveSpeechBlocklistEntryResponses];
+
+export type ListModerationAuditData = {
+  body?: never;
+  path?: never;
+  query?: {
+    kind?: string;
+    npc?: Uuid;
+    /**
+     * The `next` of the previous page
+     */
+    before?: number;
+    limit?: number;
+  };
+  url: '/api/admin/moderation/audit';
+};
+
+export type ListModerationAuditResponses = {
+  /**
+   * OK
+   */
+  200: {
+    items: Array<
+      ModerationAudit & {
+        npcId: Uuid;
+      }
+    >;
+    next: number | null;
+  };
+};
+
+export type ListModerationAuditResponse =
+  ListModerationAuditResponses[keyof ListModerationAuditResponses];
 
 export type GiveDialogueToManyData = {
   body: {

@@ -1,48 +1,124 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { SanctionDialog } from '@/components/organisms/SanctionDialog';
 import { Button } from '@/components/ui/button';
+import { usePlayerProfile, usePlayerRecord } from '@/hooks/useModeration';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
-import type { Mark } from '~/lib/marks';
+import { Belongings } from './Belongings';
+import { MessagePlayer } from './MessagePlayer';
+import { PersonMissions } from './PersonMissions';
+import { PlayerStory } from './PlayerStory';
 import { Sheet } from './Sheet';
 
-/** A player: where the game last saw them, their record, a sanction. */
-export function PlayerSheet({ mark, where }: { mark: Mark; where: string }) {
+interface PlayerSheetProps {
+  id: string;
+  /** As the map knows them. */
+  name: string | null;
+  /** Null for a player the game has not placed. */
+  where: string | null;
+}
+
+/** A player: where the game last saw them, and, for who moderates, their whole story. */
+export function PlayerSheet({ id, name, where }: PlayerSheetProps) {
   const { n } = useNebulaText();
   const social = useAccess()({ service: 'social', permission: 'social.moderate' });
-  const [sanctioning, setSanctioning] = useState(false);
-  const name = mark.name ?? n('kinds.player');
+  if (social) return <KnownPlayer id={id} name={name} where={where} />;
+  return (
+    <Sheet
+      kind={n('kinds.player')}
+      title={name ?? n('kinds.player')}
+      sentence={n('player.sentence')}
+      footer={where}
+    />
+  );
+}
+
+const TABS = ['story', 'missions', 'goods'] as const;
+type Tab = (typeof TABS)[number];
+
+function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
+  const { n } = useNebulaText();
+  const { t } = useTranslation();
+  const access = useAccess();
+  const [doing, setDoing] = useState<'sanction' | 'message' | null>(null);
+  const [tab, setTab] = useState<Tab>('story');
+  const { data: record, isError } = usePlayerRecord(id);
+  const { data: profile } = usePlayerProfile(id);
+  const name = record?.displayName ?? known ?? n('kinds.player');
+  const here = !!profile && profile.status !== 'offline';
+  const may: Record<Tab, boolean> = {
+    story: true,
+    missions: access({ service: 'mission', permission: 'mission.read' }),
+    goods: access({ service: 'inventory', permission: 'inventory.read' }),
+  };
+  const tabs = TABS.filter((id) => may[id]);
   return (
     <>
       <Sheet
         kind={n('kinds.player')}
         title={name}
-        sentence={n('player.sentence')}
-        footer={where}
+        sentence={profile ? t(`moderation.player.status.${profile.status}`) : n('player.sentence')}
+        figures={
+          record
+            ? [
+                { value: record.reputation, label: t('moderation.player.reputation') },
+                {
+                  value: t('moderation.player.hours', {
+                    count: Math.round(record.playtimeSeconds / 3600),
+                  }),
+                  label: t('moderation.player.playtime'),
+                },
+              ]
+            : []
+        }
+        footer={where ?? n('player.nowhere')}
         actions={
           <>
-            {social && (
-              <Button size="sm" asChild>
-                <Link to="/players/$playerId" params={{ playerId: mark.id }}>
-                  {n('player.page')}
-                </Link>
+            {here && access({ service: 'social-management', permission: 'social.notify' }) && (
+              <Button size="sm" onClick={() => setDoing('message')}>
+                {n('player.write')}
               </Button>
             )}
-            {social && (
-              <Button size="sm" variant="outline" onClick={() => setSanctioning(true)}>
-                {n('player.sanction')}
-              </Button>
-            )}
+            <Button size="sm" variant="outline" onClick={() => setDoing('sanction')}>
+              {n('player.sanction')}
+            </Button>
+            <Button size="sm" variant="ghost" asChild>
+              <Link to="/players/$playerId" params={{ playerId: id }}>
+                {n('player.page')}
+              </Link>
+            </Button>
           </>
         }
-      />
-      {sanctioning && (
-        <SanctionDialog
-          playerId={mark.id}
-          playerName={name}
-          onClose={() => setSanctioning(false)}
-        />
+      >
+        {doing === 'message' && <MessagePlayer id={id} name={name} onDone={() => setDoing(null)} />}
+        {tabs.length > 1 && (
+          <div role="group" aria-label={n('person.about', { name })} className="flex gap-1">
+            {tabs.map((id) => (
+              <Button
+                key={id}
+                size="sm"
+                variant={id === tab ? 'secondary' : 'ghost'}
+                aria-pressed={id === tab}
+                onClick={() => setTab(id)}
+              >
+                {n(`person.tabs.${id}`)}
+              </Button>
+            ))}
+          </div>
+        )}
+        {tab === 'story' &&
+          (isError ? (
+            <p className="text-sm text-fg-2">{n('desk.noPast')}</p>
+          ) : (
+            record && <PlayerStory record={record} />
+          ))}
+        {tab === 'missions' && <PersonMissions id={id} />}
+        {tab === 'goods' && <Belongings type="player" id={id} />}
+      </Sheet>
+      {doing === 'sanction' && (
+        <SanctionDialog playerId={id} playerName={name} onClose={() => setDoing(null)} />
       )}
     </>
   );

@@ -80,7 +80,7 @@ async function journalLine(c: Context) {
     action: actionOf(c.req.method, route.path),
     target: (names.length > 0 ? parts[at] : text(...TARGETS)) ?? null,
     name: text('name', 'title')?.slice(0, REASON_MAX) ?? null,
-    reason: text('reason', 'note')?.slice(0, REASON_MAX) ?? null,
+    reason: text('reason', 'note', 'message', 'phrase')?.slice(0, REASON_MAX) ?? null,
     status: c.res.status,
   };
 }

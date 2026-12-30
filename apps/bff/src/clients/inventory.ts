@@ -1,5 +1,11 @@
 import { LRUCache } from 'lru-cache';
-import { type Poi, type UpdatePoi, zPoi } from '@dyingstar-admin/contracts/inventory';
+import {
+  type HolderType,
+  type Poi,
+  type UpdatePoi,
+  zHolderGoods,
+  zPoi,
+} from '@dyingstar-admin/contracts/inventory';
 import type { ServiceTokenSource } from '../auth/serviceToken';
 import { ApiError } from '../lib/errors';
 import { createUpstream } from './upstream';
@@ -53,6 +59,11 @@ export function createInventoryClient({
     /** Each POI by id, `null` for an unknown one; throws when `inventory` does not answer. */
     places: async (ids: string[]) =>
       Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await poi(id)] as const))),
+    /** What someone or something owns: its stacks, the first of its unique goods (ADR 0030). */
+    goodsOf: (type: HolderType, id: string) =>
+      internal('GET', `/holders/${type}/${encodeURIComponent(id)}`, zHolderGoods, {
+        query: { limit: 50, offset: 0 },
+      }),
     /** Edits a POI (its name, metadata…); `inventory` answers 404 for an unknown one. */
     updatePoi: async (id: string, body: UpdatePoi): Promise<Poi> => {
       const updated = await internal('PATCH', `/pois/${encodeURIComponent(id)}`, zPoi, { body });

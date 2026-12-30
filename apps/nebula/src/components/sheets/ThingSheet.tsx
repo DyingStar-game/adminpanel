@@ -10,6 +10,7 @@ import { useView } from '~/stores/view';
 import { ChainSheet } from './ChainSheet';
 import { NpcSheet } from './NpcSheet';
 import { ObjectSheet } from './ObjectSheet';
+import { PersonSheet } from './PersonSheet';
 import { PlayerSheet } from './PlayerSheet';
 import { PowerSheet } from './PowerSheet';
 import { RouteSheet } from './RouteSheet';
@@ -42,7 +43,8 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
   if (selection.kind === 'resource') {
     return <ChainSheet key={selection.id} id={selection.id} world={world} />;
   }
-  if (!mark) return null;
+  // People are known off the map too.
+  if (!mark) return <PersonSheet selection={selection} world={world} />;
   return <Of mark={mark} where={whereIs(mark)} body={body} world={world} eventful={eventful} />;
 
   function whereIs(of: Mark): string {
@@ -97,7 +99,8 @@ function Of({
       />
     );
   if (mark.kind === 'npc')
-    return <NpcSheet key={mark.id} mark={mark} where={where} world={world} />;
-  if (mark.kind === 'player') return <PlayerSheet key={mark.id} mark={mark} where={where} />;
+    return <NpcSheet key={mark.id} id={mark.id} mark={mark} where={where} world={world} />;
+  if (mark.kind === 'player')
+    return <PlayerSheet key={mark.id} id={mark.id} name={mark.name} where={where} />;
   return <ObjectSheet key={mark.id} mark={mark} where={where} body={body} />;
 }

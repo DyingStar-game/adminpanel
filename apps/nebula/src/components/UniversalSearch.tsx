@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SearchIcon } from 'lucide-react';
 import { useNavigate, type NavigateOptions } from '@tanstack/react-router';
 import { useItemSearch } from '@/hooks/useItemSearch';
+import { usePeople } from '~/hooks/usePeople';
 import { useResources } from '~/hooks/useResources';
 import { cn } from '@/lib/cn';
 import { useAccess } from '~/hooks/useAccess';
@@ -22,7 +23,7 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const { bodyId, goTo, follow, enterBody } = useView();
+  const { bodyId, goTo, follow, enterBody, openDesk } = useView();
 
   const resources = useResources(
     access({ service: 'universesimulator', permission: 'simulation.view' }),
@@ -69,10 +70,21 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
   // Beyond the map: every object the game saves, when nothing here answers.
   const reads = access({ service: 'persistence', permission: 'persistence.read' });
   const elsewhere = useItemSearch(reads && query.trim().length > 2 && here.length < 4 ? query : '');
+  const moderates = access({ service: 'social', permission: 'social.moderate' });
+  const people = usePeople(moderates ? query.trim() : '').data?.items ?? [];
   const results: Finding[] = [
     ...here,
+    ...people
+      .filter((p) => !here.some((h) => h.id === p.playerId))
+      .map((p) => ({
+        id: p.playerId,
+        group: 'people' as const,
+        label: p.displayName,
+        hint: n(`kinds.${p.entityType}`),
+        person: p.entityType,
+      })),
     ...elsewhere.results
-      .filter((r) => !here.some((h) => h.id === r.uuid))
+      .filter((r) => ![...here.map((h) => h.id), ...people.map((p) => p.playerId)].includes(r.uuid))
       .map((r) => ({
         id: r.uuid,
         group: 'more' as const,
@@ -107,6 +119,12 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
     } else if (finding.mark) {
       const { kind, id } = finding.mark;
       goTo({ kind, id }, SUBJECTS.find((s) => s.marks[0] === kind)?.id);
+      void navigate({ to: '/' });
+    } else if (finding.person) {
+      goTo({ kind: finding.person, id: finding.id });
+      void navigate({ to: '/' });
+    } else if (finding.tool?.desk) {
+      openDesk(finding.tool.desk);
       void navigate({ to: '/' });
     } else if (finding.tool) {
       const { to, ofBody, search } = finding.tool;

@@ -4,6 +4,7 @@ import {
   zGetNpcEventsQuery,
   zGetRemoteMemoriesQuery,
   zListEventsQuery,
+  zListModerationAuditQuery,
   zPanelBulkDelete,
   zPanelDialogue,
   zPanelForget,
@@ -12,10 +13,12 @@ import {
   zPanelListNpcsQuery,
   zPanelMove,
   zPanelNpcPatch,
+  zPanelPhrase,
   zPanelQuiet,
   zPanelReason,
   zPanelSanction,
   zPanelSettings,
+  zPanelSpeechTest,
 } from '@dyingstar-admin/contracts/npc';
 import { requirePermission, type SessionContext } from '../auth/auth';
 import type { NpcClient } from '../clients/npc';
@@ -23,6 +26,7 @@ import { fromQuery, jsonSafe, validate } from '../lib/validate';
 
 const NpcPath = z.object({ id: z.uuid() });
 const TokenPath = z.object({ id: z.uuid() });
+const WordPath = z.object({ id: z.string().regex(/^\d{1,19}$/) });
 const DialogueToMany = z
   .object({
     yaml: z.string().trim().min(1).max(200_000),
@@ -181,6 +185,25 @@ export function npcRoutes(npc: NpcClient) {
       )
       .post('/remote-npcs/dialogue', moderate, validate('json', DialogueToMany), async (c) =>
         json(c, await npc.dialogueToMany(token(c), c.req.valid('json'))),
+      )
+
+      // ─── The gateway: what they may not say, and everything done to them ─────
+      .get('/npcs/:id/names', validate('param', NpcPath), async (c) =>
+        json(c, await npc.names(token(c), c.req.valid('param').id)),
+      )
+      .get('/interventions', validate('query', fromQuery(zListModerationAuditQuery)), async (c) =>
+        json(c, await npc.interventions(token(c), c.req.valid('query'))),
+      )
+      .get('/speech-blocklist', async (c) => json(c, await npc.forbiddenWords(token(c))))
+      .post('/speech-blocklist', manage, validate('json', zPanelPhrase), async (c) =>
+        json(c, await npc.forbid(token(c), c.req.valid('json')), 201),
+      )
+      .delete('/speech-blocklist/:id', manage, validate('param', WordPath), async (c) => {
+        await npc.allow(token(c), c.req.valid('param').id);
+        return c.body(null, 204);
+      })
+      .post('/speech-blocklist/test', validate('json', zPanelSpeechTest), async (c) =>
+        json(c, await npc.testSpeech(token(c), c.req.valid('json'))),
       )
 
       // ─── The gateway: the NPC clients' keys ──────────────────────────────────

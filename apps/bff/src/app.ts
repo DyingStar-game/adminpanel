@@ -30,6 +30,7 @@ import { auditWrites, type AuditEntry } from './lib/audit';
 import { economieRoutes } from './routes/economie';
 import { explorationRoutes } from './routes/exploration';
 import { journalRoutes } from './routes/journal';
+import { inventoryRoutes } from './routes/inventory';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
 import { lawRoutes } from './routes/law';
@@ -265,6 +266,10 @@ export function createApp({
     // The user's token on its Admin API (ADR 0034).
     api.use('/law/*', auditWrites('law', audit, journal), requirePermission('law.write'));
     api.route('/law', lawRoutes(law));
+  }
+  if (inventory?.readsPois) {
+    api.use('/inventory/*', requirePermission('inventory.read'));
+    api.route('/inventory', inventoryRoutes(inventory));
   }
   if (mission?.readsCatalogue) {
     api.use('/mission/*', auditWrites('mission', audit, journal));

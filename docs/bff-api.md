@@ -115,6 +115,7 @@ management calls its Interne API **as `svc-admin`**, listed as `social-managemen
 | PATCH | `/api/social/reports/:id` | the report's level¹ | `{ status, note? }`: claim (`reviewing`) first, then `resolved` or `dismissed`; 409 otherwise |
 | POST | `/api/social/reports/:id/escalate` | the report's level¹ | One level up, back to `open` |
 | GET | `/api/social/report-cases` | same as reports | Open and claimed reports by who they are about: 50 cases at most, read in at most 10 pages; `complete: false` when some are left out |
+| POST | `/api/social/players/:playerId/message` | `social.notify` | `{ message }` (≤ 500) shown on the screen of a player in game → `{ delivered }`; not kept for later when they are away. The words are in the journal |
 | POST | `/api/social/reports/actions` | each report's level¹ | `{ ids (≤ 50), action, note? }`: `reviewing`, `resolved`, `dismissed` or `escalate`, one report after the other; `{ done, failed }` |
 | GET | `/api/social/sanctions` | `social.moderate` | Sanctions |
 | POST | `/api/social/players/:playerId/sanctions` | `social.moderate`; `social.sanctionSevere` for a suspension or ban | Warn, mute, suspend, ban |
@@ -253,6 +254,9 @@ their status (403, 404, 409 — not in game —; a 400 of its own comes back as
 | POST | `/api/npc/npcs/:id/reset-credentials` | `npc.manage` | gateway | 204; a new random Keycloak password |
 | GET | `/api/npc/npcs/:id/events?kind&before&limit` · `/api/npc/events?…` | `npc.view` | gateway | Key events, newest first |
 | GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
+| GET | `/api/npc/npcs/:id/names` · `/api/npc/interventions?npc&kind&before&limit` | `npc.view` | gateway | The names it had; every intervention on every NPC, the newest first |
+| GET, POST | `/api/npc/speech-blocklist` · `/speech-blocklist/test` | `npc.view`; adding: `npc.manage` | gateway | The words and phrases (≤ 8 words) no NPC may say; would a text be refused? Adding `{ phrase }` is in force at once, 409 when listed |
+| DELETE | `/api/npc/speech-blocklist/:id` | `npc.manage` | gateway | Allows it again → 204 |
 | POST · DELETE | `/api/npc/npcs/:id/quiet` | `npc.moderate` | gateway | `{ durationS?, reason? }` (a moderator: 3600 s at most); DELETE lifts it |
 | POST | `/api/npc/npcs/:id/move` · `/stop` | `npc.moderate` | gateway | `{ kind go_home·go_to_place·go_to_position, place_id?, position?, frame?, hold_s?, reason? }`; 409 when not in game |
 | POST · DELETE | `/api/npc/npcs/:id/kick` · `/quarantine` · `/ban` | `npc.moderate` | gateway | `{ reason }` required; DELETE lifts quarantine and ban (an admin's) |
@@ -289,6 +293,14 @@ not hold together) is passed on as `400 UPSTREAM_REJECTED`, with its message.
 | GET · POST | `/api/law/authorizations?authorityId&code&holderId` | `law.write` / `law.enforce` | The authorizations; POST gives one to a person, a corporation, the citizens of a power, the holders of an office or every simulated citizen |
 | POST | `/api/law/authorizations/:id/revoke` | `law.enforce` | Ends it now |
 
+## Inventory (`/api/inventory`)
+
+As `svc-admin` (ADR 0030); mounted when `INVENTORY_URL` and its secret are set.
+
+| Method | Path | Permission | What |
+| --- | --- | --- | --- |
+| GET | `/api/inventory/holders/:type/:id` | `inventory.read` | What a holder (`player`, `npc`, `corporation`, `political`, `system`, `warehouse`) owns: its stacks, its first 50 unique goods and how many there are |
+
 ## `mission`
 
 Shown when `MISSION_URL` and `svc-admin`'s secret are set (listed as `mission`): its README has
@@ -300,4 +312,5 @@ mission (ADR 0028).
 |--------|-------|------------|-------|
 | GET | `/api/mission/missions` | `mission.read` | Every mission, any status, newest first: `status`, `category`, `kind`, `limit` (1–100), `offset` → `{ missions, total, limit, offset }`. `q` (words in the title) and `sort` (`newest`, `oldest`, `title`, `rewardHigh`, `rewardLow`) are the BFF's: `mission` has neither, so the whole filtered catalogue is read (5 000 missions at most), searched and sorted here, and `total` is what was found |
 | GET | `/api/mission/missions/:id` | `mission.read` | One mission whatever its visibility → `{ mission, objectives, assignments, players, group, chain, summary, places? }`; 404 if unknown. `places`: its objectives' POIs from `inventory` by id (`null`: unknown to `inventory`), for `inventory.read` (ADR 0026); left out without it, when `INVENTORY_URL` is unset or when `inventory` does not answer |
+| GET | `/api/mission/players/:id/missions` | `mission.read` | What a player took, the newest first: `{ missions: [{ assignment, mission }], total, limit, offset }` (`limit` 1–50) |
 | POST | `/api/mission/missions/:id/cancel` | `mission.write` | Cancels a mission and its active assignments, its escrow refunded → the mission; 404 if unknown, 409 (passed on) when completed. **409 `SIMULATION_MISSION`** for a mission of `universesimulator` (`scriptId` `usim:leg:…`), cancelled through its order (`POST /api/simulation/orders/:id/cancel`), never here |
