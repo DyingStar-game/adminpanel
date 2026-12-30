@@ -52,3 +52,13 @@ it('shows a narrator who is above, and changes nothing', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Its laws' }));
   expect(useView.getState()).toMatchObject({ desk: 'laws', lawsOf: ids.commune });
 });
+
+it('shows its treasury and taxes to who may read them', async () => {
+  useInProcessBff();
+  renderNebula(<PowerSheet power={commune} world={held} />, {
+    permissions: ['social.moderate', 'economie.politicsRead'],
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Its money' }));
+  expect(await screen.findByText('300 credits')).toBeInTheDocument();
+  expect(await screen.findByText('5%')).toBeInTheDocument();
+});

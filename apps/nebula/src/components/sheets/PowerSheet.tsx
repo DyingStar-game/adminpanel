@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { TaxSettings } from '@/components/organisms/TaxSettings';
 import { Button } from '@/components/ui/button';
+import { useCan } from '@/hooks/useCan';
 import { usePoliticalSettings } from '@/hooks/useEconomie';
 import { usePoliticalEntity } from '@/hooks/useOrganisations';
+import { MINTING_LEVELS } from '@/lib/economy';
 import { formatQuantity } from '@/lib/simulation';
 import { useAccess } from '~/hooks/useAccess';
 import type { World } from '~/hooks/useWorld';
@@ -14,6 +17,7 @@ import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
 import { PowerActions } from './PowerActions';
 import { PowerMembers } from './PowerMembers';
+import { Purse } from './Purse';
 import { Sheet } from './Sheet';
 
 /** Powers below shown at once; its page has the rest. */
@@ -26,6 +30,8 @@ export function PowerSheet({ power, world }: { power: Power; world: World }) {
   const access = useAccess();
   const { goTo, showLaws } = useView.getState();
   const [managing, setManaging] = useState(false);
+  const [money, setMoney] = useState(false);
+  const can = useCan();
   const reads = access({ service: 'social', permission: 'social.moderate' });
   const manages = access({ service: 'social-management', permission: 'social.politicsWrite' });
   const laws = access({ service: 'law', permission: 'law.write' });
@@ -49,6 +55,7 @@ export function PowerSheet({ power, world }: { power: Power; world: World }) {
 
   return (
     <Sheet
+      wide={money}
       kind={t(`moderation.player.political.${power.level}`)}
       title={power.name}
       sentence={
@@ -81,6 +88,16 @@ export function PowerSheet({ power, world }: { power: Power; world: World }) {
               </Link>
             </Button>
           )}
+          {taxes && (
+            <Button
+              size="sm"
+              variant={money ? 'secondary' : 'outline'}
+              aria-pressed={money}
+              onClick={() => setMoney(!money)}
+            >
+              {n('power.money')}
+            </Button>
+          )}
           {manages && entity.data && (
             <Button
               size="sm"
@@ -95,7 +112,21 @@ export function PowerSheet({ power, world }: { power: Power; world: World }) {
       }
     >
       {managing && entity.data && <PowerActions entity={entity.data} />}
-      {settings.data && (
+      {money && taxes && (
+        <Purse
+          holder="politics"
+          id={power.id}
+          name={power.name}
+          mintable={MINTING_LEVELS.includes(power.level)}
+        />
+      )}
+      {money && taxes && (
+        <TaxSettings
+          entity={{ id: power.id, name: power.name, type: power.level }}
+          manages={can('economie.politicsManage')}
+        />
+      )}
+      {!money && settings.data && (
         <p className="text-sm text-fg-2">
           {n('power.taxes', {
             corporate: percent(settings.data.corporateTaxBps),

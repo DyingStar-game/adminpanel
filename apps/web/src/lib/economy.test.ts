@@ -25,6 +25,7 @@ describe('economy formats', () => {
     expect(formatAmount(1, 'credits', 'fr')).toBe('1 crédit');
     expect(formatAmount(0, 'credits', 'fr')).toBe('0 crédit');
     expect(formatAmount(2500, 'credits', 'fr')).toMatch(/^2\s?500 crédits$/);
+    expect(formatAmount(7_325_039, 'credits', 'fr')).toMatch(/ crédits$/);
     // A currency the panel does not know keeps its code.
     expect(formatAmount(3, 'gold', 'en')).toBe('3 gold');
     expect(currencyName('credits', 'fr')).toBe('crédits');

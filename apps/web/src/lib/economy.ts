@@ -17,7 +17,8 @@ export const formatAmount = (amount: number, currency: string, locale: string) =
 /** A currency's name in the reader's language, for `count` of it (plural by default). */
 export const currencyName = (currency: string, locale: string, count = 2) =>
   i18n.t(`economy.currencies.${currency}` as never, {
-    count: Math.abs(count),
+    // French has a third form from a million on, the same word: two of them say it as well.
+    count: Math.min(Math.abs(count), 2),
     lng: locale,
     defaultValue: currency,
   });

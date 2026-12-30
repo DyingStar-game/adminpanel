@@ -41,3 +41,15 @@ it('finds the screens the account may open, and says when there is nothing', asy
   await user.click(await screen.findByRole('button', { name: /Prices/ }));
   expect(router.state.location.pathname).toBe('/simulation');
 });
+
+it('finds a corporation by name', async () => {
+  const user = userEvent.setup();
+  useInProcessBff();
+  renderNebula(search, { permissions: ['social.moderate'], view: { bodyId: 'planet' } });
+  await user.type(await screen.findByRole('combobox'), 'deep core');
+  await user.click(await screen.findByRole('button', { name: /Deep Core Mining/ }));
+  expect(useView.getState()).toMatchObject({
+    subject: 'economy',
+    selection: { kind: 'corporation' },
+  });
+});

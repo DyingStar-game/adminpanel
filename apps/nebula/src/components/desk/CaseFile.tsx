@@ -46,20 +46,21 @@ export function CaseFile({ of, world }: { of: ReportCase; world: World }) {
                 {n('desk.locate')}
               </Button>
             )}
-            <Button size="sm" variant="ghost" asChild>
-              {player ? (
+            {player ? (
+              <Button size="sm" variant="ghost" asChild>
                 <Link to="/players/$playerId" params={{ playerId: of.id }}>
                   {n('player.page')}
                 </Link>
-              ) : (
-                <Link
-                  to="/organisations/corporations/$corporationId"
-                  params={{ corporationId: of.id }}
-                >
-                  {n('player.page')}
-                </Link>
-              )}
-            </Button>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => goTo({ kind: 'corporation', id: of.id })}
+              >
+                {n('corporation.see')}
+              </Button>
+            )}
           </>
         }
       >

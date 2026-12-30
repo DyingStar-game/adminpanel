@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { usePlayerProfile, usePlayerRecord } from '@/hooks/useModeration';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
+import { Tabs } from '../Tabs';
 import { Belongings } from './Belongings';
 import { MessagePlayer } from './MessagePlayer';
 import { PersonMissions } from './PersonMissions';
 import { PlayerStory } from './PlayerStory';
+import { Purse } from './Purse';
 import { Sheet } from './Sheet';
 
 interface PlayerSheetProps {
@@ -35,7 +37,7 @@ export function PlayerSheet({ id, name, where }: PlayerSheetProps) {
   );
 }
 
-const TABS = ['story', 'missions', 'goods'] as const;
+const TABS = ['story', 'missions', 'goods', 'money'] as const;
 type Tab = (typeof TABS)[number];
 
 function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
@@ -52,8 +54,9 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
     story: true,
     missions: access({ service: 'mission', permission: 'mission.read' }),
     goods: access({ service: 'inventory', permission: 'inventory.read' }),
+    money: access({ service: 'economie-wallets', permission: 'economie.walletRead' }),
   };
-  const tabs = TABS.filter((id) => may[id]);
+  const tabs = TABS.filter((id) => may[id]).map((id) => ({ id, label: n(`person.tabs.${id}`) }));
   return (
     <>
       <Sheet
@@ -93,21 +96,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
         }
       >
         {doing === 'message' && <MessagePlayer id={id} name={name} onDone={() => setDoing(null)} />}
-        {tabs.length > 1 && (
-          <div role="group" aria-label={n('person.about', { name })} className="flex gap-1">
-            {tabs.map((id) => (
-              <Button
-                key={id}
-                size="sm"
-                variant={id === tab ? 'secondary' : 'ghost'}
-                aria-pressed={id === tab}
-                onClick={() => setTab(id)}
-              >
-                {n(`person.tabs.${id}`)}
-              </Button>
-            ))}
-          </div>
-        )}
+        <Tabs label={n('person.about', { name })} tabs={tabs} active={tab} onPick={setTab} />
         {tab === 'story' &&
           (isError ? (
             <p className="text-sm text-fg-2">{n('desk.noPast')}</p>
@@ -116,6 +105,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
           ))}
         {tab === 'missions' && <PersonMissions id={id} />}
         {tab === 'goods' && <Belongings type="player" id={id} />}
+        {tab === 'money' && <Purse holder="players" id={id} name={name} />}
       </Sheet>
       {doing === 'sanction' && (
         <SanctionDialog playerId={id} playerName={name} onClose={() => setDoing(null)} />

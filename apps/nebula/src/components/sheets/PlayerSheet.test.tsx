@@ -45,3 +45,10 @@ it('shows a narrator where the player is, nothing more', async () => {
   expect(screen.getByRole('region', { name: 'Zoe' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Sanction' })).not.toBeInTheDocument();
 });
+
+it('opens their purse for who may read it', async () => {
+  useInProcessBff();
+  renderNebula(sheet, { permissions: ['social.moderate', 'economie.walletRead'] });
+  await userEvent.click(await screen.findByRole('button', { name: 'Money' }));
+  expect(await screen.findByText('40 credits')).toBeInTheDocument();
+});

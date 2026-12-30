@@ -3,14 +3,17 @@ import type { Body } from '~/lib/bodies';
 import { isDesk } from '~/lib/subjects';
 import { useView } from '~/stores/view';
 import { AuthorizationsPanel } from './AuthorizationsPanel';
+import { CorporationsPanel } from './CorporationsPanel';
 import { DeskPanel } from './desk/DeskPanel';
 import { JournalPanel } from './JournalPanel';
 import { LawsPanel } from './LawsPanel';
 import { MarketPanel } from './MarketPanel';
 import { MissionsPanel } from './MissionsPanel';
 import { NpcWatchPanel } from './NpcWatchPanel';
+import { MoneyPanel } from './MoneyPanel';
 import { OffencesPanel } from './OffencesPanel';
 import { OrdersPanel } from './OrdersPanel';
+import { TreasuryPanel } from './TreasuryPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** What is opened over the subject's list, whatever the subject. */
@@ -24,6 +27,9 @@ export function Overlay({ world, bodies }: { world: World; bodies: readonly Body
   if (desk === 'orders') return <OrdersPanel world={world} />;
   if (desk === 'missions') return <MissionsPanel />;
   if (desk === 'market') return <MarketPanel />;
+  if (desk === 'money') return <MoneyPanel />;
+  if (desk === 'corporations') return <CorporationsPanel />;
+  if (desk === 'treasury') return <TreasuryPanel />;
   if (desk === 'laws') return <LawsPanel />;
   if (desk === 'offences') return <OffencesPanel />;
   if (desk === 'authorizations') return <AuthorizationsPanel />;

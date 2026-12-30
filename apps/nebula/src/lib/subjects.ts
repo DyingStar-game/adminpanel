@@ -95,7 +95,10 @@ export type OverlayId =
   | 'laws'
   | 'offences'
   | 'zones'
-  | 'authorizations';
+  | 'authorizations'
+  | 'money'
+  | 'corporations'
+  | 'treasury';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -248,6 +251,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...economy,
         label: 'tools.economy',
+        desk: 'money',
         icon: CoinsIcon,
         to: '/economy',
         search: () => ({ days: 30 }),
@@ -255,6 +259,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...social,
         label: 'tools.corporations',
+        desk: 'corporations',
         icon: Building2Icon,
         to: '/organisations',
         search: () => ({ tab: 'corporations', q: '', page: 1 }),
@@ -262,6 +267,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.treasury',
+        desk: 'treasury',
         icon: PiggyBankIcon,
         to: '/simulation',
         search: tab('treasury'),

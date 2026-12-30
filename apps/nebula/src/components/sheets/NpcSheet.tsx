@@ -7,6 +7,7 @@ import { useNpc } from '@/hooks/useNpcs';
 import { usePanel } from '@/hooks/usePanel';
 import { studioLink } from '@/lib/npcs';
 import { useTranslation } from 'react-i18next';
+import { useAccess } from '~/hooks/useAccess';
 import { useNpcNames } from '~/hooks/useNpcWatch';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText } from '~/i18n';
@@ -14,6 +15,7 @@ import type { Mark } from '~/lib/marks';
 import { statusText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { NpcInterventions } from './NpcInterventions';
+import { Purse } from './Purse';
 import { Sheet } from './Sheet';
 
 interface NpcSheetProps {
@@ -32,6 +34,8 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
   const { data: panel } = usePanel();
   const send = useView((s) => s.send);
   const [steppingIn, setSteppingIn] = useState(false);
+  const [money, setMoney] = useState(false);
+  const purse = useAccess()({ service: 'economie-wallets', permission: 'economie.walletRead' });
   const { data } = useNpc(id);
   const { data: names } = useNpcNames(id);
   const name = mark?.name ?? data?.npc.displayName ?? n('kinds.npc');
@@ -64,6 +68,16 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
               {n('npc.interventions')}
             </Button>
           )}
+          {purse && (
+            <Button
+              size="sm"
+              variant={money ? 'secondary' : 'outline'}
+              aria-pressed={money}
+              onClick={() => setMoney(!money)}
+            >
+              {n('power.money')}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" asChild>
             <Link to="/npcs/$npcId" params={{ npcId: id }} search={{ tab: 'overview' }}>
               {n('npc.page')}
@@ -74,6 +88,7 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
       footer={where}
     >
       {steppingIn && <NpcInterventions id={id} name={name} />}
+      {money && <Purse holder="npcs" id={id} name={name} />}
       {before.length > 0 && (
         <p className="text-sm text-fg-2">{n('npc.formerly', { names: before.join(', ') })}</p>
       )}

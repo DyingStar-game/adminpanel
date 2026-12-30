@@ -8,6 +8,7 @@ import { isDay, type Body } from '~/lib/bodies';
 import { nearest, type Mark } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { ChainSheet } from './ChainSheet';
+import { CorporationSheet } from './CorporationSheet';
 import { LawSheet } from './LawSheet';
 import { NpcSheet } from './NpcSheet';
 import { ObjectSheet } from './ObjectSheet';
@@ -47,6 +48,9 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
     return <OrderSheet key={selection.id} id={selection.id} world={world} />;
   }
   if (selection.kind === 'law') return <LawSheet key={selection.id} id={selection.id} />;
+  if (selection.kind === 'corporation') {
+    return <CorporationSheet key={selection.id} id={selection.id} />;
+  }
   if (selection.kind === 'zone') {
     return <ZoneSheet key={selection.id} id={selection.id} world={world} body={body} />;
   }

@@ -125,6 +125,8 @@ export function subjectOfEntry({ section, action, target }: JournalEntry): Selec
     return { kind: 'player', id: target };
   if (section === 'social' && /\/politics\/:entityId/.test(action))
     return { kind: 'power', id: target };
+  if (/\/corporations\/:/.test(action)) return { kind: 'corporation', id: target };
+  if (section === 'economie' && /\/politics\/:/.test(action)) return { kind: 'power', id: target };
   if (
     (section === 'simulation' && /\/villages\/:id/.test(action)) ||
     /^POST \/(runs)?$/.test(action)

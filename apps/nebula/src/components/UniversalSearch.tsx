@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SearchIcon } from 'lucide-react';
 import { useNavigate, type NavigateOptions } from '@tanstack/react-router';
 import { useItemSearch } from '@/hooks/useItemSearch';
+import { useCorporations } from '@/hooks/useOrganisations';
 import { usePeople } from '~/hooks/usePeople';
 import { useResources } from '~/hooks/useResources';
 import { cn } from '@/lib/cn';
@@ -13,6 +14,9 @@ import { find, type Finding } from '~/lib/search';
 import type { Body } from '~/lib/bodies';
 import { SUBJECTS } from '~/lib/subjects';
 import { useView } from '~/stores/view';
+
+/** Corporations found at most, beside everything else. */
+const CORPORATIONS = 4;
 
 /** One field for places, people and screens: what is picked is where one lands. */
 export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: World }) {
@@ -72,6 +76,8 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
   const elsewhere = useItemSearch(reads && query.trim().length > 2 && here.length < 4 ? query : '');
   const moderates = access({ service: 'social', permission: 'social.moderate' });
   const people = usePeople(moderates ? query.trim() : '').data?.items ?? [];
+  const corporations =
+    useCorporations(query.trim(), 1, moderates && query.trim().length > 1).data?.items ?? [];
   const results: Finding[] = [
     ...here,
     ...people
@@ -83,6 +89,12 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
         hint: n(`kinds.${p.entityType}`),
         person: p.entityType,
       })),
+    ...(query.trim().length > 1 ? corporations : []).slice(0, CORPORATIONS).map((c) => ({
+      id: c.id,
+      group: 'corporations' as const,
+      label: c.name,
+      hint: c.ticker,
+    })),
     ...elsewhere.results
       .filter((r) => ![...here.map((h) => h.id), ...people.map((p) => p.playerId)].includes(r.uuid))
       .map((r) => ({
@@ -112,6 +124,9 @@ export function UniversalSearch({ bodies, world }: { bodies: Body[]; world: Worl
       void navigate({ to: '/' });
     } else if (finding.group === 'powers') {
       goTo({ kind: 'power', id: finding.id }, 'territory');
+      void navigate({ to: '/' });
+    } else if (finding.group === 'corporations') {
+      goTo({ kind: 'corporation', id: finding.id }, 'economy');
       void navigate({ to: '/' });
     } else if (finding.group === 'resources') {
       follow(finding.id);

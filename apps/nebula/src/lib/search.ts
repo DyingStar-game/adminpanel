@@ -3,7 +3,8 @@ import type { Tool } from './subjects';
 
 export interface Finding {
   id: string;
-  group: 'bodies' | 'powers' | 'resources' | 'places' | 'people' | 'screens' | 'more';
+  group:
+    'bodies' | 'powers' | 'resources' | 'places' | 'people' | 'corporations' | 'screens' | 'more';
   label: string;
   /** What tells it from another of the same name. */
   hint: string;

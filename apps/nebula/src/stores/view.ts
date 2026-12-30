@@ -19,7 +19,8 @@ export type Selection = {
     | 'placeName'
     | 'order'
     | 'law'
-    | 'zone';
+    | 'zone'
+    | 'corporation';
   id: string;
 };
 
