@@ -445,6 +445,14 @@ export const fr: typeof en = {
     done_one: 'Envoyé à {{count}} joueur.',
     done_other: 'Envoyé à {{count}} joueurs.',
   },
+  taxDebts: {
+    about: 'Demandés, pas encore payés. Chacun paie quand il le veut : rien n’est pris de force.',
+    owed_one: '{{amount}} dus par {{count}} contribuable.',
+    owed_other: '{{amount}} dus par {{count}} contribuables.',
+    times_one: '{{count}} impôt',
+    times_other: '{{count}} impôts',
+    none: 'Personne ne doit d’impôt.',
+  },
   doings: {
     kind: 'Quoi',
     all: 'Tout',
@@ -521,6 +529,7 @@ export const fr: typeof en = {
     body: 'Astre',
   },
   tools: {
+    unpaid: 'Impôts impayés',
     announce: 'Annonce aux joueurs',
     doings: 'Ce que font les joueurs',
     market: 'Marché',

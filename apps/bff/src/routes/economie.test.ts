@@ -134,6 +134,19 @@ describe('economie settings and assessments (step O.2, as svc-admin)', () => {
     expect(economie.tokens.every((t) => t === 'Bearer svc-admin-token')).toBe(true);
   });
 
+  it('lists who still owes taxes, everywhere or to one entity', async () => {
+    const { request } = buildApp();
+    await request(`/api/economie/politics/${commune}/taxes/assess`, { method: 'POST' });
+    const read = async (query: string) => {
+      const res = await request(`/api/economie/taxes/outstanding${query}`);
+      return res.ok ? ((await res.json()) as { total: number }).total : res.status;
+    };
+    expect(await read('')).toBe(1);
+    expect(await read(`?entityId=${commune}&limit=5`)).toBe(1);
+    expect(await read(`?entityId=${mining}`)).toBe(0);
+    expect(await read('?limit=500')).toBe(400);
+  });
+
   it("reads and changes a corporation's settings and fiscal home", async () => {
     const { request } = buildApp();
     const path = `/api/economie/corporations/${mining}`;

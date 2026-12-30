@@ -27,6 +27,7 @@ import {
   PackageXIcon,
   PickaxeIcon,
   PiggyBankIcon,
+  ReceiptTextIcon,
   ScaleIcon,
   ShieldIcon,
   SquareDashedIcon,
@@ -104,7 +105,8 @@ export type OverlayId =
   | 'treasury'
   | 'build'
   | 'doings'
-  | 'announce';
+  | 'announce'
+  | 'unpaid';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -269,6 +271,13 @@ export const SUBJECTS: readonly Subject[] = [
         icon: Building2Icon,
         to: '/organisations',
         search: () => ({ tab: 'corporations', q: '', page: 1 }),
+      },
+      {
+        service: 'economie-wallets',
+        permission: 'economie.politicsRead',
+        label: 'tools.unpaid',
+        desk: 'unpaid',
+        icon: ReceiptTextIcon,
       },
       {
         ...simulation,

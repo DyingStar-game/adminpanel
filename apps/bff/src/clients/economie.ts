@@ -1,4 +1,5 @@
 import {
+  zOutstandingTaxPage,
   zCorporationSettingsAsServed,
   zGetApiAdminStatsResponse,
   zGetApiInternalCorporationsByCorporationIdWalletResponse,
@@ -76,6 +77,9 @@ export function createEconomieClient({ baseUrl, timeoutMs, serviceToken }: Econo
     /** A holder's ledger, newest first. */
     ledger: (holder: WalletHolder, id: string, query: Query) =>
       internal('GET', `${walletPath(holder, id)}/transactions`, WALLET[holder].ledger, { query }),
+    /** Who still owes taxes, everywhere or to one entity. */
+    outstandingTaxes: (query: Query) =>
+      internal('GET', '/taxes/outstanding', zOutstandingTaxPage, { query }),
     /** A political entity's tax rates and minting policy. */
     politicalSettings: (id: string) =>
       internal(

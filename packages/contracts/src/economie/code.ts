@@ -3,6 +3,7 @@ import {
   zCorporationSettings,
   zCorporationSettingsBody,
   zPutApiInternalPoliticsByEntityIdSettingsBody,
+  zTaxDebtorType,
 } from './generated/zod.gen';
 
 /**
@@ -91,3 +92,30 @@ export const zPanelMint = z
   .object({ amount: zAmount, reason: z.string().trim().min(1).max(128) })
   .strict();
 export type PanelMint = z.infer<typeof zPanelMint>;
+
+/**
+ * `GET /api/internal/taxes/outstanding` (`economie:politics:read`): who still owes taxes, a line
+ * for each taxpayer and entity, the largest first. Newer than the contract pinned here.
+ */
+export const zOutstandingTaxesQuery = z.object({
+  entityId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(20),
+  offset: z.int().gte(0).optional().default(0),
+});
+export const zOutstandingTaxPage = z.object({
+  items: z.array(
+    z.object({
+      entityId: z.uuid(),
+      debtorType: zTaxDebtorType,
+      debtorId: z.uuid(),
+      currency: z.string(),
+      amount: z.int(),
+      debts: z.int(),
+      since: z.string(),
+    }),
+  ),
+  total: z.int(),
+  /** In all, by currency. */
+  owed: z.array(z.object({ currency: z.string(), amount: z.int() })),
+});
+export type OutstandingTax = z.infer<typeof zOutstandingTaxPage>['items'][number];

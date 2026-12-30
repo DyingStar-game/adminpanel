@@ -15,6 +15,7 @@ import { byRank, type Power } from '~/lib/powers';
 import { villagesUnder } from '~/lib/territories';
 import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
+import { UnpaidTaxes } from '../UnpaidTaxes';
 import { PowerActions } from './PowerActions';
 import { PowerMembers } from './PowerMembers';
 import { Purse } from './Purse';
@@ -125,6 +126,12 @@ export function PowerSheet({ power, world }: { power: Power; world: World }) {
           entity={{ id: power.id, name: power.name, type: power.level }}
           manages={can('economie.politicsManage')}
         />
+      )}
+      {money && taxes && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{n('tools.unpaid')}</h3>
+          <UnpaidTaxes world={world} power={power.id} size={5} />
+        </section>
       )}
       {!money && settings.data && (
         <p className="text-sm text-fg-2">

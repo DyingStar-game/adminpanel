@@ -8,6 +8,7 @@ import {
   zGetApiInternalPlayersByPlayerIdWalletTransactionsQuery,
   zPanelMint,
   zPanelMovement,
+  zOutstandingTaxesQuery,
   zPoliticalSettingsChange,
 } from '@dyingstar-admin/contracts/economie';
 import { ErrorCode, movementPermission, type Permission } from '@dyingstar-admin/schemas';
@@ -109,6 +110,12 @@ export function economieRoutes(economie: EconomieClient) {
         requirePermission('economie.politicsRead'),
         validate('param', IdParams),
         async (c) => c.json(await economie.politicalSettings(c.req.valid('param').id)),
+      )
+      .get(
+        '/taxes/outstanding',
+        requirePermission('economie.politicsRead'),
+        validate('query', fromQuery(zOutstandingTaxesQuery)),
+        async (c) => c.json(await economie.outstandingTaxes(c.req.valid('query'))),
       )
       // Settings and assessments (step O.2).
       .put(

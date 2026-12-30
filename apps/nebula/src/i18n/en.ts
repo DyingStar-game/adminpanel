@@ -434,6 +434,15 @@ export const en = {
     done_one: 'Sent to {{count}} player.',
     done_other: 'Sent to {{count}} players.',
   },
+  taxDebts: {
+    about:
+      'Booked, and not paid yet. Each one pays when they choose to: nothing is taken by force.',
+    owed_one: '{{amount}} owed by {{count}} taxpayer.',
+    owed_other: '{{amount}} owed by {{count}} taxpayers.',
+    times_one: '{{count}} tax',
+    times_other: '{{count}} taxes',
+    none: 'Nobody owes any tax.',
+  },
   doings: {
     kind: 'What',
     all: 'Everything',
@@ -510,6 +519,7 @@ export const en = {
     body: 'Body',
   },
   tools: {
+    unpaid: 'Unpaid taxes',
     announce: 'Announce to players',
     doings: 'What players do',
     market: 'Market',

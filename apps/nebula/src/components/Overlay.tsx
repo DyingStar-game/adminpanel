@@ -17,6 +17,7 @@ import { MoneyPanel } from './MoneyPanel';
 import { OffencesPanel } from './OffencesPanel';
 import { OrdersPanel } from './OrdersPanel';
 import { TreasuryPanel } from './TreasuryPanel';
+import { UnpaidPanel } from './UnpaidPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** What is opened over the subject's list, whatever the subject. */
@@ -34,6 +35,7 @@ export function Overlay({ world, bodies }: { world: World; bodies: readonly Body
   if (desk === 'corporations') return <CorporationsPanel />;
   if (desk === 'treasury') return <TreasuryPanel />;
   if (desk === 'announce') return <AnnouncePanel body={body} />;
+  if (desk === 'unpaid') return <UnpaidPanel world={world} />;
   if (desk === 'doings') return <DoingsPanel world={world} />;
   if (desk === 'build') return <BuildPanel />;
   if (desk === 'laws') return <LawsPanel />;
