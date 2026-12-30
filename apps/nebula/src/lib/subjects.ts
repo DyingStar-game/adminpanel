@@ -12,6 +12,7 @@ import {
   FilePlusIcon,
   FileUpIcon,
   FlagIcon,
+  FootprintsIcon,
   GaugeIcon,
   GavelIcon,
   HammerIcon,
@@ -100,7 +101,8 @@ export type OverlayId =
   | 'money'
   | 'corporations'
   | 'treasury'
-  | 'build';
+  | 'build'
+  | 'doings';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -363,6 +365,14 @@ export const SUBJECTS: readonly Subject[] = [
         icon: BanIcon,
         to: '/moderation',
         search: tab('sanctions'),
+      },
+      {
+        // Of people, by name: for who moderates them.
+        service: simulation.service,
+        permission: social.permission,
+        label: 'tools.doings',
+        desk: 'doings',
+        icon: FootprintsIcon,
       },
       {
         ...social,

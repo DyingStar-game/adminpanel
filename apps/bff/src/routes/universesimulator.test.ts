@@ -96,12 +96,13 @@ describe('universesimulator routes (ADR 0025)', () => {
     ).toBeGreaterThan(0);
     expect((await get(`/incoming?village=${sim.m0002}`)).items).toHaveLength(2);
     expect((await get('/mint-events?limit=1')).items).toHaveLength(1);
+    expect((await get(`/doings?village=${sim.m0002}&kind=sale`)).items).toHaveLength(1);
     expect((await get('/resources')).items).toHaveLength(5);
     expect((await get('/entities')).items).toHaveLength(5);
     expect(await get('/simulation')).toMatchObject({ enabled: true, tickSeconds: 60 });
     expect((await get(`/village-policies?village=${sim.m0002}`)).items).toHaveLength(5);
     expect((await get(`/warehouse-capacities?warehouse=${sim.c0001Annex}`)).items).toHaveLength(1);
-    expect(universesimulator.tokens).toHaveLength(18);
+    expect(universesimulator.tokens).toHaveLength(19);
   });
 
   it('refuses invalid input before calling universesimulator', async () => {
@@ -119,6 +120,8 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect(await status(`/price-history?resource=${sim.water}&from=yesterday`)).toBe(400);
     expect(await status('/incoming')).toBe(400);
     expect(await status('/mint-events?limit=0')).toBe(400);
+    expect(await status('/doings?kind=theft')).toBe(400);
+    expect(await status('/doings?before=yesterday')).toBe(400);
     expect(await status('/network?body=not-a-uuid')).toBe(400);
     expect(await status('/orders/not-a-uuid/cancel', { method: 'POST' })).toBe(400);
     expect(universesimulator.tokens).toHaveLength(0);

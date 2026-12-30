@@ -8,6 +8,7 @@ import type {
   Leg,
   LocalPrice,
   MineralSource,
+  Doing,
   MintEvent,
   Notable,
   Order,
@@ -30,7 +31,9 @@ import type {
   WarehouseCapacity,
   WarehouseStock,
 } from '@dyingstar-admin/contracts/universesimulator';
+import { ids } from './fixtures';
 import { npcIds } from './npcMock';
+import { socialIds } from './socialMock';
 
 /** Base URL used by tests for the mocked `universesimulator` service (ADR 0025). */
 export const UNIVERSESIMULATOR_URL = 'http://universesimulator.test';
@@ -84,6 +87,20 @@ export const simulationIds = {
   waterMission: 'a7e50000-0000-4000-8000-0000000000c1',
   miningMission: 'a7e50000-0000-4000-8000-0000000000c2',
 } as const;
+
+/** The service writes null for what a doing has not. */
+const NO_DETAIL = {
+  resourceId: null,
+  quantity: null,
+  accepted: null,
+  amount: null,
+  objectId: null,
+  objectKind: null,
+  health: null,
+  x: null,
+  y: null,
+  z: null,
+};
 
 /** A warehouse's stock as `universesimulator` reads it from inventory. */
 export interface WarehouseLevel {
@@ -140,6 +157,8 @@ export interface UniversesimulatorDataset {
   prices: PriceIndex[];
   localPrices: LocalPrice[];
   mintEvents: MintEvent[];
+  /** What players did, in any order. */
+  doings: Doing[];
   simulation: Simulation;
   /** The federation's treasury in `economie`; null when `economie` is unreachable. */
   treasuryBalance: number | null;
@@ -663,6 +682,48 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
       local(s.c0001, s.oreFer, 1.2, 12.6),
       local(s.m0002, s.oreFer, 0.8, 12.6),
     ],
+    doings: [
+      {
+        ...NO_DETAIL,
+        kind: 'sale',
+        id: 'sale-1',
+        at: ago(3),
+        playerId: socialIds.griefer,
+        villageId: s.m0002,
+        resourceId: s.water,
+        quantity: 50,
+        accepted: 40,
+        amount: 120,
+        settled: true,
+      },
+      {
+        ...NO_DETAIL,
+        kind: 'damage',
+        id: 'a7e50000-0000-4000-8000-000000000501',
+        at: ago(1),
+        playerId: socialIds.griefer,
+        villageId: s.c0001,
+        objectId: ids.vehicle,
+        objectKind: 'truck',
+        health: 0.47,
+        x: 1,
+        y: 2,
+        z: 3,
+        settled: false,
+      },
+      {
+        ...NO_DETAIL,
+        kind: 'delivery',
+        id: 'a7e50000-0000-4000-8000-000000000502',
+        at: ago(30),
+        playerId: socialIds.reporter,
+        villageId: s.m0002,
+        resourceId: s.food,
+        quantity: 10,
+        accepted: 10,
+        settled: true,
+      },
+    ],
     mintEvents: [
       {
         id: 'a7e50000-0000-4000-8000-000000000401',
@@ -1185,6 +1246,30 @@ export function createUniversesimulatorMock(
       const id = url.searchParams.get('village');
       if (!isVillage(id)) return notFound(`village ${id}`);
       return listed(activeLegs().filter((l) => l.toVillageId === id));
+    }),
+    http.get(`${admin}/doings`, ({ request }) => {
+      seen(request);
+      const url = new URL(request.url);
+      const invalid = uuidParams(
+        url,
+        ['village', 'player'].filter((name) => url.searchParams.has(name)),
+      );
+      if (invalid) return badRequest(invalid);
+      const asked = (name: string) => url.searchParams.get(name);
+      const [village, player, kind, before] = ['village', 'player', 'kind', 'before'].map(asked);
+      return HttpResponse.json({
+        items: data.doings
+          .filter(
+            (d) =>
+              (!village || d.villageId === village) &&
+              (!player || d.playerId === player) &&
+              (!kind || d.kind === kind) &&
+              (!before || d.at < before),
+          )
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .slice(0, Number(asked('limit') ?? 50)),
+        currency: 'credits',
+      });
     }),
     http.get(`${admin}/mint-events`, ({ request }) => {
       seen(request);

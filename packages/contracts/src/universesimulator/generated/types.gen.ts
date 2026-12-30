@@ -687,6 +687,53 @@ export type MintEvent = {
   createdAt: Timestamp;
 };
 
+export type DoingKind = 'sale' | 'delivery' | 'damage' | 'repair';
+
+export type Doing = {
+  kind: DoingKind;
+  /**
+   * Unique among its kind
+   */
+  id: string;
+  at: Timestamp;
+  /**
+   * Who did it; null for a damage nobody is known to have done
+   */
+  playerId?: string | null;
+  villageId: Uuid;
+  resourceId?: string | null;
+  /**
+   * What was brought
+   */
+  quantity?: number | null;
+  /**
+   * What of it was taken
+   */
+  accepted?: number | null;
+  /**
+   * Paid to the player; the fine they owe, for a damage
+   */
+  amount?: number | null;
+  objectId?: string | null;
+  objectKind?: string | null;
+  /**
+   * The worst zone of what is damaged, 0 to 1
+   */
+  health?: number | null;
+  x?: number | null;
+  y?: number | null;
+  z?: number | null;
+  /**
+   * Nothing is left to do about it (paid, taken in, repaired)
+   */
+  settled: boolean;
+};
+
+export type DoingList = {
+  items: Array<Doing>;
+  currency: string;
+};
+
 export type MintEventList = {
   items: Array<MintEvent>;
 };
@@ -2429,6 +2476,35 @@ export type ListMintEventsResponses = {
 };
 
 export type ListMintEventsResponse = ListMintEventsResponses[keyof ListMintEventsResponses];
+
+export type ListDoingsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Federation id (default the first one)
+     */
+    federation?: string;
+    village?: Uuid;
+    player?: Uuid;
+    kind?: DoingKind;
+    /**
+     * Older than this, for the next page
+     */
+    before?: Timestamp;
+    limit?: number;
+  };
+  url: '/api/admin/doings';
+};
+
+export type ListDoingsResponses = {
+  /**
+   * What players did
+   */
+  200: DoingList;
+};
+
+export type ListDoingsResponse = ListDoingsResponses[keyof ListDoingsResponses];
 
 export type CreateFederationData = {
   body: FederationInput;

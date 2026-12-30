@@ -17,6 +17,7 @@ import {
   zGetVillagePath,
   zGetWarehousePath,
   zListEntitiesQuery,
+  zListDoingsQuery,
   zListMintEventsQuery,
   zListOrdersQuery,
   zListMineralSourcesQuery,
@@ -208,6 +209,9 @@ export function universesimulatorRoutes(
       )
       .get('/incoming', validate('query', fromQuery(zGetIncomingQuery)), async (c) =>
         c.json(await simulation.incoming(token(c.var.session), c.req.valid('query'))),
+      )
+      .get('/doings', validate('query', fromQuery(zListDoingsQuery)), async (c) =>
+        c.json(await simulation.doings(token(c.var.session), c.req.valid('query'))),
       )
       .get('/mint-events', validate('query', fromQuery(zListMintEventsQuery)), async (c) =>
         c.json(await simulation.mintEvents(token(c.var.session), c.req.valid('query'))),

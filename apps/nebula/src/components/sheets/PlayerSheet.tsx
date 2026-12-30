@@ -8,6 +8,7 @@ import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
 import { NOWHERE } from '~/lib/placing';
 import { useView } from '~/stores/view';
+import { Doings } from '../Doings';
 import { Tabs } from '../Tabs';
 import { Belongings } from './Belongings';
 import { MessagePlayer } from './MessagePlayer';
@@ -39,7 +40,7 @@ export function PlayerSheet({ id, name, where }: PlayerSheetProps) {
   );
 }
 
-const TABS = ['story', 'missions', 'goods', 'money'] as const;
+const TABS = ['story', 'missions', 'doings', 'goods', 'money'] as const;
 type Tab = (typeof TABS)[number];
 
 function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
@@ -56,6 +57,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
   const may: Record<Tab, boolean> = {
     story: true,
     missions: access({ service: 'mission', permission: 'mission.read' }),
+    doings: access({ service: 'universesimulator', permission: 'simulation.view' }),
     goods: access({ service: 'inventory', permission: 'inventory.read' }),
     money: access({ service: 'economie-wallets', permission: 'economie.walletRead' }),
   };
@@ -116,6 +118,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
             record && <PlayerStory record={record} />
           ))}
         {tab === 'missions' && <PersonMissions id={id} />}
+        {tab === 'doings' && <Doings player={id} />}
         {tab === 'goods' && <Belongings type="player" id={id} />}
         {tab === 'money' && <Purse holder="players" id={id} name={name} />}
       </Sheet>

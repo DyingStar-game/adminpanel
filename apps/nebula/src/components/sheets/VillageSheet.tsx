@@ -19,6 +19,7 @@ import { LifeSheet } from './LifeSheet';
 import { PastSheet } from './PastSheet';
 import { Sheet } from './Sheet';
 import { StockGauge } from './StockGauge';
+import { VillageDoings } from './VillageDoings';
 
 /** Stocks shown at once; the panel's screen has the rest. */
 const STOCKS = 6;
@@ -172,6 +173,7 @@ export function VillageSheet({
         </section>
         {events}
         {weather}
+        {!world.then && can('social.moderate') && <VillageDoings id={village.id} />}
         {governed}
         {routes.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">

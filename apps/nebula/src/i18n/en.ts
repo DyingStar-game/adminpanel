@@ -213,7 +213,13 @@ export const en = {
   },
   person: {
     about: 'About {{name}}',
-    tabs: { story: 'Story', missions: 'Missions', goods: 'Belongings', money: 'Money' },
+    tabs: {
+      story: 'Story',
+      missions: 'Missions',
+      doings: 'Doings',
+      goods: 'Belongings',
+      money: 'Money',
+    },
     noMission: 'No mission taken yet.',
     unpaid: 'not paid',
     owns: { nothing: 'Owns nothing the game keeps.', busy: '({{count}} spoken for)' },
@@ -411,6 +417,24 @@ export const en = {
     issued: 'Issued in the last 24 h',
     filled: 'When it was filled',
   },
+  doings: {
+    kind: 'What',
+    all: 'Everything',
+    kinds: { sale: 'Sale', delivery: 'Delivery', damage: 'Damage', repair: 'Repair' },
+    open: {
+      sale: 'not paid yet',
+      delivery: 'not taken in',
+      damage: 'still broken',
+      repair: '',
+    },
+    paid: 'paid {{amount}}',
+    fined: 'fined {{amount}}',
+    refused: '{{count}} too many, not bought',
+    nobody: 'nobody knows who',
+    see: 'See where',
+    none: 'Nothing done.',
+    everywhere: 'Everywhere else',
+  },
   placing: {
     choose: 'What to build? Then click the ground.',
     never: 'nowhere yet',
@@ -469,6 +493,7 @@ export const en = {
     body: 'Body',
   },
   tools: {
+    doings: 'What players do',
     market: 'Market',
     watch: 'Watch the NPCs',
     stocks: 'Stocks',

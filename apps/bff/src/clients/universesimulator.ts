@@ -32,6 +32,7 @@ import {
   zImportWorldResponse,
   zListEntitiesResponse,
   zListMineralSourcesResponse,
+  zListDoingsResponse,
   zListMintEventsResponse,
   zListOrdersResponse,
   zListPricesResponse,
@@ -151,6 +152,9 @@ export function createUniversesimulatorClient({
     /** Active legs heading to a village. */
     incoming: (token: Token, query: Query) =>
       get(token, admin('/incoming'), zGetIncomingResponse, query),
+    /** What players sold, delivered, damaged and repaired, the latest first. */
+    doings: (token: Token, query: Query) =>
+      get(token, admin('/doings'), zListDoingsResponse, query),
     mintEvents: (token: Token, query: Query) =>
       get(token, admin('/mint-events'), zListMintEventsResponse, query),
     resources: (token: Token) => get(token, admin('/resources'), zResourceCatalogue),

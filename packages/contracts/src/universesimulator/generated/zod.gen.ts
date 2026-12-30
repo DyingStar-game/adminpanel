@@ -572,6 +572,32 @@ export const zMintEvent = z.object({
   createdAt: zTimestamp,
 });
 
+export const zDoingKind = z.enum(['sale', 'delivery', 'damage', 'repair']);
+
+export const zDoing = z.object({
+  kind: zDoingKind,
+  id: z.string(),
+  at: zTimestamp,
+  playerId: z.string().nullish(),
+  villageId: zUuid,
+  resourceId: z.string().nullish(),
+  quantity: z.int().nullish(),
+  accepted: z.int().nullish(),
+  amount: z.int().nullish(),
+  objectId: z.string().nullish(),
+  objectKind: z.string().nullish(),
+  health: z.number().nullish(),
+  x: z.number().nullish(),
+  y: z.number().nullish(),
+  z: z.number().nullish(),
+  settled: z.boolean(),
+});
+
+export const zDoingList = z.object({
+  items: z.array(zDoing),
+  currency: z.string(),
+});
+
 export const zMintEventList = z.object({
   items: z.array(zMintEvent),
 });
@@ -1622,6 +1648,23 @@ export const zListMintEventsQuery = z.object({
  * Mint events
  */
 export const zListMintEventsResponse = zMintEventList;
+
+export const zListDoingsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  village: zUuid.optional(),
+  player: zUuid.optional(),
+  kind: zDoingKind.optional(),
+  before: zTimestamp.optional(),
+  limit: z.int().gte(1).lte(200).optional().default(50),
+});
+
+/**
+ * What players did
+ */
+export const zListDoingsResponse = zDoingList;
 
 export const zCreateFederationBody = zFederationInput;
 

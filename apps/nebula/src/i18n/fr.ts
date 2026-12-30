@@ -221,7 +221,13 @@ export const fr: typeof en = {
   },
   person: {
     about: 'Au sujet de {{name}}',
-    tabs: { story: 'Histoire', missions: 'Missions', goods: 'Biens', money: 'Argent' },
+    tabs: {
+      story: 'Histoire',
+      missions: 'Missions',
+      doings: 'Actes',
+      goods: 'Biens',
+      money: 'Argent',
+    },
     noMission: 'Aucune mission prise.',
     unpaid: 'pas payée',
     owns: { nothing: 'Ne possède rien que le jeu garde.', busy: '(dont {{count}} déjà pris)' },
@@ -422,6 +428,24 @@ export const fr: typeof en = {
     issued: 'Créé ces dernières 24 h',
     filled: 'Quand elle a été remplie',
   },
+  doings: {
+    kind: 'Quoi',
+    all: 'Tout',
+    kinds: { sale: 'Vente', delivery: 'Livraison', damage: 'Dégât', repair: 'Réparation' },
+    open: {
+      sale: 'pas encore payée',
+      delivery: 'pas rentrée',
+      damage: 'toujours cassé',
+      repair: '',
+    },
+    paid: 'payé {{amount}}',
+    fined: 'amende de {{amount}}',
+    refused: '{{count}} de trop, pas achetés',
+    nobody: 'on ne sait pas qui',
+    see: 'Voir où',
+    none: 'Rien à signaler.',
+    everywhere: 'Partout ailleurs',
+  },
   placing: {
     choose: 'Que construire ? Cliquez ensuite au sol.',
     never: 'nulle part encore',
@@ -480,6 +504,7 @@ export const fr: typeof en = {
     body: 'Astre',
   },
   tools: {
+    doings: 'Ce que font les joueurs',
     market: 'Marché',
     watch: 'Surveiller les PNJ',
     stocks: 'Stocks',

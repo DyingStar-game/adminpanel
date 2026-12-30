@@ -969,6 +969,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MintEventList'
+  /api/admin/doings:
+    get:
+      tags:
+      - Admin views
+      operationId: listDoings
+      summary: What players sold, delivered, damaged and repaired, the latest first (ADR 0030)
+      parameters:
+      - $ref: '#/components/parameters/federation'
+      - name: village
+        in: query
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: player
+        in: query
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: kind
+        in: query
+        schema:
+          $ref: '#/components/schemas/DoingKind'
+      - name: before
+        in: query
+        description: Older than this, for the next page
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: What players did
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoingList'
   /api/admin/federations:
     post:
       tags:
@@ -3478,6 +3517,73 @@ components:
           type: string
         createdAt:
           $ref: '#/components/schemas/Timestamp'
+    DoingKind:
+      type: string
+      enum:
+      - sale
+      - delivery
+      - damage
+      - repair
+    Doing:
+      type: object
+      required:
+      - kind
+      - id
+      - at
+      - villageId
+      - settled
+      properties:
+        kind:
+          $ref: '#/components/schemas/DoingKind'
+        id:
+          type: string
+          description: Unique among its kind
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        playerId:
+          type: [string, 'null']
+          description: Who did it; null for a damage nobody is known to have done
+        villageId:
+          $ref: '#/components/schemas/Uuid'
+        resourceId:
+          type: [string, 'null']
+        quantity:
+          type: [integer, 'null']
+          description: What was brought
+        accepted:
+          type: [integer, 'null']
+          description: What of it was taken
+        amount:
+          type: [integer, 'null']
+          description: Paid to the player; the fine they owe, for a damage
+        objectId:
+          type: [string, 'null']
+        objectKind:
+          type: [string, 'null']
+        health:
+          type: [number, 'null']
+          description: The worst zone of what is damaged, 0 to 1
+        x:
+          type: [number, 'null']
+        y:
+          type: [number, 'null']
+        z:
+          type: [number, 'null']
+        settled:
+          type: boolean
+          description: Nothing is left to do about it (paid, taken in, repaired)
+    DoingList:
+      type: object
+      required:
+      - items
+      - currency
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Doing'
+        currency:
+          type: string
     MintEventList:
       type: object
       required:
