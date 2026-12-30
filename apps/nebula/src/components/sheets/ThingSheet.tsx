@@ -10,6 +10,7 @@ import { useView } from '~/stores/view';
 import { ChainSheet } from './ChainSheet';
 import { NpcSheet } from './NpcSheet';
 import { ObjectSheet } from './ObjectSheet';
+import { OrderSheet } from './OrderSheet';
 import { PersonSheet } from './PersonSheet';
 import { PlayerSheet } from './PlayerSheet';
 import { PowerSheet } from './PowerSheet';
@@ -39,6 +40,9 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
   if (selection.kind === 'power') {
     const power = world.hierarchy.get(selection.id);
     return power ? <PowerSheet key={power.id} power={power} world={world} /> : null;
+  }
+  if (selection.kind === 'order') {
+    return <OrderSheet key={selection.id} id={selection.id} world={world} />;
   }
   if (selection.kind === 'resource') {
     return <ChainSheet key={selection.id} id={selection.id} world={world} />;

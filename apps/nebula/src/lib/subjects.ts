@@ -1,4 +1,5 @@
 import {
+  BadgeCentIcon,
   ActivityIcon,
   BanIcon,
   CalendarClockIcon,
@@ -27,6 +28,7 @@ import {
   ShieldIcon,
   SquareDashedIcon,
   StampIcon,
+  StoreIcon,
   TagIcon,
   ThermometerIcon,
   TruckIcon,
@@ -69,7 +71,8 @@ export interface Access {
 export interface Tool extends Access {
   label: NebulaKey;
   icon: LucideIcon;
-  to: NonNullable<LinkProps['to']>;
+  /** None: it only exists over the map. */
+  to?: NonNullable<LinkProps['to']>;
   /** Search of the route; `body` stands for the body on screen. */
   search?: (body: string | undefined) => Record<string, unknown>;
   /** Handled over the map; the screen then only has what is over. */
@@ -82,7 +85,7 @@ export interface Tool extends Access {
 const DESK_IDS = ['reports', 'placeNames', 'sanctions'] as const;
 export type DeskId = (typeof DESK_IDS)[number];
 /** What takes the place of the subject's list, whatever the subject. */
-export type OverlayId = DeskId | 'journal' | 'npcWatch';
+export type OverlayId = DeskId | 'journal' | 'npcWatch' | 'orders' | 'missions' | 'market';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -117,6 +120,7 @@ const social: Access = { service: 'social', permission: 'social.moderate' };
 const economy: Access = { service: 'economie', permission: 'economie.dashboard' };
 const law: Access = { service: 'law', permission: 'law.write' };
 const weather: Access = { service: 'weather', permission: 'persistence.read' };
+const market: Access = { service: 'market', permission: 'market.read' };
 const mission: Access = { service: 'mission', permission: 'mission.read' };
 
 /** Villages live through them whatever the question asked. */
@@ -191,6 +195,7 @@ export const SUBJECTS: readonly Subject[] = [
     past: true,
     layers: [
       { ...simulation, id: 'shortage', label: 'heat.shortage', icon: PackageXIcon },
+      { ...simulation, id: 'price', label: 'heat.price', icon: BadgeCentIcon, live: true },
       { ...simulation, id: 'transport', label: 'heat.transport', icon: TruckIcon, live: true },
       EVENTS,
     ],
@@ -205,6 +210,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...simulation,
         label: 'tools.orders',
+        desk: 'orders',
         icon: ClipboardListIcon,
         to: '/simulation',
         search: tab('orders'),
@@ -212,10 +218,12 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...mission,
         label: 'tools.missions',
+        desk: 'missions',
         icon: FlagIcon,
         to: '/missions',
         search: () => ({ page: 1 }),
       },
+      { ...market, label: 'tools.market', desk: 'market', icon: StoreIcon },
       {
         ...simulation,
         label: 'tools.prices',
@@ -294,8 +302,6 @@ export const SUBJECTS: readonly Subject[] = [
         label: 'tools.watch',
         desk: 'npcWatch',
         icon: EarIcon,
-        to: '/npcs',
-        search: () => ({ tab: 'activity', page: 1 }),
       },
       {
         ...npc,

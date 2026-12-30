@@ -20,7 +20,7 @@ const panel = (Object.values(routeTree.children ?? {}) as { options: { path?: st
 );
 
 describe('Nebula leads to the whole panel', () => {
-  const offered = SUBJECTS.flatMap((s) => s.tools.map((t) => plain(t.to)));
+  const offered = SUBJECTS.flatMap((s) => s.tools.flatMap((t) => (t.to ? [plain(t.to)] : [])));
 
   it('has every screen under a subject, or on the sheet of a thing', () => {
     // `/` is the map itself.

@@ -67,6 +67,12 @@ export const Permission = {
   missionRead: 'mission.read',
   /** Cancelling a mission that is not the simulation's, likewise (ADR 0028). */
   missionWrite: 'mission.write',
+  /** Trying again to pay a reward earned and not paid, likewise. */
+  missionSettle: 'mission.settle',
+  /** `market`: what is offered, asked and traded (its Interne API, as `svc-admin`). */
+  marketRead: 'market.read',
+  /** Trying again to settle a trade whose goods or money did not follow, likewise. */
+  marketSettle: 'market.settle',
   /** `law`'s views, and writing laws on trial: the narrators (its Admin API, ADR 0034). */
   lawWrite: 'law.write',
   /** Putting a law in force, changing one that is, pardons and authorizations: the narration's leads. */
@@ -146,6 +152,9 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   // Cancelling needs the page: `mission:write` opens the reads too (ADR 0028).
   [Permission.missionRead]: ['mission:read', 'mission:write'],
   [Permission.missionWrite]: ['mission:write'],
+  [Permission.missionSettle]: ['mission:complete'],
+  [Permission.marketRead]: ['market:read', 'market:settle'],
+  [Permission.marketSettle]: ['market:settle'],
   // Mirror of `law`'s Admin API (`src/middleware/auth.ts` › `requireNarration`, `requireLead`),
   // which checks them itself on the person's token (ADR 0034).
   [Permission.lawWrite]: ['narrator', 'narration_lead', 'admin', 'supervisor'],

@@ -547,6 +547,22 @@ export type OrderPage = {
   offset: number;
 };
 
+export type OrderPreview = {
+  originVillageId: Uuid;
+  destinationVillageId: Uuid;
+  path: Array<Uuid>;
+  distanceM: number;
+  /**
+   * What the origin holds of it now
+   */
+  available: number;
+  /**
+   * What the treasury would pay, at today's price
+   */
+  reward: number;
+  currency: string;
+};
+
 export type OrderInput = {
   resourceId: Uuid;
   quantity: number;
@@ -2720,6 +2736,31 @@ export type CreateOrderAdminResponses = {
 };
 
 export type CreateOrderAdminResponse = CreateOrderAdminResponses[keyof CreateOrderAdminResponses];
+
+export type PreviewOrderData = {
+  body: OrderInput;
+  path?: never;
+  query?: never;
+  url: '/api/admin/orders/preview';
+};
+
+export type PreviewOrderErrors = {
+  /**
+   * Error
+   */
+  409: Error;
+};
+
+export type PreviewOrderError = PreviewOrderErrors[keyof PreviewOrderErrors];
+
+export type PreviewOrderResponses = {
+  /**
+   * Preview
+   */
+  200: OrderPreview;
+};
+
+export type PreviewOrderResponse = PreviewOrderResponses[keyof PreviewOrderResponses];
 
 export type CancelOrderData = {
   body?: never;

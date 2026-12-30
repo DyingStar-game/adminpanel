@@ -190,6 +190,16 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
     );
   });
 
+  it('pays and trades again with their capability roles only', () => {
+    expect(permissionsOf(['mission:complete'])).toEqual([Permission.missionSettle]);
+    expect(permissionsOf(['market:read'])).toEqual([Permission.marketRead]);
+    expect(permissionsOf(['market:settle'])).toEqual([
+      Permission.marketRead,
+      Permission.marketSettle,
+    ]);
+    expect(permissionsOf(['supervisor'])).not.toContain(Permission.marketRead);
+  });
+
   it("names the POIs with inventory's capability role only (ADR 0026)", () => {
     expect(permissionsOf(['inventory:read'])).toEqual([Permission.inventoryRead]);
     expect(permissionsOf(['supervisor', 'mission:read'])).not.toContain(Permission.inventoryRead);

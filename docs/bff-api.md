@@ -198,6 +198,7 @@ default.
 | GET | `/api/simulation/resources` · `/entities` · `/simulation` | `simulation.view` | Catalogue, political entities, tick settings |
 | GET | `/api/simulation/village-policies?village` · `/warehouse-capacities?village\|warehouse` | `simulation.view` | Thresholds per village, capacities per warehouse |
 | POST | `/api/simulation/simulation/pause` · `/resume` · `/tick` | `simulation.manage` | Pause, resume, run a tick now |
+| POST | `/api/simulation/orders/preview` · `/orders` | `simulation.manage` | A delivery by hand `{ resourceId, quantity, destinationVillageId, originVillageId? }`: the way it would go and what the treasury would pay, without ordering it; then ordering it (201). 409 `NO_ROUTE` when nobody can supply it |
 | POST | `/api/simulation/orders/:id/cancel` | `simulation.manage` | 204; cancels its mission and releases its hold |
 | PUT | `/api/simulation/villages/:id` | `simulation.manage` | `{ mainWarehouseId?, active? }`, at least one; the main warehouse must be one of the village's |
 | PUT | `/api/simulation/villages/:id/settings` | `simulation.manage` | 204; `{ settings }`: settings of this village's economy, one at least (`zPanelVillageSettings`), saved in turn: a refusal stops there |
@@ -293,6 +294,15 @@ not hold together) is passed on as `400 UPSTREAM_REJECTED`, with its message.
 | GET · POST | `/api/law/authorizations?authorityId&code&holderId` | `law.write` / `law.enforce` | The authorizations; POST gives one to a person, a corporation, the citizens of a power, the holders of an office or every simulated citizen |
 | POST | `/api/law/authorizations/:id/revoke` | `law.enforce` | Ends it now |
 
+## Market (`/api/market`)
+
+As `svc-admin`; mounted when `MARKET_URL` and its secret are set.
+
+| Method | Path | Permission | What |
+| --- | --- | --- | --- |
+| GET | `/api/market` | `market.read` | Each good's offers and requests with the best prices, the trades that jammed, the last ones; at most 2 000 orders of each status are read, `complete: false` beyond |
+| POST | `/api/market/trades/:id/settle` | `market.settle` | Moves what did not: the goods, then the money → the trade |
+
 ## Inventory (`/api/inventory`)
 
 As `svc-admin` (ADR 0030); mounted when `INVENTORY_URL` and its secret are set.
@@ -314,3 +324,5 @@ mission (ADR 0028).
 | GET | `/api/mission/missions/:id` | `mission.read` | One mission whatever its visibility → `{ mission, objectives, assignments, players, group, chain, summary, places? }`; 404 if unknown. `places`: its objectives' POIs from `inventory` by id (`null`: unknown to `inventory`), for `inventory.read` (ADR 0026); left out without it, when `INVENTORY_URL` is unset or when `inventory` does not answer |
 | GET | `/api/mission/players/:id/missions` | `mission.read` | What a player took, the newest first: `{ missions: [{ assignment, mission }], total, limit, offset }` (`limit` 1–50) |
 | POST | `/api/mission/missions/:id/cancel` | `mission.write` | Cancels a mission and its active assignments, its escrow refunded → the mission; 404 if unknown, 409 (passed on) when completed. **409 `SIMULATION_MISSION`** for a mission of `universesimulator` (`scriptId` `usim:leg:…`), cancelled through its order (`POST /api/simulation/orders/:id/cancel`), never here |
+| GET | `/api/mission/balance?days` | `mission.read` | How the missions of the last days (1–30, default 7) went: by status, by category, credits earned, and the rewards never paid. The 50 most recent completed missions in doubt are opened; `complete: false` beyond |
+| POST | `/api/mission/missions/:id/settle` | `mission.settle` | `{ playerId }`: tries again to pay a reward earned → `{ settled }`; what was already paid is not paid twice |

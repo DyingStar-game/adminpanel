@@ -61,6 +61,23 @@ describe('transport', () => {
   });
 });
 
+it('warms where things are dearer than usual, in proportion', () => {
+  const price = (villageId: string, resourceId: string, localFactor: number) => ({
+    villageId,
+    resourceId,
+    localFactor,
+    buyPrice: 1,
+    sellPrice: 1,
+    computedAt: '',
+  });
+  const prices = [price('a', 'ore', 4), price('a', 'water', 0.5), price('b', 'ore', 2)];
+  const heat = (resource?: string) =>
+    buildHeat('price', network(), marks, kilo, resource, [...prices, price('c', 'ore', 0.3)]);
+  expect(heat().spots.map((s) => s.weight)).toEqual([1, 0.5]);
+  // Cheap is cold, and still told.
+  expect(heat('water')).toMatchObject({ spots: [], values: new Map([['a', 0.5]]) });
+});
+
 it('writes weights in kilograms, then in tonnes', () => {
   expect([950, 12_375, 1_500].map((kg) => formatMass(kg, 'en'))).toEqual([
     '950 kg',

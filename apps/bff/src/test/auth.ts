@@ -61,6 +61,7 @@ export const setup = (
     npc,
     law,
     mission,
+    market,
     inventory,
     audited,
   } = buildApp({
@@ -85,6 +86,7 @@ export const setup = (
     npc,
     law,
     mission,
+    market,
     inventory,
     audited,
   };

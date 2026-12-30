@@ -7,6 +7,7 @@ import { useHeat } from '~/hooks/useHeat';
 import { useResources } from '~/hooks/useResources';
 import { OptionSelect } from '@/components/molecules/OptionSelect';
 import { cn } from '@/lib/cn';
+import { formatPrice } from '@/lib/simulation';
 import { useAccess } from '~/hooks/useAccess';
 import type { World } from '~/hooks/useWorld';
 import { useNebulaText, type NebulaText } from '~/i18n';
@@ -117,10 +118,12 @@ export function SubjectPanel({ world }: { world: World }) {
         : [],
     [world.hierarchy, id, level],
   );
-  // Over the transport heat, what there is to carry says more than the stocks.
+  // Over a heat, what it is made of says more than the stocks.
   const carried = (mark: Mark) => {
     const kilos = heat?.id === 'transport' ? heat.values.get(mark.id) : undefined;
-    return kilos ? formatMass(kilos, locale) : undefined;
+    if (kilos) return formatMass(kilos, locale);
+    const factor = heat?.id === 'price' ? heat.values.get(mark.id) : undefined;
+    return factor ? `× ${formatPrice(factor, locale)}` : undefined;
   };
   const matches = (text: string) => !wanted || text.toLowerCase().includes(wanted);
   const found = [

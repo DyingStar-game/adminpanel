@@ -518,6 +518,20 @@ export function createMissionMock(
         },
       });
     }),
+    http.post(`${baseUrl}/api/internal/missions/:missionId/settle`, async ({ request, params }) => {
+      tokens.push(request.headers.get('Authorization'));
+      const { playerId } = (await request.json()) as { playerId: string };
+      writes.push(`settle ${String(params.missionId)}`);
+      const found = data.assignments.find(
+        (a) => a.missionId === params.missionId && a.playerId === playerId,
+      );
+      if (!found) return failure(404, 'NOT_FOUND', 'Assignment not found');
+      if (!['completed', 'partially_completed'].includes(found.status)) {
+        return failure(409, 'ASSIGNMENT_NOT_COMPLETED', `Assignment is ${found.status}`);
+      }
+      Object.assign(found, { rewardSettled: true, rewardSettledAt: new Date().toISOString() });
+      return HttpResponse.json({ settlements: [{ settled: true, reason: 'settled' }] });
+    }),
     http.post(`${baseUrl}/api/internal/missions/:missionId/cancel`, ({ request, params }) => {
       tokens.push(request.headers.get('Authorization'));
       const id = String(params.missionId);

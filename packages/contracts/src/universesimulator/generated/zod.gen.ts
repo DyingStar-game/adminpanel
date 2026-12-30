@@ -441,6 +441,16 @@ export const zOrderPage = z.object({
   offset: z.int(),
 });
 
+export const zOrderPreview = z.object({
+  originVillageId: zUuid,
+  destinationVillageId: zUuid,
+  path: z.array(zUuid),
+  distanceM: z.number(),
+  available: z.int(),
+  reward: z.int(),
+  currency: z.string(),
+});
+
 export const zOrderInput = z.object({
   resourceId: zUuid,
   quantity: z.int().gte(1),
@@ -1779,6 +1789,13 @@ export const zCreateOrderAdminBody = zOrderInput;
  * Created
  */
 export const zCreateOrderAdminResponse = zOrder;
+
+export const zPreviewOrderBody = zOrderInput;
+
+/**
+ * Preview
+ */
+export const zPreviewOrderResponse = zOrderPreview;
 
 export const zCancelOrderPath = z.object({
   id: z

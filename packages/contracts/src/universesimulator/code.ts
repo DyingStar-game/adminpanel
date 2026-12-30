@@ -4,6 +4,7 @@ import {
   zForecastInput,
   zGetStockHistoryQuery,
   zMineralSourceInput,
+  zOrderInput,
   zTravelRouteInput,
   zUpdateFlowBody,
   zUuid,
@@ -155,3 +156,12 @@ export const zPanelVillageSettings = z
   })
   .strict();
 export type PanelVillageSettings = z.infer<typeof zPanelVillageSettings>;
+
+/** A delivery asked by hand (`POST /api/admin/orders`): from the nearest surplus without origin. */
+export const zPanelOrder = zOrderInput
+  .strict()
+  .refine((o) => o.originVillageId !== o.destinationVillageId, {
+    message: 'The origin is the destination',
+    path: ['originVillageId'],
+  });
+export type PanelOrder = z.infer<typeof zPanelOrder>;

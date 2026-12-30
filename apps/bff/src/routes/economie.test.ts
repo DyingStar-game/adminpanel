@@ -23,6 +23,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });
@@ -32,6 +33,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
       law: undefined,
       npc: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
       social: createSocialClient({ baseUrl: 'http://social.test', timeoutMs: 1000 }),
     }).request('/api/panel');

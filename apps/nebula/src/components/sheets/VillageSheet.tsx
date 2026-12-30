@@ -13,6 +13,7 @@ import { compareHealth, needHealth, type Mark } from '~/lib/marks';
 import { momentText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { PowerChain } from '../PowerChain';
+import { SendDelivery } from '../SendDelivery';
 import { ForecastSheet } from './ForecastSheet';
 import { PastSheet } from './PastSheet';
 import { Sheet } from './Sheet';
@@ -44,6 +45,7 @@ export function VillageSheet({
   const village = world.network?.villages.find((v) => v.id === mark.id);
   const resources = useResources(!!village);
   const [adjusting, setAdjusting] = useState<VillageStock | null>(null);
+  const [supplying, setSupplying] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [over, setOver] = useState<'past' | 'future' | null>(null);
   const title = mark.name ?? n('kinds.village');
@@ -127,6 +129,11 @@ export function VillageSheet({
               </Link>
             </Button>
             {manages && (
+              <Button size="sm" variant="outline" onClick={() => setSupplying(!supplying)}>
+                {n('delivery.here')}
+              </Button>
+            )}
+            {manages && (
               <Button size="sm" variant="outline" onClick={() => setConnecting(true)}>
                 {n('village.connect')}
               </Button>
@@ -135,6 +142,9 @@ export function VillageSheet({
         }
         footer={where}
       >
+        {supplying && (
+          <SendDelivery world={world} to={village.id} onDone={() => setSupplying(false)} />
+        )}
         <section className="flex flex-col gap-4">
           <h3 className="text-sm font-medium">{n('village.stocks')}</h3>
           {stocks.length === 0 && (

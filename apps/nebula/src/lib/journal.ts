@@ -101,6 +101,9 @@ export const ACTION_NAMES: Record<string, ActionName> = {
   'law POST /authorizations': 'permit',
   'law POST /authorizations/:id/revoke': 'permitRevoke',
   'mission POST /missions/:id/cancel': 'missionCancel',
+  'mission POST /missions/:id/settle': 'missionPay',
+  'market POST /trades/:id/settle': 'tradeSettle',
+  'simulation POST /orders': 'orderCreate',
 };
 
 export const actionKey = ({ section, action }: JournalEntry): NebulaKey | null => {
@@ -111,6 +114,8 @@ export const actionKey = ({ section, action }: JournalEntry): NebulaKey | null =
 /** What a line is about, when the map has a sheet for it. */
 export function subjectOfEntry({ section, action, target }: JournalEntry): Selection | null {
   if (!target) return null;
+  if (section === 'simulation' && action.includes('/orders/:id'))
+    return { kind: 'order', id: target };
   if (section === 'items') return { kind: 'object', id: target };
   if (section === 'npc' && /\/npcs\/:id/.test(action)) return { kind: 'npc', id: target };
   if (section === 'social' && /\/players\/:playerId/.test(action))

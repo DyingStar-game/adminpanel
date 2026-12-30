@@ -1,9 +1,10 @@
 import type { V } from '@dyingstar-admin/schemas';
+import type { LocalPrice } from '@dyingstar-admin/contracts/universesimulator';
 import { legsOf } from './chain';
 import { needHealth, type Mark, type Network } from './marks';
 
 /** What the map can be warmed by, over the economy. */
-export const HEATS = ['shortage', 'transport'] as const;
+export const HEATS = ['shortage', 'price', 'transport'] as const;
 export type HeatId = (typeof HEATS)[number];
 
 export interface Heat {
@@ -11,7 +12,7 @@ export interface Heat {
   /** Weights go from 0 (cold, not drawn) to 1. */
   spots: { at: V; weight: number }[];
   lines: { from: V; to: V; weight: number }[];
-  /** By village: how much it lacks (0 to 1), or the kilograms to carry from or to it. */
+  /** By village: how much it lacks (0 to 1), the kilograms to carry, or times the usual price. */
   values: ReadonlyMap<string, number>;
 }
 
@@ -33,11 +34,36 @@ export function buildHeat(
   /** Kilograms of one unit: litres, crates and ore are carried by the same trucks. */
   massOf: (resourceId: string) => number,
   resource?: string,
+  prices: readonly LocalPrice[] = [],
 ): Heat {
   const at = new Map(marks.map((m) => [m.id, m.at]));
+  if (id === 'price') return dearness(prices, at, resource);
   return id === 'shortage'
     ? shortages(network, at, resource)
     : transports(network, at, massOf, resource);
+}
+
+/** Times the usual price at which a place cannot get any warmer: the simulator's own ceiling. */
+const DEAREST = 4;
+
+/** Where things cost more than elsewhere: the dearest good of each village, or the one looked at. */
+function dearness(
+  prices: readonly LocalPrice[],
+  at: ReadonlyMap<string, V>,
+  resource?: string,
+): Heat {
+  const values = new Map<string, number>();
+  for (const { villageId, resourceId, localFactor } of prices) {
+    if (resource && resourceId !== resource) continue;
+    values.set(villageId, Math.max(values.get(villageId) ?? 0, localFactor));
+  }
+  const spots = [...values].flatMap(([id, factor]) => {
+    const place = at.get(id);
+    // Twice the price is half as warm as four times: people read prices in proportions.
+    const weight = Math.min(1, Math.log(factor) / Math.log(DEAREST));
+    return place && weight > 0 ? [{ at: place, weight }] : [];
+  });
+  return { id: 'price', spots, lines: [], values };
 }
 
 function shortages(network: Network, at: ReadonlyMap<string, V>, resource?: string): Heat {

@@ -36,6 +36,7 @@ describe('BFF app', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
       // Public when set (the browser opens it, ADR 0027): unset here.

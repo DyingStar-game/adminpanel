@@ -16,6 +16,7 @@ export const JOURNAL_SECTIONS = {
   npc: Permission.npcView,
   law: Permission.lawWrite,
   mission: Permission.missionRead,
+  market: Permission.marketRead,
 } as const satisfies Record<string, Permission>;
 export type JournalSection = keyof typeof JOURNAL_SECTIONS;
 export const JOURNAL_SECTION_IDS = Object.keys(JOURNAL_SECTIONS) as [

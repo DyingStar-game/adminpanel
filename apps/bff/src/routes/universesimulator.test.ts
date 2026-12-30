@@ -169,6 +169,19 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect(body.villages).toHaveLength(4);
   });
 
+  it('prices a delivery without ordering it, then orders it', async () => {
+    const { request, universesimulator } = buildApp();
+    const ask = (path: string, body: object) =>
+      request(`/api/simulation/orders${path}`, { method: 'POST', body: JSON.stringify(body) });
+    const order = { resourceId: sim.water, quantity: 10, destinationVillageId: sim.f0001 };
+    expect(await (await ask('/preview', order)).json()).toMatchObject({ reward: 110 });
+    expect(universesimulator.writes).toHaveLength(0);
+    expect((await ask('', order)).status).toBe(201);
+    expect((await ask('', { ...order, quantity: 0 })).status).toBe(400);
+    expect((await ask('', { ...order, originVillageId: sim.f0001 })).status).toBe(400);
+    expect(universesimulator.writes).toHaveLength(1);
+  });
+
   it('pauses, resumes, ticks and cancels an order, recording each write', async () => {
     const { request, universesimulator, audited } = buildApp();
     const post = (path: string) => request(`/api/simulation${path}`, { method: 'POST' });

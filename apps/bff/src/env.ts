@@ -46,6 +46,7 @@ const EnvSchema = z.object({
   JOURNAL_DAYS: z.coerce.number().int().positive().default(180),
   MISSION_URL: optionalString,
   INVENTORY_URL: optionalString,
+  MARKET_URL: optionalString,
   /**
    * The cluster NPC client's studio, its public address (ADR 0033): how the NPCs it plays live is
    * managed there, the NPCs section links to it. Unset: no links. Not an internal URL: the

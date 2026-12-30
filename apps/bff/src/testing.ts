@@ -12,6 +12,7 @@ import {
   createEconomieMock,
   createInventoryMock,
   createLawMock,
+  createMarketMock,
   createMissionMock,
   createSocialMock,
   createUniversesimulatorMock,
@@ -20,6 +21,7 @@ import {
   NPC_URL,
   INVENTORY_URL,
   LAW_URL,
+  MARKET_URL,
   MISSION_URL,
   PERSISTENCE_URL,
   SOCIAL_URL,
@@ -32,6 +34,7 @@ import { createNpcClient } from './clients/npc';
 import { createUniversesimulatorClient } from './clients/universesimulator';
 import { createInventoryClient } from './clients/inventory';
 import { createLawClient } from './clients/law';
+import { createMarketClient } from './clients/market';
 import { createMissionClient } from './clients/mission';
 import { createSocialClient } from './clients/social';
 import fallback from './definitions/fallback.json';
@@ -63,6 +66,7 @@ export function createInProcessBff({
   const npc = createNpcMock();
   const law = createLawMock();
   const mission = createMissionMock();
+  const market = createMarketMock();
   const inventory = createInventoryMock();
   const app = createApp({
     auth: false,
@@ -87,6 +91,11 @@ export function createInProcessBff({
     }),
     npc: createNpcClient({ baseUrl: NPC_URL, timeoutMs: 1000 }),
     law: createLawClient({ baseUrl: LAW_URL, timeoutMs: 1000 }),
+    market: createMarketClient({
+      baseUrl: MARKET_URL,
+      timeoutMs: 1000,
+      serviceToken: () => Promise.resolve('svc-admin-token'),
+    }),
     mission: createMissionClient({
       baseUrl: MISSION_URL,
       timeoutMs: 1000,
@@ -116,6 +125,7 @@ export function createInProcessBff({
     npc,
     law,
     mission,
+    market,
     inventory,
     handlers: [
       ...persistence.handlers,
@@ -125,6 +135,7 @@ export function createInProcessBff({
       ...npc.handlers,
       ...law.handlers,
       ...mission.handlers,
+      ...market.handlers,
       ...inventory.handlers,
       http.all('*/api/*', forward),
       http.get('*/health', forward),

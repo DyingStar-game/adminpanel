@@ -16,6 +16,7 @@ import {
 import type { EconomieClient } from './clients/economie';
 import type { InventoryClient } from './clients/inventory';
 import type { LawClient } from './clients/law';
+import type { MarketClient } from './clients/market';
 import type { MissionClient } from './clients/mission';
 import type { SocialClient } from './clients/social';
 import type { NpcClient } from './clients/npc';
@@ -34,6 +35,7 @@ import { inventoryRoutes } from './routes/inventory';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
 import { lawRoutes } from './routes/law';
+import { marketRoutes } from './routes/market';
 import { missionRoutes } from './routes/mission';
 import { socialRoutes } from './routes/social';
 import { terrainRoutes } from './routes/terrain';
@@ -90,6 +92,8 @@ export interface AppOptions {
    * answer 404 and the SPA hides it.
    */
   mission?: MissionClient | undefined;
+  /** `market` of this environment, likewise. */
+  market?: MarketClient | undefined;
   /**
    * `inventory` of this environment (ADR 0026): the POIs named on a mission's page, a
    * discoverer's POI renamed (ADR 0032); without it or without `svc-admin`, the objectives show
@@ -130,6 +134,7 @@ export function createApp({
   npc,
   law,
   mission,
+  market,
   inventory,
   npcStudioUrl,
   terrain,
@@ -186,6 +191,7 @@ export function createApp({
           ...(weather ? ['weather'] : []),
           // Its catalogue is its internal API only: nothing to show without `svc-admin`.
           ...(mission?.readsCatalogue ? ['mission'] : []),
+          ...(market?.reads ? ['market'] : []),
           // Its POIs, read through `svc-admin` too (ADR 0026).
           ...(inventory?.readsPois ? ['inventory'] : []),
         ],
@@ -274,6 +280,10 @@ export function createApp({
   if (mission?.readsCatalogue) {
     api.use('/mission/*', auditWrites('mission', audit, journal));
     api.route('/mission', missionRoutes(mission, inventory));
+  }
+  if (market?.reads) {
+    api.use('/market/*', auditWrites('market', audit, journal), requirePermission('market.read'));
+    api.route('/market', marketRoutes(market));
   }
   app.route('/api', api);
   // Registered after the API routes and before the SPA fallback, so unknown API paths never

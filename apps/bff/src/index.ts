@@ -7,6 +7,7 @@ import { createEconomieClient } from './clients/economie';
 import { createNpcClient } from './clients/npc';
 import { createInventoryClient } from './clients/inventory';
 import { createLawClient } from './clients/law';
+import { createMarketClient } from './clients/market';
 import { createMissionClient } from './clients/mission';
 import { createSocialClient, registerStaffInSocial } from './clients/social';
 import { createTerrainClient } from './clients/terrain';
@@ -63,6 +64,13 @@ const inventory = env.INVENTORY_URL
       serviceToken,
     })
   : undefined;
+const market = env.MARKET_URL
+  ? createMarketClient({
+      baseUrl: env.MARKET_URL,
+      timeoutMs: env.SERVICE_TIMEOUT_MS,
+      serviceToken,
+    })
+  : undefined;
 const app = createApp({
   environment: env.ENVIRONMENT,
   gameServerName: env.GAME_SERVER_NAME,
@@ -73,6 +81,7 @@ const app = createApp({
   npc,
   law,
   mission,
+  market,
   inventory,
   npcStudioUrl: env.NPC_STUDIO_URL,
   terrain: env.TERRAIN_URL

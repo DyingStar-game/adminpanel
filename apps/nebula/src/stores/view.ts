@@ -7,7 +7,7 @@ import { SUBJECT_IDS, type OverlayId, type LayerId, type SubjectId } from '~/lib
 
 /** What is picked on the map: a thing drawn on the ground, a route, or a body. */
 export type Selection = {
-  kind: MarkKind | 'route' | 'body' | 'power' | 'resource' | 'report' | 'placeName';
+  kind: MarkKind | 'route' | 'body' | 'power' | 'resource' | 'report' | 'placeName' | 'order';
   id: string;
 };
 

@@ -2,6 +2,7 @@ import {
   zMissionAsServed,
   zMissionCatalogue,
   zMissionDetailAsServed,
+  zMissionSettlements,
   zPlayerMissions,
   type MissionCatalogueQuery,
 } from '@dyingstar-admin/contracts/mission';
@@ -47,6 +48,11 @@ export function createMissionClient({ baseUrl, timeoutMs, serviceToken }: Missio
      */
     cancel: (id: string) =>
       internal('POST', `/missions/${encodeURIComponent(id)}/cancel`, zMissionAsServed),
+    /** Tries again to pay the shares not paid; what already was is not paid twice. */
+    settle: (id: string, playerId: string) =>
+      internal('POST', `/missions/${encodeURIComponent(id)}/settle`, zMissionSettlements, {
+        body: { playerId },
+      }),
     /** Whether the catalogue is configured (`svc-admin`'s secret). */
     readsCatalogue: hasServiceToken,
   };

@@ -818,6 +818,49 @@ export function createUniversesimulatorMock(
       ...(body === undefined ? {} : { body }),
     });
   /** A write's JSON body, recorded; null when it is not a JSON object. */
+  /** `planner.rs` › `manual_path`, over direct routes only: from the origin, or a neighbour. */
+  const wantedOrder = (body: Record<string, unknown> | null) => {
+    const to = String(body?.destinationVillageId);
+    const route = data.routes.find(
+      (r) =>
+        [r.fromVillageId, r.toVillageId].includes(to) &&
+        (!body?.originVillageId ||
+          [r.fromVillageId, r.toVillageId].includes(String(body.originVillageId))),
+    );
+    if (!route) return null;
+    const from = route.fromVillageId === to ? route.toVillageId : route.fromVillageId;
+    const quantity = Number(body?.quantity);
+    const resourceId = String(body?.resourceId);
+    const at = new Date().toISOString();
+    const order: Order = {
+      id: 'a7e50000-0000-4000-8000-0000000000b9',
+      kind: 'transport',
+      federationId: data.federation.id,
+      resourceId,
+      quantity,
+      originVillageId: from,
+      destinationVillageId: to,
+      path: [from, to],
+      status: 'planned',
+      trigger: 'manual',
+      totalReward: 0,
+      createdBy: 'dev-admin',
+      lastError: null,
+      createdAt: at,
+      updatedAt: at,
+      legs: [],
+    };
+    const preview = {
+      originVillageId: from,
+      destinationVillageId: to,
+      path: order.path,
+      distanceM: route.distanceM,
+      available: 1_000,
+      reward: 100 + quantity,
+      currency: 'credits',
+    };
+    return { order, preview };
+  };
   const bodyOf = async (request: Request): Promise<Record<string, unknown> | null> => {
     const body: unknown = await request.json().catch(() => null);
     wrote(request, body);
@@ -1125,6 +1168,20 @@ export function createUniversesimulatorMock(
       wrote(request);
       data.simulation.state.paused = params.action === 'pause';
       return HttpResponse.json(data.simulation.state);
+    }),
+    http.post(`${admin}/orders/preview`, async ({ request }) => {
+      seen(request);
+      const wanted = wantedOrder((await request.json()) as Record<string, unknown>);
+      return wanted
+        ? HttpResponse.json(wanted.preview)
+        : failure(409, 'NO_ROUTE', 'no route or no supplier for this order');
+    }),
+    http.post(`${admin}/orders`, async ({ request }) => {
+      seen(request);
+      const wanted = wantedOrder(await bodyOf(request));
+      if (!wanted) return failure(409, 'NO_ROUTE', 'no route or no supplier for this order');
+      data.orders.unshift(wanted.order);
+      return HttpResponse.json(wanted.order, { status: 201 });
     }),
     http.post(`${admin}/orders/:id/cancel`, ({ request, params }) => {
       seen(request);

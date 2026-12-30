@@ -1,0 +1,21 @@
+import { expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import { useInProcessBff } from '@/test/bff';
+import { renderNebula, world } from '~/test/render';
+import { Overlay } from './Overlay';
+
+it.each([
+  ['orders', 'Orders'],
+  ['missions', 'Missions'],
+  ['market', 'Market'],
+  ['journal', 'The journal'],
+] as const)('opens %s over the list', async (desk, name) => {
+  useInProcessBff();
+  renderNebula(<Overlay world={world()} bodies={[]} />, { view: { desk } });
+  expect(await screen.findByRole('region', { name })).toBeInTheDocument();
+});
+
+it('leaves the list alone otherwise', () => {
+  renderNebula(<Overlay world={world()} bodies={[]} />);
+  expect(screen.queryByRole('region')).not.toBeInTheDocument();
+});

@@ -1,6 +1,9 @@
 import {
   zCancelEventResponse,
   zCancelOrderResponse,
+  zCreateOrderAdminResponse,
+  zPreviewOrderResponse,
+  type OrderInput,
   zChangeScenarioResponse,
   zCreateScenarioResponse,
   zDeleteScenarioResponse,
@@ -156,6 +159,11 @@ export function createUniversesimulatorClient({
     resume: (token: Token) =>
       call('POST', token, admin('/simulation/resume'), zResumeSimulationResponse),
     /** Cancels the published mission, releases the hold, closes the order; 409 once closed. */
+    /** What a delivery would be and cost, without ordering it. */
+    previewOrder: (token: Token, body: OrderInput) =>
+      call('POST', token, admin('/orders/preview'), zPreviewOrderResponse, { body }),
+    createOrder: (token: Token, body: OrderInput) =>
+      call('POST', token, admin('/orders'), zCreateOrderAdminResponse, { body }),
     cancelOrder: (token: Token, orderId: string) =>
       call('POST', token, admin(`/orders/${id(orderId)}/cancel`), zCancelOrderResponse),
     // Configuration (ADR 0025 › Configuration): villages, their policies and flows, warehouses'

@@ -24,6 +24,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });
@@ -35,6 +36,7 @@ describe('social moderation routes (ADR 0024)', () => {
       npc: undefined,
       law: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
     }).request('/api/panel');
     expect(await reading.json()).toMatchObject({ services: ['persistence', 'social'] });
@@ -46,6 +48,7 @@ describe('social moderation routes (ADR 0024)', () => {
       npc: undefined,
       law: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
     }).request('/api/panel');
     expect(await without.json()).toMatchObject({ services: ['persistence'] });
@@ -60,6 +63,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });

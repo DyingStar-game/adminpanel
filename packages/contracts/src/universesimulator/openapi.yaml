@@ -1238,6 +1238,27 @@ paths:
                 $ref: '#/components/schemas/Order'
         '409':
           $ref: '#/components/responses/Error'
+  /api/admin/orders/preview:
+    post:
+      tags:
+      - Admin
+      operationId: previewOrder
+      summary: What a manual order would be and cost, without making it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPreview'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/admin/orders/{id}/cancel:
     post:
       tags:
@@ -3141,6 +3162,28 @@ components:
           type: integer
         offset:
           type: integer
+    OrderPreview:
+      type: object
+      required: [originVillageId, destinationVillageId, path, distanceM, available, reward, currency]
+      properties:
+        originVillageId:
+          $ref: '#/components/schemas/Uuid'
+        destinationVillageId:
+          $ref: '#/components/schemas/Uuid'
+        path:
+          type: array
+          items:
+            $ref: '#/components/schemas/Uuid'
+        distanceM:
+          type: number
+        available:
+          type: integer
+          description: What the origin holds of it now
+        reward:
+          type: integer
+          description: What the treasury would pay, at today's price
+        currency:
+          type: string
     OrderInput:
       type: object
       additionalProperties: false

@@ -1,11 +1,10 @@
-import { XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
 import type { Body } from '~/lib/bodies';
 import { DESKS, type DeskId } from '~/lib/subjects';
 import { useView } from '~/stores/view';
-import { LIST_PLACE, Panel } from '../Panel';
+import { ListPanel } from '../ListPanel';
 import { ToolLink } from '../ToolLink';
 import { CaseList } from './CaseList';
 import { PlaceNameList } from './PlaceNameList';
@@ -19,19 +18,7 @@ export function DeskPanel({ desk, bodies }: { desk: DeskId; bodies: readonly Bod
   const desks = DESKS.filter(access);
   const shown = desks.find((d) => d.desk === desk);
   return (
-    <Panel aria-label={n('attention.title')} className={LIST_PLACE}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{n('attention.title')}</h2>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={n('desk.close')}
-          title={n('desk.close')}
-          onClick={() => openDesk(null)}
-        >
-          <XIcon />
-        </Button>
-      </div>
+    <ListPanel title={n('attention.title')}>
       <div role="group" aria-label={n('desk.which')} className="flex flex-wrap gap-1">
         {desks.map(({ desk: id, icon: Icon, label }) => (
           <Button
@@ -56,6 +43,6 @@ export function DeskPanel({ desk, bodies }: { desk: DeskId; bodies: readonly Bod
           </ToolLink>
         </Button>
       )}
-    </Panel>
+    </ListPanel>
   );
 }

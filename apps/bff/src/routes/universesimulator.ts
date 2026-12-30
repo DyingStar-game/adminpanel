@@ -33,6 +33,7 @@ import {
   zPanelStockHistoryQuery,
   zPanelVillagePolicy,
   zPanelVillageSettings,
+  zPanelOrder,
   zPanelVillageUpdate,
   zPanelWorldFile,
   zPanelWarehouseCapacity,
@@ -231,6 +232,12 @@ export function universesimulatorRoutes(
       )
       .post('/simulation/resume', manage, async (c) =>
         c.json(await simulation.resume(token(c.var.session))),
+      )
+      .post('/orders/preview', manage, validate('json', zPanelOrder), async (c) =>
+        c.json(await simulation.previewOrder(token(c.var.session), c.req.valid('json'))),
+      )
+      .post('/orders', manage, validate('json', zPanelOrder), async (c) =>
+        c.json(await simulation.createOrder(token(c.var.session), c.req.valid('json')), 201),
       )
       .post('/orders/:id/cancel', manage, validate('param', zCancelOrderPath), async (c) => {
         await simulation.cancelOrder(token(c.var.session), c.req.valid('param').id);

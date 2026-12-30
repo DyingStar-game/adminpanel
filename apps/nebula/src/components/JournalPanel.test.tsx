@@ -20,6 +20,6 @@ it('has what was just done, and only the sections of the account', async () => {
     'Everything',
     'Players',
   ]);
-  await userEvent.click(screen.getByRole('button', { name: 'Close the journal' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(useView.getState().desk).toBeNull();
 });

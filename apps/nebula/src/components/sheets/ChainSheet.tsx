@@ -11,6 +11,7 @@ import { buildChain, buildFlow, STEPS, type Chain, type Shortage, type Step } fr
 import { needHealth, type Network } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { FlowDiagram } from '../FlowDiagram';
+import { ResourcePrices } from './ResourcePrices';
 import { Sheet } from './Sheet';
 
 /** Villages explained at once: the rest is counted. */
@@ -43,7 +44,7 @@ interface LoadedProps {
 
 function Loaded({ id, network, sources }: LoadedProps) {
   const { n, locale } = useNebulaText();
-  const { goTo, follow } = useView.getState();
+  const { goTo, follow, openDesk } = useView.getState();
   const resources = useResources();
   const resource = resources.find((r) => r.id === id);
   const input = resources.find((r) => r.code === resource?.refinedFrom);
@@ -77,10 +78,8 @@ function Loaded({ id, network, sources }: LoadedProps) {
       }
       actions={
         <>
-          <Button size="sm" asChild>
-            <Link to="/simulation" search={{ tab: 'orders' }}>
-              {n('chain.orders')}
-            </Link>
+          <Button size="sm" onClick={() => openDesk('orders')}>
+            {n('chain.orders')}
           </Button>
           <Button size="sm" variant="outline" asChild>
             <Link to="/simulation" search={{ tab: 'prices' }}>
@@ -112,6 +111,12 @@ function Loaded({ id, network, sources }: LoadedProps) {
           <FlowDiagram flow={flow} nameOf={(v) => names.get(v) ?? v} onPick={pick} />
         </section>
       )}
+      <ResourcePrices
+        resource={id}
+        label={resource?.label ?? id}
+        nameOf={(v) => names.get(v) ?? '…'}
+        onPick={pick}
+      />
       {chain.shortages.length > 0 && (
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">{n('chain.who')}</h3>

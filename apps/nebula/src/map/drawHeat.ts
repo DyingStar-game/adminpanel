@@ -5,6 +5,7 @@ import type { Camera, Projection, Viewport } from '~/lib/camera';
 /** One hue each, from dark to light: the lighter, the more. */
 export const RAMPS: Record<HeatId, readonly [string, string, string]> = {
   shortage: ['#7f1d1d', '#ef4444', '#fed7aa'],
+  price: ['#581c87', '#d946ef', '#fae8ff'],
   transport: ['#164e63', '#06b6d4', '#cffafe'],
 };
 
