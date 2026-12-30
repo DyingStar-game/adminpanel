@@ -62,3 +62,14 @@ it('gives the place picked to the NPC that waits for one', async () => {
   });
   expect(useView.getState().selection).toBeNull();
 });
+
+it('takes a click on the ground as the middle of the zone being drawn', async () => {
+  const drawing = { id: null, name: '', at: null, radiusM: 30 };
+  renderNebula(canvas({ body: planet }), { view: { bodyId: 'planet', drawing } });
+  await waitFor(() => {
+    click(screen.getByRole('application', { name: 'Sandbox' }), 500, 400);
+    expect(useView.getState().drawing?.at).toHaveLength(3);
+  });
+  // The village under the pointer is not picked meanwhile.
+  expect(useView.getState().selection).toBeNull();
+});

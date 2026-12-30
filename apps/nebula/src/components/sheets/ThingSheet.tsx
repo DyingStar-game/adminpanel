@@ -8,6 +8,7 @@ import { isDay, type Body } from '~/lib/bodies';
 import { nearest, type Mark } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { ChainSheet } from './ChainSheet';
+import { LawSheet } from './LawSheet';
 import { NpcSheet } from './NpcSheet';
 import { ObjectSheet } from './ObjectSheet';
 import { OrderSheet } from './OrderSheet';
@@ -18,6 +19,7 @@ import { RouteSheet } from './RouteSheet';
 import { VillageEvents } from './VillageEvents';
 import { VillageSheet } from './VillageSheet';
 import { VillageWeather } from './VillageWeather';
+import { ZoneSheet } from './ZoneSheet';
 
 interface ThingSheetProps {
   body: Body;
@@ -43,6 +45,10 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
   }
   if (selection.kind === 'order') {
     return <OrderSheet key={selection.id} id={selection.id} world={world} />;
+  }
+  if (selection.kind === 'law') return <LawSheet key={selection.id} id={selection.id} />;
+  if (selection.kind === 'zone') {
+    return <ZoneSheet key={selection.id} id={selection.id} world={world} body={body} />;
   }
   if (selection.kind === 'resource') {
     return <ChainSheet key={selection.id} id={selection.id} world={world} />;

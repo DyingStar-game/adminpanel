@@ -9,6 +9,10 @@ it.each([
   ['missions', 'Missions'],
   ['market', 'Market'],
   ['journal', 'The journal'],
+  ['laws', 'Laws'],
+  ['offences', 'Offences'],
+  ['authorizations', 'Authorizations'],
+  ['zones', 'Zones'],
 ] as const)('opens %s over the list', async (desk, name) => {
   useInProcessBff();
   renderNebula(<Overlay world={world()} bodies={[]} />, { view: { desk } });

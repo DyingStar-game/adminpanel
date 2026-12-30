@@ -85,7 +85,17 @@ export interface Tool extends Access {
 const DESK_IDS = ['reports', 'placeNames', 'sanctions'] as const;
 export type DeskId = (typeof DESK_IDS)[number];
 /** What takes the place of the subject's list, whatever the subject. */
-export type OverlayId = DeskId | 'journal' | 'npcWatch' | 'orders' | 'missions' | 'market';
+export type OverlayId =
+  | DeskId
+  | 'journal'
+  | 'npcWatch'
+  | 'orders'
+  | 'missions'
+  | 'market'
+  | 'laws'
+  | 'offences'
+  | 'zones'
+  | 'authorizations';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
 export type LayerId = HeatId | SkyId | 'events';
@@ -157,6 +167,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.laws',
+        desk: 'laws',
         icon: ScaleIcon,
         to: '/laws',
         search: () => ({ tab: 'laws', page: 1 }),
@@ -165,6 +176,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.offences',
+        desk: 'offences',
         icon: GavelIcon,
         to: '/laws',
         search: () => ({ tab: 'offences', page: 1 }),
@@ -172,6 +184,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.zones',
+        desk: 'zones',
         icon: SquareDashedIcon,
         to: '/laws',
         search: () => ({ tab: 'zones', page: 1 }),
@@ -179,6 +192,7 @@ export const SUBJECTS: readonly Subject[] = [
       {
         ...law,
         label: 'tools.authorizations',
+        desk: 'authorizations',
         icon: StampIcon,
         to: '/laws',
         search: () => ({ tab: 'authorizations', page: 1 }),

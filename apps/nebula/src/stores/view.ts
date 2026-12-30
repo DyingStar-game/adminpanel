@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import type { V } from '@dyingstar-admin/schemas';
 import type { MarkKind } from '~/lib/marks';
+import type { ZoneDraft } from '~/lib/zones';
 import type { Family } from '~/lib/events';
 import type { Moment } from '~/lib/past';
 import type { PoliticalLevel } from '~/lib/powers';
@@ -7,7 +9,17 @@ import { SUBJECT_IDS, type OverlayId, type LayerId, type SubjectId } from '~/lib
 
 /** What is picked on the map: a thing drawn on the ground, a route, or a body. */
 export type Selection = {
-  kind: MarkKind | 'route' | 'body' | 'power' | 'resource' | 'report' | 'placeName' | 'order';
+  kind:
+    | MarkKind
+    | 'route'
+    | 'body'
+    | 'power'
+    | 'resource'
+    | 'report'
+    | 'placeName'
+    | 'order'
+    | 'law'
+    | 'zone';
   id: string;
 };
 
@@ -33,7 +45,11 @@ interface ViewState {
   /** What waits for someone and is being handled, over the subject's list. */
   desk: OverlayId | null;
   /** Where the camera should go; taken by the map once. */
-  target: { markId: string } | 'everything' | null;
+  target: { markId: string } | { at: V; metresPerPixel: number } | 'everything' | null;
+  /** The power whose laws are looked at; undefined for all. */
+  lawsOf: string | undefined;
+  /** A zone being drawn: the next click on the ground is its middle. */
+  drawing: ZoneDraft | null;
   enterBody: (id: string) => void;
   leaveBody: () => void;
   setSubject: (subject: SubjectId) => void;
@@ -53,6 +69,11 @@ interface ViewState {
   setEventFamily: (family: Family | null) => void;
   send: (npc: { id: string; name: string } | null) => void;
   openDesk: (desk: OverlayId | null) => void;
+  /** Opens the laws, of one power or of all. */
+  showLaws: (power?: string) => void;
+  draw: (zone: ZoneDraft | null) => void;
+  /** Selects what the map has no mark for, and brings the camera over it. */
+  flyTo: (selection: Selection, at: V, metresPerPixel: number) => void;
   arrived: () => void;
 }
 
@@ -71,10 +92,20 @@ export const useView = create<ViewState>()((set) => ({
   sending: null,
   desk: null,
   target: null,
+  lawsOf: undefined,
+  drawing: null,
   enterBody: (bodyId) => set({ bodyId, selection: null }),
   leaveBody: () =>
-    set({ bodyId: null, selection: null, moment: null, sending: null, target: null }),
-  setSubject: (subject) => set({ subject, selection: null, moment: null, desk: null }),
+    set({
+      bodyId: null,
+      selection: null,
+      moment: null,
+      sending: null,
+      target: null,
+      drawing: null,
+    }),
+  setSubject: (subject) =>
+    set({ subject, selection: null, moment: null, desk: null, drawing: null }),
   select: (selection) => set({ selection }),
   goTo: (selection, subject, markId = selection.id) =>
     set({
@@ -97,7 +128,18 @@ export const useView = create<ViewState>()((set) => ({
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),
   send: (sending) => set({ sending }),
-  openDesk: (desk) => set({ desk, selection: null, moment: null }),
+  openDesk: (desk) => set({ desk, selection: null, moment: null, drawing: null }),
+  showLaws: (lawsOf) =>
+    set({
+      lawsOf,
+      subject: 'territory',
+      desk: 'laws',
+      selection: null,
+      moment: null,
+      drawing: null,
+    }),
+  draw: (drawing) => set({ drawing }),
+  flyTo: (selection, at, metresPerPixel) => set({ selection, target: { at, metresPerPixel } }),
   arrived: () => set({ target: null }),
 }));
 

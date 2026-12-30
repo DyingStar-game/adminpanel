@@ -30,10 +30,6 @@ it('says who leads it and what it holds, and goes down to a commune', async () =
   expect(await screen.findByText(/^Led by .+ \(Head of State\)/)).toBeInTheDocument();
   const figures = screen.getAllByRole('definition').map((d) => d.textContent);
   expect(figures).toEqual(['1', '250', '1']);
-  expect(screen.getByRole('link', { name: 'Its laws' })).toHaveAttribute(
-    'href',
-    expect.stringContaining(ids.country),
-  );
   await userEvent.click(screen.getByRole('button', { name: 'Port Gaea' }));
   expect(useView.getState().selection).toEqual({ kind: 'power', id: ids.commune });
 });
@@ -43,6 +39,7 @@ it('can be attached to a higher power by who may manage politics', async () => {
   renderNebula(<PowerSheet power={commune} world={held} />, {
     permissions: ['social.moderate', 'social.politicsWrite'],
   });
+  await userEvent.click(await screen.findByRole('button', { name: 'Run it' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Attach' }));
   expect(await screen.findByRole('dialog')).toHaveTextContent('Port Gaea');
 });
@@ -51,5 +48,7 @@ it('shows a narrator who is above, and changes nothing', async () => {
   useInProcessBff();
   renderNebula(<PowerSheet power={commune} world={held} />, { permissions: ['law.write'] });
   expect(await screen.findByText('Belongs to Tarsis Union.')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Attach' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Run it' })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole('button', { name: 'Its laws' }));
+  expect(useView.getState()).toMatchObject({ desk: 'laws', lawsOf: ids.commune });
 });

@@ -117,6 +117,8 @@ export function subjectOfEntry({ section, action, target }: JournalEntry): Selec
   if (!target) return null;
   if (section === 'simulation' && action.includes('/orders/:id'))
     return { kind: 'order', id: target };
+  if (section === 'law' && action.includes('/laws/:id')) return { kind: 'law', id: target };
+  if (section === 'law' && action.includes('/zones/:id')) return { kind: 'zone', id: target };
   if (section === 'items') return { kind: 'object', id: target };
   if (section === 'npc' && /\/npcs\/:id/.test(action)) return { kind: 'npc', id: target };
   if (section === 'social' && /\/players\/:playerId/.test(action))

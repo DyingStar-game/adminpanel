@@ -19,10 +19,12 @@ import { named, peopleOf, type Someone } from '~/village/people';
 import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
+import type { ZoneSpot } from '~/lib/zones';
 import type { Announced } from '~/lib/events';
 import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
 import { WeatherPainter, type WeatherScene } from './drawWeather';
+import { drawZones, type ZoneHit } from './drawZones';
 import { INK, markColor, shade } from './palette';
 
 export interface BodyScene {
@@ -57,6 +59,8 @@ export interface BodyScene {
   fields: { id: string; at: V }[];
   /** Inhabitants of each simulated village, and how far its streets go. */
   streets: { id: string; at: V; population: number; radius: number }[];
+  /** The zones of the laws, when they are looked at. */
+  zones: readonly ZoneSpot[];
   selection: Selection | null;
   hovered: string | null;
 }
@@ -64,6 +68,7 @@ export interface BodyScene {
 export type Hit =
   | { kind: 'cluster'; cluster: Cluster; x: number; y: number; r: number }
   | { kind: 'power'; id: string; x: number; y: number; w: number }
+  | ZoneHit
   /** `x, y, x, y…` on the screen. */
   | { kind: 'route'; id: string; line: number[] };
 
@@ -176,10 +181,19 @@ export function drawBody(
     const now = Date.now() / 1000;
     weatherPainter.paint(ctx, view, camera, projection, scene.weather, breeze, now, scene.radius);
   }
+  const zones = drawZones(
+    ctx,
+    view,
+    projection,
+    scene.zones,
+    camera.metresPerPixel,
+    scene.radius,
+    scene.selection?.id,
+  );
   drawStreets(ctx, view, camera, projection, scene, seconds);
   drawTrips(ctx, view, projection, scene, seconds);
   const marks = drawMarks(ctx, view, camera, projection, scene);
-  return [...marks, ...drawPowerNames(ctx, view, projection, scene), ...routes];
+  return [...marks, ...drawPowerNames(ctx, view, projection, scene), ...zones, ...routes];
 }
 
 function drawGlobe(
@@ -725,8 +739,13 @@ export function hitAt(hits: readonly Hit[], x: number, y: number): Hit | null {
         ? Math.hypot(hit.x - x, hit.y - y) - hit.r
         : hit.kind === 'power'
           ? Math.max(Math.abs(hit.x - x) - hit.w / 2, Math.abs(hit.y - y) - 14)
-          : 1000 + toLine(hit.line, x, y);
-    const reach = hit.kind === 'route' ? 1006 : 0;
+          : hit.kind === 'zone'
+            ? // Under the marks, over the roads; the smallest of those the point is in.
+              Math.hypot(hit.x - x, hit.y - y) > hit.r
+              ? Infinity
+              : 1 + hit.r / 1e4
+            : 1000 + toLine(hit.line, x, y);
+    const reach = hit.kind === 'route' ? 1006 : hit.kind === 'zone' ? 1000 : 0;
     if (distance <= reach && (!best || distance < best.distance)) best = { hit, distance };
   }
   return best?.hit ?? null;

@@ -66,8 +66,9 @@ export const usePowers = () =>
   });
 
 /** The zones laws can name, and the places they can be drawn in. */
-export const useZones = () =>
+export const useZones = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['law', 'zones'],
     queryFn: () => apiGet('/api/law/zones', zGetApiAdminZonesResponse),
     staleTime: 60_000,
@@ -182,20 +183,35 @@ export function useCreateLaw() {
 /** The most laws `law` lists at once. */
 const MOST_LAWS = 100;
 
+/** Every law of a power, or of all, page after page. */
+async function readLaws(authorityId: string | undefined): Promise<Law[]> {
+  const laws: Law[] = [];
+  for (let offset = 0, total = 1; offset < total; offset += MOST_LAWS) {
+    const params = new URLSearchParams({ limit: String(MOST_LAWS), offset: String(offset) });
+    if (authorityId) params.set('authorityId', authorityId);
+    const page = await apiGet(`/api/law/laws?${params}`, zGetApiAdminLawsResponse);
+    laws.push(...page.items);
+    total = page.total;
+  }
+  return laws;
+}
+
+/** In force, on trial or announced: not over. */
+export const stands = (law: Law) => !['ended', 'repealed'].includes(lawState(law));
+
 /** Every law that stands, of a power or of all, read when it is asked for. */
 export const useStandingLaws = () =>
   useMutation({
-    mutationFn: async (authorityId: string | undefined) => {
-      const laws: Law[] = [];
-      for (let offset = 0, total = 1; offset < total; offset += MOST_LAWS) {
-        const params = new URLSearchParams({ limit: String(MOST_LAWS), offset: String(offset) });
-        if (authorityId) params.set('authorityId', authorityId);
-        const page = await apiGet(`/api/law/laws?${params}`, zGetApiAdminLawsResponse);
-        laws.push(...page.items);
-        total = page.total;
-      }
-      return laws.filter((law) => !['ended', 'repealed'].includes(lawState(law)));
-    },
+    mutationFn: async (authorityId: string | undefined) =>
+      (await readLaws(authorityId)).filter(stands),
+  });
+
+/** Every law, over or not, to look through. */
+export const useEveryLaw = (authorityId: string | undefined) =>
+  useQuery({
+    queryKey: ['law', 'laws', 'every', authorityId],
+    queryFn: () => readLaws(authorityId),
+    placeholderData: keepPreviousData,
   });
 
 /** Writes laws one after the other; each answers its id, or why it was refused. */

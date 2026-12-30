@@ -9,7 +9,8 @@ import { DockTools } from './DockTools';
 it('leads to every screen of the subject the account may open', async () => {
   useInProcessBff();
   renderNebula(<DockTools bodyId="planet" />, { permissions: ['simulation.view', 'law.write'] });
-  expect(await screen.findByRole('link', { name: 'Laws' })).toBeInTheDocument();
+  // The laws open over the map; what has no place there keeps its screen.
+  expect(await screen.findByRole('button', { name: 'Laws' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Import laws' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Communes/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Shortages' })).not.toBeInTheDocument();

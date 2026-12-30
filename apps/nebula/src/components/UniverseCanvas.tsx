@@ -1,4 +1,4 @@
-import { directionOf } from '@dyingstar-admin/schemas';
+import { directionOf, latLonOf } from '@dyingstar-admin/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistance } from '@/lib/format';
 import { announce, chosen, SOON_S } from '~/lib/events';
@@ -8,6 +8,7 @@ import { usePicked } from '~/hooks/usePicked';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
+import { useZoneSpots } from '~/hooks/useZoneSpots';
 import { useLayer } from '~/hooks/useLayer';
 import { useWeather } from '~/hooks/useWeather';
 import type { World } from '~/hooks/useWorld';
@@ -15,6 +16,7 @@ import { useNebulaText } from '~/i18n';
 import { sunDirection, type Body } from '~/lib/bodies';
 import {
   between,
+  createProjection,
   DEFAULT_HEADING,
   fit,
   leanAt,
@@ -93,8 +95,8 @@ export function UniverseCanvas({
 }: UniverseCanvasProps) {
   const { n, locale } = useNebulaText();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { subject: subjectId, selection, life, target, sending } = useView();
-  const { select, enterBody, leaveBody, arrived } = useView.getState();
+  const { subject: subjectId, selection, life, target, sending, drawing } = useView();
+  const { select, enterBody, leaveBody, arrived, draw: drawZone } = useView.getState();
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [metresPerPixel, setMetresPerPixel] = useState(1000);
   const [near, setNear] = useState<readonly Nearby[]>([]);
@@ -114,6 +116,7 @@ export function UniverseCanvas({
     [level, hierarchy, communes, marks, network],
   );
   const heat = useHeat(world);
+  const zones = useZoneSpots(world, body?.radius ?? 0);
   const announced = useLayer(['events']) !== null ? eventful : null;
   const eventFamily = useView((s) => s.eventFamily);
   const events = useMemo(
@@ -195,6 +198,7 @@ export function UniverseCanvas({
           ? [{ id: v.id, at: place, population: v.population, radius: v.radiusM ?? 1000 }]
           : [];
       }),
+      zones,
       selection,
       hovered: null,
     };
@@ -214,6 +218,7 @@ export function UniverseCanvas({
     ground,
     towns,
     weather,
+    zones,
   ]);
 
   // What the drawing loop reads: kept in a ref, so a gesture never waits for React.
@@ -230,9 +235,20 @@ export function UniverseCanvas({
     breeze: 0,
     dirty: true,
   });
-  const inputs = useRef({ scene, bodies, alerts, moving, windy, body, sending, onDestination });
+  const given = {
+    scene,
+    bodies,
+    alerts,
+    moving,
+    windy,
+    body,
+    sending,
+    onDestination,
+    drawing,
+  };
+  const inputs = useRef(given);
   useEffect(() => {
-    inputs.current = { scene, bodies, alerts, moving, windy, body, sending, onDestination };
+    inputs.current = given;
     live.current.dirty = true;
   });
   // Ground arrives after the first look.
@@ -268,6 +284,11 @@ export function UniverseCanvas({
   useEffect(() => {
     const s = live.current;
     if (!target || !body || !s.camera || s.cameraOf !== body.id) return;
+    if (target !== 'everything' && 'at' in target) {
+      const to = { ...latLonOf(target.at), metresPerPixel: target.metresPerPixel };
+      s.journey = { from: s.camera, to, start: performance.now() };
+      return arrived();
+    }
     const all = target === 'everything';
     const id = all ? undefined : target.markId;
     const route = network?.routes.find((r) => r.id === id);
@@ -404,7 +425,14 @@ export function UniverseCanvas({
           ? hit.cluster.mark.id
           : hit.id
         : (spot?.body.id ?? null);
-      element.style.cursor = id ? 'pointer' : inputs.current.sending ? 'crosshair' : 'grab';
+      const { sending, drawing } = inputs.current;
+      element.style.cursor = drawing
+        ? 'crosshair'
+        : id
+          ? 'pointer'
+          : sending
+            ? 'crosshair'
+            : 'grab';
       if (id === s.hovered) return;
       s.hovered = id;
       s.dirty = true;
@@ -420,10 +448,15 @@ export function UniverseCanvas({
       drag = null;
       if (!click) return;
       const p = at(event);
-      const { body, sending, onDestination } = inputs.current;
+      const { body, sending, onDestination, drawing } = inputs.current;
       if (!body) {
         const spot = bodyAt(p.x, p.y);
         if (spot && !spot.body.star) enterBody(spot.body.id);
+        return;
+      }
+      if (drawing && s.camera) {
+        const under = createProjection(s.camera, s.size, body.radius).toGround(p.x, p.y);
+        if (under) drawZone({ ...drawing, at: directionOf(under.lat, under.lon) });
         return;
       }
       const hit = hitAt(s.hits, p.x, p.y);
@@ -488,7 +521,7 @@ export function UniverseCanvas({
       element.removeEventListener('pointerup', up);
       element.removeEventListener('wheel', wheel);
     };
-  }, [n, select, enterBody, leaveBody]);
+  }, [n, select, enterBody, leaveBody, drawZone]);
 
   const keys = (event: React.KeyboardEvent) => {
     const s = live.current;

@@ -40,6 +40,11 @@ it('leads to the sheet of what was changed, when there is one', () => {
     kind: 'village',
     id: 'p1',
   });
-  expect(subjectOfEntry(entry({ section: 'law', action: 'PATCH /laws/:id' }))).toBeNull();
+  expect(subjectOfEntry(entry({ section: 'law', action: 'PATCH /laws/:id' }))).toEqual({
+    kind: 'law',
+    id: 'p1',
+  });
+  const revoke = { section: 'law', action: 'POST /authorizations/:id/revoke' } as const;
+  expect(subjectOfEntry(entry(revoke))).toBeNull();
   expect(subjectOfEntry(entry({ target: null }))).toBeNull();
 });
