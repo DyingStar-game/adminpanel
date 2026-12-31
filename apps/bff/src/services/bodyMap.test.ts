@@ -94,6 +94,19 @@ describe('buildBodyMap', () => {
     ).toBeCloseTo(10, 1);
   });
 
+  it('tells the characters no player plays, and says nothing of the others', () => {
+    const map = buildBodyMap(
+      planet,
+      [
+        item('npc', 'player', { position: at(0, 0), is_npc: true }),
+        item('player', 'player', { position: at(0, 1) }),
+      ],
+      [],
+    );
+    const flags = Object.fromEntries(map.points.map((p) => [p.object_uuid, p.npc]));
+    expect(flags).toEqual({ npc: true, player: undefined });
+  });
+
   it('lists items high above the surface as in orbit, and skips items without position', () => {
     const map = buildBodyMap(
       planet,

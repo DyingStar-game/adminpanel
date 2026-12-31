@@ -139,6 +139,29 @@ export interface ParentFrame {
   rotation: Vec3;
 }
 
+/** Position and rotation of an item, when it has both (the frame its children are placed in). */
+export function frameOf(item: Item): ParentFrame | null {
+  const position = Vec3Schema.safeParse(item.object_data.position);
+  const rotation = Vec3Schema.safeParse(item.object_data.rotation);
+  return position.success && rotation.success
+    ? { position: position.data, rotation: rotation.data }
+    : null;
+}
+
+/** The same placement, turned to its right by some degrees around its own vertical. */
+export function turned(preset: SpawnPreset, degrees: number): SpawnPreset {
+  if (degrees % 360 === 0) return preset;
+  const [x, up, back] = basisFromEuler(preset.rotation);
+  const angle = (degrees * Math.PI) / 180;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const mix = (a: V, k: number, b: V, m: number) => addScaled(addScaled([0, 0, 0], a, k), b, m);
+  const angles = eulerFromBasis([mix(x, c, back, s), up, mix(back, c, x, -s)]);
+  return {
+    ...preset,
+    rotation: { x: round(angles.x) + 0, y: round(angles.y) + 0, z: round(angles.z) + 0 },
+  };
+}
+
 /**
  * New placement of an item moved on a celestial body, to a direction from its centre and a
  * distance from it: the item becomes (or stays) a child of the body and turns with the ground

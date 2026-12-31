@@ -2,6 +2,15 @@
 
 import * as z from 'zod';
 
+/**
+ * A place from its planet's centre (m).
+ */
+export const zPoint = z.object({
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+});
+
 export const zError = z.object({
   error: z.string(),
   message: z.string(),
@@ -10,6 +19,90 @@ export const zError = z.object({
 export const zUuid = z
   .string()
   .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
+
+export const zManyPolicies = z.object({
+  villageIds: z.array(zUuid).min(1).max(5000),
+  resourceId: zUuid,
+  minThreshold: z.int().gte(0),
+  targetLevel: z.int().gte(0),
+});
+
+export const zIssuer = z.object({
+  id: zUuid,
+  name: z.string(),
+  type: z.enum(['politics', 'corporation']),
+  nature: z.enum(['power', 'company', 'village']),
+});
+
+export const zIssuerPurse = z.object({
+  balance: z.int(),
+  funder: z
+    .object({
+      id: zUuid,
+      name: z.string(),
+      balance: z.int(),
+    })
+    .nullable(),
+});
+
+export const zNewFunding = z.object({
+  amount: z.int().gte(1).lte(100000),
+  requestId: zUuid,
+});
+
+/**
+ * What a written mission asks for; quantities are in the unit of the good
+ */
+export const zMissionStep = z.union([
+  z.object({
+    kind: z.enum(['visit']),
+    villageId: zUuid,
+  }),
+  z.object({
+    kind: z.enum(['deliver']),
+    villageId: zUuid,
+    resourceId: zUuid,
+    quantity: z.int().gte(1).lte(100000),
+  }),
+  z.object({
+    kind: z.enum(['transport']),
+    fromVillageId: zUuid,
+    villageId: zUuid,
+    resourceId: zUuid,
+    quantity: z.int().gte(1).lte(100000),
+  }),
+]);
+
+export const zNewWrittenMission = z.object({
+  issuerId: zUuid,
+  steps: z.array(zMissionStep).min(1).max(5),
+  title: z.object({
+    en: z.string().min(1).max(120),
+    fr: z.string().min(1).max(120),
+  }),
+  text: z.object({
+    en: z.string().min(1).max(2000),
+    fr: z.string().min(1).max(2000),
+  }),
+  players: z.int().gte(1).lte(100),
+  hours: z.int().gte(1).lte(720),
+  credits: z.int().gte(0).lte(100000).optional(),
+});
+
+export const zWrittenMission = z.object({
+  missionId: zUuid,
+  villageId: zUuid,
+  steps: z.array(zMissionStep),
+  issuerId: zUuid,
+  issuerType: z.enum(['politics', 'corporation']),
+  issuerName: z.string(),
+  titleEn: z.string(),
+  titleFr: z.string(),
+  credits: z.int(),
+  writtenAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  taken: z.boolean(),
+});
 
 export const zTimestamp = z.iso.datetime();
 
@@ -31,6 +124,7 @@ export const zFederation = z.object({
   id: zUuid,
   code: z.string(),
   name: z.string(),
+  kind: z.string(),
   politicalEntityId: zUuid,
   planetInternalName: z.string(),
   currency: z.string(),
@@ -54,9 +148,32 @@ export const zFederation = z.object({
     .nullish(),
 });
 
+export const zSaleInput = z.object({
+  idempotencyKey: z.string().min(1).max(100),
+  warehouseId: zUuid,
+  goodType: z.string(),
+  quantity: z.int().gte(1),
+  playerId: zUuid,
+});
+
+export const zSaleResult = z.object({
+  quantity: z.int(),
+  bought: z.int(),
+  refused: z.int(),
+  unitPrice: z.number(),
+  amount: z.int(),
+  currency: z.string(),
+  paid: z.boolean(),
+  sale: z.record(z.string(), z.unknown()),
+});
+
 export const zFederationInput = z.object({
   code: z.string().optional(),
   name: z.string().optional(),
+  kind: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,31}$/)
+    .optional(),
   politicalEntityId: zUuid.optional(),
   planetInternalName: z.string().optional(),
   currency: z.string().optional(),
@@ -149,6 +266,128 @@ export const zTravelRoute = z.object({
   auto: z.boolean().optional(),
 });
 
+export const zRoad = z.object({
+  routeId: zUuid,
+  metres: z.number(),
+  line: z.array(z.number()),
+});
+
+export const zRoads = z.object({
+  ways: z.array(zRoad).nullable(),
+});
+
+export const zEventText = z.object({
+  en: z.string(),
+  fr: z.string(),
+});
+
+export const zEventPlan = z.object({
+  allowed: z.boolean(),
+  ahead: z.int(),
+  apart: z.int(),
+  farthest: z.int(),
+  villageHour: z.number().nullable(),
+  effect: zEventText,
+});
+
+export const zEventKind = z.object({
+  id: z.string(),
+  family: z.string(),
+  name: zEventText,
+  foreseen: z.boolean(),
+  plan: zEventPlan.nullable(),
+});
+
+export const zNewEvent = z.object({
+  villageId: zUuid,
+  kind: z.string(),
+  from: z.int().optional(),
+});
+
+export const zEventRun = z.object({
+  id: zUuid,
+  name: z.string(),
+});
+
+export const zVillageEvent = z.object({
+  id: z.string(),
+  kind: z.string(),
+  villageId: zUuid,
+  from: z.int(),
+  to: z.int().nullable(),
+  villageHour: z
+    .object({
+      at: z.number(),
+      lasts: z.number(),
+    })
+    .nullable(),
+  subject: zEventText.nullable(),
+  planned: zUuid.nullable(),
+  run: zEventRun.nullable(),
+});
+
+/**
+ * A kind of event is known by what is said of it here; one more needs nothing of who shows them
+ */
+export const zEvents = z.object({
+  kinds: z.array(zEventKind),
+  events: z.array(zVillageEvent),
+});
+
+export const zNewRun = z.object({
+  villageId: zUuid,
+  name: z.string().min(1).max(80),
+  events: z
+    .array(
+      z.object({
+        kind: z.string(),
+        from: z.int().optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+export const zScenarioStep = z.object({
+  kind: z.string(),
+  after: z.int().gte(0).lte(2592000),
+});
+
+export const zNewScenario = z.object({
+  name: z.string().min(1).max(80),
+  steps: z.array(zScenarioStep).min(1).max(12),
+});
+
+export const zScenario = z.object({
+  id: zUuid,
+  name: z.string(),
+  steps: z.array(zScenarioStep),
+});
+
+export const zScenarios = z.object({
+  scenarios: z.array(zScenario),
+});
+
+/**
+ * One value for each instant; null when nothing was written down around it
+ */
+export const zPastVillage = z.object({
+  villageId: zUuid,
+  population: z.array(z.int().nullable()),
+  stocks: z.array(
+    z.object({
+      resourceId: zUuid,
+      available: z.array(z.int().nullable()),
+    }),
+  ),
+});
+
+export const zPast = z.object({
+  stepMinutes: z.int(),
+  times: z.array(z.iso.datetime()),
+  villages: z.array(zPastVillage),
+});
+
 export const zTravelRouteInput = z.object({
   fromVillageId: zUuid,
   toVillageId: zUuid,
@@ -182,6 +421,8 @@ export const zFlow = z.object({
   villageId: zUuid,
   resourceId: zUuid,
   ratePerHour: z.number(),
+  storedRatePerHour: z.number(),
+  perThousand: z.boolean(),
   carry: z.number(),
   source: z.enum(['population', 'industry', 'manual']),
   label: z.string().nullish(),
@@ -191,6 +432,7 @@ export const zFlowInput = z.object({
   villageId: zUuid,
   resourceId: zUuid,
   ratePerHour: z.number(),
+  perThousand: z.boolean().optional().default(false),
   source: z.enum(['population', 'industry', 'manual']).optional().default('manual'),
   label: z.string().optional(),
 });
@@ -248,6 +490,7 @@ export const zLeg = z.object({
     .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
     .nullish(),
   attempts: z.int(),
+  reprices: z.int().optional(),
   lastError: z.string().nullish(),
   publishedAt: z.iso.datetime().nullish(),
   completedAt: z.iso.datetime().nullish(),
@@ -280,6 +523,16 @@ export const zOrderPage = z.object({
   total: z.int(),
   limit: z.int(),
   offset: z.int(),
+});
+
+export const zOrderPreview = z.object({
+  originVillageId: zUuid,
+  destinationVillageId: zUuid,
+  path: z.array(zUuid),
+  distanceM: z.number(),
+  available: z.int(),
+  reward: z.int(),
+  currency: z.string(),
 });
 
 export const zOrderInput = z.object({
@@ -403,6 +656,32 @@ export const zMintEvent = z.object({
   createdAt: zTimestamp,
 });
 
+export const zDoingKind = z.enum(['sale', 'delivery', 'damage', 'repair']);
+
+export const zDoing = z.object({
+  kind: zDoingKind,
+  id: z.string(),
+  at: zTimestamp,
+  playerId: z.string().nullish(),
+  villageId: zUuid,
+  resourceId: z.string().nullish(),
+  quantity: z.int().nullish(),
+  accepted: z.int().nullish(),
+  amount: z.int().nullish(),
+  objectId: z.string().nullish(),
+  objectKind: z.string().nullish(),
+  health: z.number().nullish(),
+  x: z.number().nullish(),
+  y: z.number().nullish(),
+  z: z.number().nullish(),
+  settled: z.boolean(),
+});
+
+export const zDoingList = z.object({
+  items: z.array(zDoing),
+  currency: z.string(),
+});
+
 export const zMintEventList = z.object({
   items: z.array(zMintEvent),
 });
@@ -424,6 +703,311 @@ export const zSimulation = z.object({
   externalMode: z.enum(['live', 'dryrun']),
 });
 
+export const zEmbodiment = z.object({
+  notableId: zUuid,
+  villageId: zUuid,
+  post: z.string().nullish(),
+  appearanceUuid: zUuid,
+  traits: z.record(z.string(), z.unknown()),
+  bornYears: z.number(),
+  wealthShare: z.int(),
+  state: z.string(),
+  npcId: zUuid.nullish(),
+  arrivalVillageId: zUuid.nullish(),
+});
+
+export const zVillageFacts = z.object({
+  villageId: zUuid,
+  children: z.int(),
+  adults: z.int(),
+  elders: z.int(),
+  total: z.int(),
+  notables: z.int(),
+  crowd: z.int(),
+  drawCap: z.int(),
+  statuses: z.object({
+    refugee: z.number(),
+    worker: z.number(),
+    foreman: z.number(),
+  }),
+  heads: z.array(
+    z.object({
+      corporationId: zUuid,
+      name: z.string(),
+      title: z.string(),
+    }),
+  ),
+  officers: z.array(
+    z.object({
+      entityId: zUuid,
+      name: z.string(),
+      title: z.string(),
+    }),
+  ),
+  workIsShort: z.boolean(),
+  transferDays: z.number(),
+  kept: z.array(z.int()),
+  curfewHour: z.number(),
+  hourShift: z.number(),
+  events: z.object({
+    inspection: z.tuple([z.int(), z.int()]).nullable(),
+    convoy: z
+      .object({
+        at: z.int(),
+        number: z.int(),
+        share: z.number(),
+        until: z.int(),
+      })
+      .nullable(),
+  }),
+  revision: z.int(),
+  identitySeed: z.string(),
+  playersPresent: z.int(),
+  live: z.boolean(),
+});
+
+export const zVillagePost = z.object({
+  villageId: zUuid,
+  post: z.string(),
+  holder: zUuid.nullish(),
+  vacantSinceYears: z.number().nullish(),
+});
+
+export const zNotable = z.object({
+  id: zUuid,
+  villageId: zUuid,
+  bornYears: z.number(),
+  diedYears: z.number().nullish(),
+  appearanceUuid: zUuid,
+  traits: z.record(z.string(), z.unknown()),
+  parentA: zUuid.nullish(),
+  parentB: zUuid.nullish(),
+  npcId: zUuid.nullish(),
+  wealthShare: z.int(),
+});
+
+export const zPopulationState = z.object({
+  enabled: z.boolean(),
+  seed: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  years: z.number(),
+  lastStepAt: z.iso.datetime().nullish(),
+});
+
+export const zPopulationSetting = z.object({
+  scope: z.string(),
+  scopeKey: z.string(),
+  key: z.string(),
+  value: z.number(),
+});
+
+/**
+ * A setting of a village's economy that a forecast can try
+ */
+export const zVillageLever = z.enum([
+  'crowd_activity_floor',
+  'crowd_fund_days',
+  'crowd_spend_share_day',
+  'executive_import_share',
+  'lodging_itinerant_night',
+  'lodging_refugee_month',
+  'lodging_resident_month',
+  'pay_executive_day',
+  'pay_foreman_hour',
+  'pay_itinerant_day',
+  'pay_refugee_coupon_share',
+  'pay_refugee_day',
+  'pay_worker_hour',
+  'work_hours_per_day',
+]);
+
+export const zForecastInput = z.object({
+  days: z.int().gte(1).lte(30).optional().default(7),
+  settings: z.record(z.string(), z.number().gte(0)).optional(),
+  deliveries: z.record(z.string(), z.number().gte(0)).optional(),
+});
+
+export const zForecastPoint = z.object({
+  hour: z.number(),
+  population: z.int(),
+  fund: z.int(),
+  activity: z.number(),
+  hardship: z.number(),
+  stocks: z.array(z.int()),
+});
+
+export const zVillageForecast = z.object({
+  villageId: zUuid,
+  days: z.int(),
+  paid: z.boolean(),
+  levers: z.record(z.string(), z.number()),
+  goods: z.array(
+    z.object({
+      resourceId: zUuid,
+      ratePerHour: z.number(),
+      available: z.int(),
+      capacity: z.int().nullable(),
+    }),
+  ),
+  current: z.array(zForecastPoint),
+  tried: z.array(zForecastPoint).nullable(),
+});
+
+/**
+ * fund + spent + imported - wagesPaid only moves with the estates of notables. Totals since the switch was turned on.
+ */
+export const zVillageEconomy = z.object({
+  villageId: zUuid,
+  fund: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  coupons: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  wagesPaid: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  spent: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  imported: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  convoys: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  couponsIssued: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  couponsSpent: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  activity: z.number(),
+  hardship: z.number(),
+});
+
+/**
+ * A power's accounts with its crowd; toIssue = wagesPaid + convoys - returned = abroad + held.
+ */
+export const zPowerBooks = z.object({
+  federationId: zUuid,
+  code: z.string(),
+  wagesPaid: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  convoys: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  returned: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  toIssue: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  abroad: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  held: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  unaccounted: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+});
+
+export const zPopulationDay = z.object({
+  day: z.iso.date(),
+  villageId: zUuid,
+  children: z.int(),
+  adults: z.int(),
+  elders: z.int(),
+  births: z.int(),
+  deaths: z.int(),
+  arrivals: z.int(),
+  departures: z.int(),
+});
+
 export const zTickReport = z.object({
   skipped: z.string().nullish(),
   federations: z.int(),
@@ -436,6 +1020,8 @@ export const zTickReport = z.object({
   ordersCreated: z.int(),
   legsPublished: z.int(),
   minted: z.int(),
+  populationSteps: z.int().optional(),
+  populationTotal: z.int().optional(),
   errors: z.array(z.string()),
 });
 
@@ -468,6 +1054,9 @@ export const zImportReport = z.object({
   federationId: zUuid,
   politicalEntityId: zUuid,
   entitiesCreated: z.int(),
+  companies: z.int(),
+  companiesRefused: z.string().nullish(),
+  officesAdopted: z.int(),
   entitiesFound: z.int(),
   resources: z.int(),
   villages: z.int(),
@@ -479,6 +1068,7 @@ export const zImportReport = z.object({
   capacities: z.int(),
   mineralSources: z.int(),
   routesCreated: z.int(),
+  roads: z.int().optional(),
   initialStocksApplied: z.int(),
   minted: z.int(),
   routesRemoved: z.int().optional(),
@@ -680,6 +1270,38 @@ export const zListPricesQuery = z.object({
  */
 export const zListPricesResponse = zPriceIndexList;
 
+export const zGetMarketQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+});
+
+/**
+ * The federation's market
+ */
+export const zGetMarketResponse = z.object({
+  federationId: z.uuid().optional(),
+  currency: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        resourceId: z.uuid().optional(),
+        code: z.string().optional(),
+        name: z.string().optional(),
+        nameFr: z.string().optional(),
+        unit: z.string().optional(),
+        basePrice: z.number().optional(),
+        unitPrice: z.number().optional(),
+        previousPrice: z.number().optional(),
+        supply: z.int().optional(),
+        demand: z.int().optional(),
+        points: z.array(z.number()).optional(),
+      }),
+    )
+    .optional(),
+});
+
 export const zListWarehousesQuery = z.object({
   federation: z
     .string()
@@ -782,6 +1404,126 @@ export const zCreateWarehouseDeliveryBody = zDeliveryInput;
  */
 export const zCreateWarehouseDeliveryResponse = zDeliveryResult;
 
+/**
+ * Answer
+ */
+export const zListUngroundedInspectionSitesResponse = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        scene: z.string().optional(),
+        position: zPoint.optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const zLayInspectionSiteBody = zPoint;
+
+export const zLayInspectionSitePath = z.object({
+  id: z.string(),
+});
+
+/**
+ * Answer
+ */
+export const zLayInspectionSiteResponse = z.object({
+  laid: z.boolean().optional(),
+});
+
+export const zListMachinesBody = z.object({
+  scene: z.string(),
+  machines: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.string(),
+      position: zPoint,
+    }),
+  ),
+});
+
+/**
+ * Answer
+ */
+export const zListMachinesResponse = z.object({
+  known: z.int().optional(),
+  broken: z
+    .array(
+      z.object({
+        machineId: z.string().optional(),
+        breakdownId: z.string().optional(),
+        missionId: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const zRepairBreakdownBody = z.object({
+  playerId: z.string().optional(),
+});
+
+export const zRepairBreakdownPath = z.object({
+  id: z.string(),
+});
+
+/**
+ * Answer
+ */
+export const zRepairBreakdownResponse = z.object({
+  repaired: z.boolean().optional(),
+});
+
+export const zReportDamagesBody = z.object({
+  scene: z.string(),
+  damages: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.string(),
+        position: zPoint,
+        health: z.number(),
+        culprit: z.string().optional(),
+        vehicle: z.boolean().optional(),
+        inUse: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  repaired: z
+    .array(
+      z.object({
+        id: z.string(),
+        playerId: z.string().optional(),
+        holderId: z.string().optional(),
+      }),
+    )
+    .optional(),
+  gone: z.array(z.string()).optional(),
+});
+
+/**
+ * Answer
+ */
+export const zReportDamagesResponse = z.object({
+  known: z.int().optional(),
+  open: z
+    .array(
+      z.object({
+        objectId: z.string().optional(),
+        damageId: z.string().optional(),
+        missionId: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const zCreateWarehouseSaleBody = zSaleInput;
+
+/**
+ * Replay
+ */
+export const zCreateWarehouseSaleResponse = zSaleResult;
+
 export const zCreateOrderInternalBody = zOrderInput;
 
 /**
@@ -812,6 +1554,118 @@ export const zGetNetworkQuery = z.object({
  * Network
  */
 export const zGetNetworkResponse = zNetwork;
+
+export const zGetRoadsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+});
+
+/**
+ * Roads
+ */
+export const zGetRoadsResponse = zRoads;
+
+export const zGetEventsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  village: zUuid.optional(),
+  days: z.int().gte(1).lte(30).optional().default(7),
+});
+
+/**
+ * Events
+ */
+export const zGetEventsResponse = zEvents;
+
+export const zPlanEventBody = zNewEvent;
+
+/**
+ * Planned
+ */
+export const zPlanEventResponse = zVillageEvent;
+
+export const zCancelEventPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Called off
+ */
+export const zCancelEventResponse = z.void();
+
+export const zPlayEventsBody = zNewRun;
+
+/**
+ * Planned
+ */
+export const zPlayEventsResponse = z.array(zVillageEvent);
+
+export const zStopEventsPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zStopEventsResponse = z.void();
+
+/**
+ * Scenarios
+ */
+export const zListScenariosResponse = zScenarios;
+
+export const zCreateScenarioBody = zNewScenario;
+
+/**
+ * Written
+ */
+export const zCreateScenarioResponse = zScenario;
+
+export const zDeleteScenarioPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zDeleteScenarioResponse = z.void();
+
+export const zChangeScenarioBody = zNewScenario;
+
+export const zChangeScenarioPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Changed
+ */
+export const zChangeScenarioResponse = zScenario;
+
+export const zGetPastQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  village: zUuid.optional(),
+  days: z.int().gte(1).optional().default(7),
+});
+
+/**
+ * The past
+ */
+export const zGetPastResponse = zPast;
 
 export const zGetStockHistoryQuery = z.object({
   village: zUuid.optional(),
@@ -878,6 +1732,23 @@ export const zListMintEventsQuery = z.object({
  * Mint events
  */
 export const zListMintEventsResponse = zMintEventList;
+
+export const zListDoingsQuery = z.object({
+  federation: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+    .optional(),
+  village: zUuid.optional(),
+  player: zUuid.optional(),
+  kind: zDoingKind.optional(),
+  before: zTimestamp.optional(),
+  limit: z.int().gte(1).lte(200).optional().default(50),
+});
+
+/**
+ * What players did
+ */
+export const zListDoingsResponse = zDoingList;
 
 export const zCreateFederationBody = zFederationInput;
 
@@ -1054,6 +1925,13 @@ export const zCreateOrderAdminBody = zOrderInput;
  */
 export const zCreateOrderAdminResponse = zOrder;
 
+export const zPreviewOrderBody = zOrderInput;
+
+/**
+ * Preview
+ */
+export const zPreviewOrderResponse = zOrderPreview;
+
 export const zCancelOrderPath = z.object({
   id: z
     .string()
@@ -1064,6 +1942,205 @@ export const zCancelOrderPath = z.object({
  * Cancelled
  */
 export const zCancelOrderResponse = z.void();
+
+export const zGetVillagePopulationPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * Facts
+ */
+export const zGetVillagePopulationResponse = zVillageFacts;
+
+export const zPutPopulationPresenceBody = z.object({
+  villages: z
+    .array(
+      z.object({
+        villageId: zUuid,
+        players: z.int().gte(0),
+      }),
+    )
+    .max(5000),
+});
+
+/**
+ * Saved
+ */
+export const zPutPopulationPresenceResponse = z.object({
+  saved: z.int(),
+});
+
+export const zPutPopulationKeptBody = z.object({
+  villages: z
+    .array(
+      z.object({
+        villageId: zUuid,
+        citizens: z.array(z.int().gte(0)).max(200),
+      }),
+    )
+    .max(5000),
+});
+
+/**
+ * Saved
+ */
+export const zPutPopulationKeptResponse = z.object({
+  saved: z.int(),
+});
+
+export const zListEmbodimentsQuery = z.object({
+  village: zUuid.optional(),
+});
+
+/**
+ * Embodiments
+ */
+export const zListEmbodimentsResponse = z.object({
+  items: z.array(zEmbodiment),
+});
+
+export const zPutEmbodimentBody = z.object({
+  state: z.enum(['requested', 'arriving', 'embodied', 'released']),
+  npcId: zUuid.optional(),
+  arrivalVillageId: zUuid.optional(),
+});
+
+export const zPutEmbodimentPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * The embodiment
+ */
+export const zPutEmbodimentResponse = zEmbodiment;
+
+export const zListNotablesQuery = z.object({
+  village: zUuid.optional(),
+  alive: z.boolean().optional().default(true),
+  limit: z.int().optional().default(500),
+});
+
+/**
+ * Notables, oldest first
+ */
+export const zListNotablesResponse = z.object({
+  items: z.array(zNotable),
+});
+
+export const zResetPopulationBody = z.object({
+  perVillage: z.int().gte(1).lte(10000000).optional(),
+  villageId: z.uuid().optional(),
+  confirm: z.boolean(),
+});
+
+export const zListPostsQuery = z.object({
+  village: zUuid.optional(),
+});
+
+/**
+ * Posts
+ */
+export const zListPostsResponse = z.object({
+  items: z.array(zVillagePost),
+});
+
+export const zForecastVillageBody = zForecastInput;
+
+export const zForecastVillagePath = z.object({
+  id: zUuid,
+});
+
+/**
+ * The curves
+ */
+export const zForecastVillageResponse = zVillageForecast;
+
+export const zPutPostHolderBody = z.object({
+  notableId: zUuid.nullable(),
+});
+
+export const zPutPostHolderPath = z.object({
+  id: zUuid,
+  post: z.string(),
+});
+
+/**
+ * The village's posts after the change
+ */
+export const zPutPostHolderResponse = z.object({
+  items: z.array(zVillagePost),
+});
+
+/**
+ * State
+ */
+export const zGetPopulationResponse = z.object({
+  state: zPopulationState,
+  defaults: z.record(z.string(), z.number()),
+});
+
+export const zUpdatePopulationBody = z.object({
+  enabled: z.boolean().optional(),
+  seed: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+});
+
+/**
+ * State
+ */
+export const zUpdatePopulationResponse = z.object({
+  state: zPopulationState,
+});
+
+/**
+ * Overrides
+ */
+export const zListPopulationSettingsResponse = z.object({
+  items: z.array(zPopulationSetting),
+});
+
+export const zPutPopulationSettingBody = z.object({
+  scope: z.enum(['default', 'type', 'village']),
+  scopeKey: z.string().optional(),
+  key: z.string(),
+  value: z.number().nullish(),
+});
+
+/**
+ * Saved
+ */
+export const zPutPopulationSettingResponse = z.void();
+
+export const zGetPopulationHistoryQuery = z.object({
+  village: zUuid.optional(),
+  limit: z.int().optional().default(500),
+});
+
+/**
+ * History
+ */
+export const zGetPopulationHistoryResponse = z.object({
+  items: z.array(zPopulationDay),
+});
+
+export const zGetPopulationEconomyQuery = z.object({
+  village: zUuid.optional(),
+});
+
+/**
+ * One row per village that has a fund
+ */
+export const zGetPopulationEconomyResponse = z.object({
+  items: z.array(zVillageEconomy),
+  powers: z.array(zPowerBooks),
+});
 
 /**
  * Simulation
@@ -1151,6 +2228,66 @@ export const zUpsertVillagePolicyBody = zVillagePolicy;
  * Saved
  */
 export const zUpsertVillagePolicyResponse = zVillagePolicy;
+
+export const zSetManyVillagePoliciesBody = zManyPolicies;
+
+/**
+ * How many villages have them now
+ */
+export const zSetManyVillagePoliciesResponse = z.object({
+  changed: z.int(),
+});
+
+/**
+ * Missions, the newest first
+ */
+export const zListWrittenMissionsResponse = z.object({
+  missions: z.array(zWrittenMission),
+});
+
+export const zWriteMissionBody = zNewWrittenMission;
+
+/**
+ * The powers first, then the companies, then the villages
+ */
+export const zListIssuersResponse = z.object({
+  issuers: z.array(zIssuer),
+});
+
+export const zGetIssuerPursePath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Its purse
+ */
+export const zGetIssuerPurseResponse = zIssuerPurse;
+
+export const zFundIssuerBody = zNewFunding;
+
+export const zFundIssuerPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Its purse, once funded
+ */
+export const zFundIssuerResponse = zIssuerPurse;
+
+export const zWithdrawWrittenMissionPath = z.object({
+  id: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+});
+
+/**
+ * Done
+ */
+export const zWithdrawWrittenMissionResponse = z.void();
 
 export const zDeleteVillagePolicyPath = z.object({
   village: zUuid,

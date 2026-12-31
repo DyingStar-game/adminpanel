@@ -50,6 +50,8 @@ export const Permission = {
   simulationView: 'simulation.view',
   /** Pausing, resuming or ticking the simulation, cancelling an order (its Admin writes). */
   simulationManage: 'simulation.manage',
+  /** Who the NPCs are and what they do now: the narration's as well. */
+  npcSee: 'npc.see',
   /** The `npc` service's views: roster, an NPC's routine, tasks, logs and events (ADR 0031). */
   npcView: 'npc.view',
   /**
@@ -67,6 +69,12 @@ export const Permission = {
   missionRead: 'mission.read',
   /** Cancelling a mission that is not the simulation's, likewise (ADR 0028). */
   missionWrite: 'mission.write',
+  /** Trying again to pay a reward earned and not paid, likewise. */
+  missionSettle: 'mission.settle',
+  /** `market`: what is offered, asked and traded (its Interne API, as `svc-admin`). */
+  marketRead: 'market.read',
+  /** Trying again to settle a trade whose goods or money did not follow, likewise. */
+  marketSettle: 'market.settle',
   /** `law`'s views, and writing laws on trial: the narrators (its Admin API, ADR 0034). */
   lawWrite: 'law.write',
   /** Putting a law in force, changing one that is, pardons and authorizations: the narration's leads. */
@@ -75,6 +83,12 @@ export const Permission = {
   inventoryRead: 'inventory.read',
   /** Editing any POI, likewise: a discoverer's own, renamed with the approved name (ADR 0032). */
   inventoryPoiManage: 'inventory.poiManage',
+  /** What the villages live through (`universesimulator`'s events, its ADR 0027). */
+  eventsView: 'events.view',
+  /** Planning one, or calling it off; the simulator decides which kinds, by role (its ADR 0028). */
+  eventsPlan: 'events.plan',
+  /** Calling a wall of dust on a village, or making it vanish. */
+  weatherDustWall: 'weather.dustWall',
 } as const;
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
@@ -125,13 +139,14 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   [Permission.economieWalletCredit]: ['economie:wallet:credit'],
   [Permission.economieWalletDebit]: ['economie:wallet:debit'],
   [Permission.economieMoneyIssue]: ['economie:money:issue'],
-  // Mirror of `universesimulator`'s Admin API (ADR 0025): its reads need a moderation role, its
+  // Mirror of `universesimulator`'s Admin API (ADR 0025): its reads need a moderation or narration role, its
   // writes `admin` or `supervisor` (`src/auth/mod.rs` › `MODERATION`, `require_admin`); it checks
   // them itself on the person's token.
-  [Permission.simulationView]: ['moderator', 'admin', 'supervisor'],
+  [Permission.simulationView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.simulationManage]: ['admin', 'supervisor'],
   // Mirror of the `npc` service's Admin API (ADR 0031), same model as universesimulator's
   // (`src/auth/mod.rs` › `MODERATION`, `Caller::require_admin`), checked on the person's token.
+  [Permission.npcSee]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
   [Permission.npcView]: ['moderator', 'admin', 'supervisor'],
   [Permission.npcModerate]: ['moderator', 'admin', 'supervisor'],
   [Permission.npcManage]: ['admin', 'supervisor'],
@@ -140,6 +155,9 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   // Cancelling needs the page: `mission:write` opens the reads too (ADR 0028).
   [Permission.missionRead]: ['mission:read', 'mission:write'],
   [Permission.missionWrite]: ['mission:write'],
+  [Permission.missionSettle]: ['mission:complete'],
+  [Permission.marketRead]: ['market:read', 'market:settle'],
+  [Permission.marketSettle]: ['market:settle'],
   // Mirror of `law`'s Admin API (`src/middleware/auth.ts` › `requireNarration`, `requireLead`),
   // which checks them itself on the person's token (ADR 0034).
   [Permission.lawWrite]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
@@ -148,6 +166,20 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   [Permission.inventoryRead]: ['inventory:read'],
   // Its README's `PATCH /api/internal/pois/:poiId` (ADR 0032).
   [Permission.inventoryPoiManage]: ['inventory:poi:manage'],
+  // Mirror of `universesimulator`'s `events_layer` and `may_narrate` (`src/auth/mod.rs`): the narration
+  // teams make its events, and only read the rest.
+  [Permission.eventsView]: ['narrator', 'narration_lead', 'moderator', 'admin', 'supervisor'],
+  [Permission.eventsPlan]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
+  // The panel's own rule (maintainer, 2026-12-29): a wall is an object of the game, which who writes
+  // to persistence could already make; the narration teams and admins have this one alone.
+  [Permission.weatherDustWall]: [
+    'narrator',
+    'narration_lead',
+    'admin',
+    'supervisor',
+    'persistence:write',
+    'persistence:delete',
+  ],
 };
 
 /** Permission needed to change the status of, or escalate, a report at each escalation level. */

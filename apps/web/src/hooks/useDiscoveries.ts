@@ -17,8 +17,9 @@ const EXPLORATION = ['exploration'] as const;
  * Discoveries of a status and kind, by pages (ADR 0032): the names to review oldest proposal
  * first, the decided ones most recent first, and every kind of place met.
  */
-export const useDiscoveries = ({ status, kind, page }: PlaceNamesSearch) =>
+export const useDiscoveries = ({ status, kind, page }: PlaceNamesSearch, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: [...EXPLORATION, 'discoveries', status, kind, page],
     queryFn: () => {
       const params = new URLSearchParams({

@@ -8,6 +8,7 @@ import {
   zInternalCreatePoliticalEntityResponse,
   zInternalDisbandCorporationResponse,
   zInternalDisbandPoliticalEntityResponse,
+  zInternalSetPoliticalEntityParentResponse,
   zInternalRemoveCorporationMemberResponse,
   zInternalSetCorporationMemberRankResponse,
   zInternalTransferCorporationCeoResponse,
@@ -43,6 +44,12 @@ import {
   type IssueSanctionData,
   type UpdateReportStatusData,
 } from '@dyingstar-admin/contracts/social';
+import {
+  AnnouncementAudienceSchema,
+  OnlinePlayersSchema,
+  AnnouncementResultSchema,
+  type AnnouncementArea,
+} from '@dyingstar-admin/schemas';
 import type { ServiceTokenSource } from '../auth/serviceToken';
 import type { Session } from '../auth/auth';
 import { createUpstream, type Query } from './upstream';
@@ -103,7 +110,7 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
 
   /** One write to the internal API, as `svc-admin`. */
   const internal = <T extends z.ZodType>(
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     schema: T,
     body?: unknown,
@@ -246,6 +253,11 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
       internal('PATCH', politics(id), zInternalUpdatePoliticalEntityResponse, body),
     disbandPoliticalEntity: (id: string) =>
       internal('DELETE', politics(id), zInternalDisbandPoliticalEntityResponse),
+    /** Attaches it to a higher-level entity, or detaches it (null). */
+    setPoliticalEntityParent: (id: string, parentId: string | null) =>
+      internal('PUT', `${politics(id)}/parent`, zInternalSetPoliticalEntityParentResponse, {
+        parentId,
+      }),
     /** Gives the head office to a member. */
     transferPoliticalEntity: (id: string, playerId: string) =>
       internal('POST', `${politics(id)}/transfer`, zInternalTransferPoliticalHeadResponse, {
@@ -260,6 +272,17 @@ export function createSocialClient({ baseUrl, timeoutMs, serviceToken }: SocialC
         zNotifyPlayerResponse,
         zNotifyPlayerBody.parse(body),
       ),
+    /** To everybody in game, or in an area (`social:notify:write`): nothing is stored. */
+    announce: (body: NotifyPlayerBody, area?: AnnouncementArea) =>
+      internal('POST', '/announcements', AnnouncementResultSchema, {
+        ...zNotifyPlayerBody.parse(body),
+        area,
+      }),
+    /** Everybody in game now, whoever asks (`social:profile:read`). */
+    online: () => internalCall('GET', '/players/online', OnlinePlayersSchema),
+    /** How many that would be now. */
+    announcementAudience: (area?: AnnouncementArea) =>
+      internal('POST', '/announcements/preview', AnnouncementAudienceSchema, { area }),
     /** In their activity history (`social:player:write`); `social` answers 204. */
     recordActivity: (playerId: string, body: InternalRecordActivityData['body']) =>
       internal(

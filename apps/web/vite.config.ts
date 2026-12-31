@@ -6,6 +6,8 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 /** BFF reached by the Vite dev server proxy (same container in `make up`). */
 const BFF_URL = process.env.BFF_URL ?? 'http://localhost:3000';
+/** Nebula's dev server (ADR 0035), under this one's origin: the only one the sign-in knows. */
+const NEBULA_URL = process.env.NEBULA_URL ?? 'http://localhost:5174';
 
 export default defineConfig({
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
@@ -48,6 +50,7 @@ export default defineConfig({
       '/api': { target: BFF_URL, changeOrigin: false },
       '/auth': { target: BFF_URL, changeOrigin: false },
       '/health': BFF_URL,
+      '/nebula': { target: NEBULA_URL, changeOrigin: false, ws: true },
     },
   },
   test: {

@@ -20,6 +20,7 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
         Permission.persistenceCheck,
         Permission.persistenceWrite,
         Permission.persistenceDelete,
+        Permission.weatherDustWall,
       ]);
     }
   });
@@ -41,8 +42,10 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.socialModerate,
       Permission.economieDashboard,
       Permission.simulationView,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
+      Permission.eventsView,
     ]);
     expect(permissionsOf(['admin'])).toEqual([
       Permission.socialModerate,
@@ -52,11 +55,15 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.economieDashboard,
       Permission.simulationView,
       Permission.simulationManage,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
       Permission.lawWrite,
       Permission.lawEnforce,
+      Permission.eventsView,
+      Permission.eventsPlan,
+      Permission.weatherDustWall,
     ]);
     expect(permissionsOf(['supervisor'])).toEqual([
       Permission.socialModerate,
@@ -67,17 +74,29 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.economieDashboard,
       Permission.simulationView,
       Permission.simulationManage,
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
       Permission.lawWrite,
       Permission.lawEnforce,
+      Permission.eventsView,
+      Permission.eventsPlan,
+      Permission.weatherDustWall,
     ]);
   });
 
   it("mirrors law's Admin API: narrators write, leads put in force (ADR 0034)", () => {
-    expect(permissionsOf(['narrator'])).toEqual([Permission.lawWrite]);
-    expect(permissionsOf(['narration_lead'])).toEqual([Permission.lawWrite, Permission.lawEnforce]);
+    // Beside the laws, the economy and the NPCs to read, the events and the walls of dust (ADR 0035).
+    const reads = [Permission.simulationView, Permission.npcSee];
+    const events = [Permission.eventsView, Permission.eventsPlan, Permission.weatherDustWall];
+    expect(permissionsOf(['narrator'])).toEqual([...reads, Permission.lawWrite, ...events]);
+    expect(permissionsOf(['narration_lead'])).toEqual([
+      ...reads,
+      Permission.lawWrite,
+      Permission.lawEnforce,
+      ...events,
+    ]);
   });
 
   it("mirrors universesimulator's Admin API: reads moderator+, writes admin+ (ADR 0025)", () => {
@@ -91,8 +110,13 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
 
   it("mirrors the npc service's Admin API: reads and interventions moderator+, writes admin+ (ADR 0031, 0033)", () => {
     const npc = (roles: string[]) => permissionsOf(roles).filter((p) => p.startsWith('npc.'));
-    expect(npc(['moderator'])).toEqual([Permission.npcView, Permission.npcModerate]);
+    expect(npc(['moderator'])).toEqual([
+      Permission.npcSee,
+      Permission.npcView,
+      Permission.npcModerate,
+    ]);
     expect(npc(['admin'])).toEqual([
+      Permission.npcSee,
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
@@ -174,6 +198,16 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
     expect(permissionsOf(['inventory:read', 'supervisor'])).not.toContain(
       Permission.inventoryPoiManage,
     );
+  });
+
+  it('pays and trades again with their capability roles only', () => {
+    expect(permissionsOf(['mission:complete'])).toEqual([Permission.missionSettle]);
+    expect(permissionsOf(['market:read'])).toEqual([Permission.marketRead]);
+    expect(permissionsOf(['market:settle'])).toEqual([
+      Permission.marketRead,
+      Permission.marketSettle,
+    ]);
+    expect(permissionsOf(['supervisor'])).not.toContain(Permission.marketRead);
   });
 
   it("names the POIs with inventory's capability role only (ADR 0026)", () => {

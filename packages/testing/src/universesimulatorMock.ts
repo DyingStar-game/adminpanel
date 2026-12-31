@@ -8,22 +8,32 @@ import type {
   Leg,
   LocalPrice,
   MineralSource,
+  Doing,
   MintEvent,
+  Notable,
   Order,
+  PopulationDay,
   PriceHistory,
   PriceIndex,
   Resource,
   Simulation,
   StockHistory,
   TickReport,
+  Events,
+  Past,
+  Road,
   TravelRoute,
   Village,
   VillagePolicy,
+  VillagePost,
   VillageStock,
   Warehouse,
   WarehouseCapacity,
   WarehouseStock,
 } from '@dyingstar-admin/contracts/universesimulator';
+import { ids } from './fixtures';
+import { npcIds } from './npcMock';
+import { socialIds } from './socialMock';
 
 /** Base URL used by tests for the mocked `universesimulator` service (ADR 0025). */
 export const UNIVERSESIMULATOR_URL = 'http://universesimulator.test';
@@ -54,6 +64,13 @@ export const simulationIds = {
   f0001Annex: '0cde0000-0000-0000-0000-000000000022',
   m0002Main: '0cde0000-0000-0000-0000-000000000031',
   f0003Main: '0cde0000-0000-0000-0000-000000000041',
+  /**
+   * The people followed one by one in C0001; the elder is its mayor and has a body in game. The
+   * engine draws their ids: no RFC version bits either.
+   */
+  elder: 'b1ecc503-e3b0-93d7-4b3b-0000000000c1',
+  adult: '5e1ec94c-7b3d-6ede-786d-0000000000c2',
+  child: 'a7e50000-0000-4000-8000-0000000000c3',
   water: 'a7e50000-0000-4000-8000-0000000000a1',
   food: 'a7e50000-0000-4000-8000-0000000000a2',
   oreFer: 'a7e50000-0000-4000-8000-0000000000a3',
@@ -71,6 +88,34 @@ export const simulationIds = {
   miningMission: 'a7e50000-0000-4000-8000-0000000000c2',
 } as const;
 
+/** The service writes null for what a doing has not. */
+const NO_DETAIL = {
+  resourceId: null,
+  quantity: null,
+  accepted: null,
+  amount: null,
+  objectId: null,
+  objectKind: null,
+  health: null,
+  x: null,
+  y: null,
+  z: null,
+};
+
+/** Who may offer a mission written by hand: the power, and a village that has nothing. */
+const ISSUERS = [
+  { id: simulationIds.ares, name: 'ARES', type: 'politics', nature: 'power' },
+  { id: simulationIds.communeM0002, name: 'M0002', type: 'politics', nature: 'village' },
+];
+const TREASURY = 1_000_000;
+const purseOf = (id: string, received: number) =>
+  id === simulationIds.ares
+    ? { balance: TREASURY, funder: null }
+    : {
+        balance: received,
+        funder: { id: simulationIds.ares, name: 'ARES', balance: TREASURY - received },
+      };
+
 /** A warehouse's stock as `universesimulator` reads it from inventory. */
 export interface WarehouseLevel {
   warehouseId: string;
@@ -79,13 +124,44 @@ export interface WarehouseLevel {
   held: number;
 }
 
+/** What the settings of a village's economy are worth in the fixtures. */
+export const villageLevers: Record<string, number> = {
+  crowd_activity_floor: 0.4,
+  crowd_fund_days: 30,
+  crowd_spend_share_day: 0.25,
+  executive_import_share: 0.6,
+  lodging_itinerant_night: 15,
+  lodging_refugee_month: 600,
+  lodging_resident_month: 1200,
+  pay_executive_day: 900,
+  pay_foreman_hour: 18,
+  pay_itinerant_day: 60,
+  pay_refugee_coupon_share: 0.5,
+  pay_refugee_day: 60,
+  pay_worker_hour: 12,
+  work_hours_per_day: 10,
+};
+
+/** The population engine's clock in the fixtures, and the age one stops being a child. */
+const YEARS = 3;
+const CHILD_YEARS = 15;
+
 export interface UniversesimulatorDataset {
+  /** Settings saved for one village, by village id. */
+  villageSettings: Record<string, Record<string, number>>;
+  notables: Notable[];
+  posts: VillagePost[];
+  populationDays: PopulationDay[];
   federation: Federation;
   entities: Entity[];
   resources: Resource[];
   villages: Village[];
   warehouses: Warehouse[];
   routes: TravelRoute[];
+  /** Nothing happens without it. */
+  events?: Events;
+  /** Nothing is known of the roads without it. */
+  roads?: Road[];
   policies: VillagePolicy[];
   capacities: WarehouseCapacity[];
   levels: WarehouseLevel[];
@@ -95,6 +171,8 @@ export interface UniversesimulatorDataset {
   prices: PriceIndex[];
   localPrices: LocalPrice[];
   mintEvents: MintEvent[];
+  /** What players did, in any order. */
+  doings: Doing[];
   simulation: Simulation;
   /** The federation's treasury in `economie`; null when `economie` is unreachable. */
   treasuryBalance: number | null;
@@ -114,6 +192,37 @@ const near = ([x, y, z]: [number, number, number], dx: number, dz: number) =>
  * demand. Times are relative to `now`, so the service's default windows (last 24 h) hold the
  * history.
  */
+const notable = (
+  id: string,
+  bornYears: number,
+  character: number,
+  over: Partial<Notable> = {},
+): Notable => ({
+  id,
+  villageId: simulationIds.c0001,
+  bornYears,
+  diedYears: null,
+  appearanceUuid: id,
+  traits: { character },
+  parentA: null,
+  parentB: null,
+  npcId: null,
+  wealthShare: 0,
+  ...over,
+});
+
+const day = (
+  date: string,
+  moves: Pick<PopulationDay, 'births' | 'deaths' | 'arrivals' | 'departures'>,
+): PopulationDay => ({
+  day: date,
+  villageId: simulationIds.c0001,
+  children: 60,
+  adults: 200,
+  elders: 40,
+  ...moves,
+});
+
 export function createUniversesimulatorDataset(now = Date.now()): UniversesimulatorDataset {
   const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
   const s = simulationIds;
@@ -225,6 +334,8 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
     villageId,
     resourceId,
     ratePerHour,
+    storedRatePerHour: ratePerHour,
+    perThousand: false,
     carry: 0,
     source,
     label,
@@ -291,10 +402,25 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
   });
 
   return {
+    villageSettings: {},
+    notables: [
+      notable(s.elder, -58, 0.9, { npcId: npcIds.alain }),
+      notable(s.adult, -27, 0.4),
+      notable(s.child, -2, 0.7, { parentA: s.adult }),
+    ],
+    posts: [
+      { villageId: s.c0001, post: 'mayor', holder: s.elder, vacantSinceYears: null },
+      { villageId: s.c0001, post: 'merchant', holder: null, vacantSinceYears: 2.5 },
+    ],
+    populationDays: [
+      day('2026-10-12', { births: 4, deaths: 1, arrivals: 6, departures: 2 }),
+      day('2026-10-11', { births: 2, deaths: 3, arrivals: 0, departures: 0 }),
+    ],
     federation: {
       id: s.federation,
       code: 'ARES',
       name: 'ARES',
+      kind: 'corporation',
       politicalEntityId: s.ares,
       planetInternalName: 'tarsis_3',
       planetPoiUuid: null,
@@ -570,6 +696,48 @@ export function createUniversesimulatorDataset(now = Date.now()): Universesimula
       local(s.c0001, s.oreFer, 1.2, 12.6),
       local(s.m0002, s.oreFer, 0.8, 12.6),
     ],
+    doings: [
+      {
+        ...NO_DETAIL,
+        kind: 'sale',
+        id: 'sale-1',
+        at: ago(3),
+        playerId: socialIds.griefer,
+        villageId: s.m0002,
+        resourceId: s.water,
+        quantity: 50,
+        accepted: 40,
+        amount: 120,
+        settled: true,
+      },
+      {
+        ...NO_DETAIL,
+        kind: 'damage',
+        id: 'a7e50000-0000-4000-8000-000000000501',
+        at: ago(1),
+        playerId: socialIds.griefer,
+        villageId: s.c0001,
+        objectId: ids.vehicle,
+        objectKind: 'truck',
+        health: 0.47,
+        x: 1,
+        y: 2,
+        z: 3,
+        settled: false,
+      },
+      {
+        ...NO_DETAIL,
+        kind: 'delivery',
+        id: 'a7e50000-0000-4000-8000-000000000502',
+        at: ago(30),
+        playerId: socialIds.reporter,
+        villageId: s.m0002,
+        resourceId: s.food,
+        quantity: 10,
+        accepted: 10,
+        settled: true,
+      },
+    ],
     mintEvents: [
       {
         id: 'a7e50000-0000-4000-8000-000000000401',
@@ -661,6 +829,31 @@ export function villageStocksOf(data: UniversesimulatorDataset): Map<string, Vil
  * `history::stock_history`: one snapshot per hour over the last day, around today's level, of a
  * village (its warehouses summed) or of one warehouse; the village's policy for a village.
  */
+/** The last day of the villages, hour by hour, from the same rule as one stock's history. */
+function pastOf(data: UniversesimulatorDataset, only: string | null, now: number): Past {
+  const history = (village: string, resourceId: string) =>
+    stockHistoryOf(data, { village }, resourceId, now - 24 * HOUR, now).points;
+  const times = Array.from({ length: 24 }, (_, i) => new Date(now - (23 - i) * HOUR).toISOString());
+  return {
+    stepMinutes: 60,
+    times,
+    villages: data.villages
+      .filter((v) => !only || v.id === only)
+      .map((v) => {
+        const depots = data.warehouses.filter((w) => w.villageId === v.id).map((w) => w.id);
+        const held = data.levels.filter((l) => depots.includes(l.warehouseId));
+        return {
+          villageId: v.id,
+          population: times.map(() => v.population),
+          stocks: [...new Set(held.map((l) => l.resourceId))].map((resourceId) => ({
+            resourceId,
+            available: history(v.id, resourceId).map((p) => p.quantity - p.held),
+          })),
+        };
+      }),
+  };
+}
+
 function stockHistoryOf(
   data: UniversesimulatorDataset,
   target: { village?: string | null; warehouse?: string | null },
@@ -762,6 +955,53 @@ export function createUniversesimulatorMock(
       ...(body === undefined ? {} : { body }),
     });
   /** A write's JSON body, recorded; null when it is not a JSON object. */
+  /** `planner.rs` › `manual_path`, over direct routes only: from the origin, or a neighbour. */
+  const wantedOrder = (body: Record<string, unknown> | null) => {
+    const to = String(body?.destinationVillageId);
+    const route = data.routes.find(
+      (r) =>
+        [r.fromVillageId, r.toVillageId].includes(to) &&
+        (!body?.originVillageId ||
+          [r.fromVillageId, r.toVillageId].includes(String(body.originVillageId))),
+    );
+    if (!route) return null;
+    const from = route.fromVillageId === to ? route.toVillageId : route.fromVillageId;
+    const quantity = Number(body?.quantity);
+    const resourceId = String(body?.resourceId);
+    const at = new Date().toISOString();
+    const order: Order = {
+      id: 'a7e50000-0000-4000-8000-0000000000b9',
+      kind: 'transport',
+      federationId: data.federation.id,
+      resourceId,
+      quantity,
+      originVillageId: from,
+      destinationVillageId: to,
+      path: [from, to],
+      status: 'planned',
+      trigger: 'manual',
+      totalReward: 0,
+      createdBy: 'dev-admin',
+      lastError: null,
+      createdAt: at,
+      updatedAt: at,
+      legs: [],
+    };
+    const preview = {
+      originVillageId: from,
+      destinationVillageId: to,
+      path: order.path,
+      distanceM: route.distanceM,
+      available: 1_000,
+      reward: 100 + quantity,
+      currency: 'credits',
+    };
+    return { order, preview };
+  };
+  const ofVillage = <T extends { villageId: string }>(request: Request, items: T[]) => {
+    const village = new URL(request.url).searchParams.get('village');
+    return items.filter((i) => !village || i.villageId === village);
+  };
   const bodyOf = async (request: Request): Promise<Record<string, unknown> | null> => {
     const body: unknown = await request.json().catch(() => null);
     wrote(request, body);
@@ -863,6 +1103,41 @@ export function createUniversesimulatorMock(
         activeMissions: published.length,
         alerts,
       });
+    }),
+    http.get(`${admin}/events`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json(data.events ?? { kinds: [], events: [] });
+    }),
+    http.get(`${admin}/written-missions`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ missions: [] });
+    }),
+    http.get(`${admin}/written-missions/issuers`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ issuers: ISSUERS });
+    }),
+    http.get(`${admin}/written-missions/issuers/:id`, ({ request, params }) => {
+      seen(request);
+      return HttpResponse.json(purseOf(String(params.id), 0));
+    }),
+    http.post(`${admin}/written-missions/issuers/:id/funds`, async ({ request, params }) => {
+      seen(request);
+      wrote(request);
+      const body = await bodyOf(request);
+      return HttpResponse.json(purseOf(String(params.id), Number(body?.amount)), { status: 201 });
+    }),
+    http.get(`${admin}/scenarios`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ scenarios: [] });
+    }),
+    http.get(`${admin}/past`, ({ request }) => {
+      seen(request);
+      const village = new URL(request.url).searchParams.get('village');
+      return HttpResponse.json(pastOf(data, village, Date.now()));
+    }),
+    http.get(`${admin}/roads`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ ways: data.roads ?? null });
     }),
     http.get(`${admin}/network`, ({ request }) => {
       seen(request);
@@ -1004,6 +1279,30 @@ export function createUniversesimulatorMock(
       if (!isVillage(id)) return notFound(`village ${id}`);
       return listed(activeLegs().filter((l) => l.toVillageId === id));
     }),
+    http.get(`${admin}/doings`, ({ request }) => {
+      seen(request);
+      const url = new URL(request.url);
+      const invalid = uuidParams(
+        url,
+        ['village', 'player'].filter((name) => url.searchParams.has(name)),
+      );
+      if (invalid) return badRequest(invalid);
+      const asked = (name: string) => url.searchParams.get(name);
+      const [village, player, kind, before] = ['village', 'player', 'kind', 'before'].map(asked);
+      return HttpResponse.json({
+        items: data.doings
+          .filter(
+            (d) =>
+              (!village || d.villageId === village) &&
+              (!player || d.playerId === player) &&
+              (!kind || d.kind === kind) &&
+              (!before || d.at < before),
+          )
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .slice(0, Number(asked('limit') ?? 50)),
+        currency: 'credits',
+      });
+    }),
     http.get(`${admin}/mint-events`, ({ request }) => {
       seen(request);
       const limit = Number(new URL(request.url).searchParams.get('limit') ?? 100);
@@ -1053,6 +1352,20 @@ export function createUniversesimulatorMock(
       data.simulation.state.paused = params.action === 'pause';
       return HttpResponse.json(data.simulation.state);
     }),
+    http.post(`${admin}/orders/preview`, async ({ request }) => {
+      seen(request);
+      const wanted = wantedOrder((await request.json()) as Record<string, unknown>);
+      return wanted
+        ? HttpResponse.json(wanted.preview)
+        : failure(409, 'NO_ROUTE', 'no route or no supplier for this order');
+    }),
+    http.post(`${admin}/orders`, async ({ request }) => {
+      seen(request);
+      const wanted = wantedOrder(await bodyOf(request));
+      if (!wanted) return failure(409, 'NO_ROUTE', 'no route or no supplier for this order');
+      data.orders.unshift(wanted.order);
+      return HttpResponse.json(wanted.order, { status: 201 });
+    }),
     http.post(`${admin}/orders/:id/cancel`, ({ request, params }) => {
       seen(request);
       wrote(request);
@@ -1086,10 +1399,131 @@ export function createUniversesimulatorMock(
       if (typeof body.active === 'boolean') village.active = body.active;
       return HttpResponse.json(village);
     }),
+    // A forecast by a rule of thumb: the fund grows with the itinerants' pay, the goods run out.
+    http.post(`${admin}/villages/:id/forecast`, async ({ request, params }) => {
+      seen(request);
+      const village = data.villages.find((v) => v.id === params.id);
+      if (!village) return notFound('village');
+      const body = (await request.json()) as {
+        days?: number;
+        settings?: Record<string, number>;
+        deliveries?: Record<string, number>;
+      };
+      const days = body.days ?? 7;
+      const levers = { ...villageLevers, ...data.villageSettings[village.id] };
+      const flow = data.flows.find((f) => f.villageId === village.id && f.ratePerHour < 0);
+      const goods = flow
+        ? [
+            {
+              resourceId: flow.resourceId,
+              ratePerHour: flow.ratePerHour,
+              available: 480,
+              capacity: null,
+            },
+          ]
+        : [];
+      const curve = (pay: number, brought: number) =>
+        Array.from({ length: days * 24 + 1 }, (_, hour) => ({
+          hour,
+          population: village.population,
+          fund: 1000 + Math.round(pay * hour),
+          activity: 1,
+          hardship: 0,
+          stocks: goods.map((g) =>
+            Math.max(0, Math.floor(g.available + (g.ratePerHour + brought / 24) * hour)),
+          ),
+        }));
+      const tried = Object.keys({ ...body.settings, ...body.deliveries }).length > 0;
+      return HttpResponse.json({
+        villageId: village.id,
+        days,
+        paid: true,
+        levers,
+        goods,
+        current: curve(levers.pay_itinerant_day ?? 0, 0),
+        tried: tried
+          ? curve(
+              body.settings?.pay_itinerant_day ?? levers.pay_itinerant_day ?? 0,
+              (flow && body.deliveries?.[flow.resourceId]) ?? 0,
+            )
+          : null,
+      });
+    }),
+    // The population engine (`routes/population.rs`).
+    http.get(`${admin}/population`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({
+        state: { enabled: true, seed: 0, years: YEARS, lastStepAt: null },
+        defaults: { child_years: CHILD_YEARS },
+      });
+    }),
+    http.get(`${admin}/population/history`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.populationDays) });
+    }),
+    http.get(`${admin}/population/economy`, ({ request }) => {
+      seen(request);
+      const books = {
+        villageId: simulationIds.c0001,
+        fund: 12_500,
+        coupons: 0,
+        wagesPaid: 0,
+        spent: 0,
+        imported: 0,
+        convoys: 0,
+        couponsIssued: 0,
+        couponsSpent: 0,
+        activity: 0.8,
+        hardship: 0.1,
+      };
+      return HttpResponse.json({ items: ofVillage(request, [books]), powers: [] });
+    }),
+    http.get(`${admin}/population/notables`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.notables) });
+    }),
+    http.get(`${admin}/population/posts`, ({ request }) => {
+      seen(request);
+      return HttpResponse.json({ items: ofVillage(request, data.posts) });
+    }),
+    http.put(`${admin}/villages/:id/posts/:post`, async ({ request, params }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      const holder = (body?.notableId as string | null | undefined) ?? null;
+      const who = data.notables.find((p) => p.id === holder && p.villageId === params.id);
+      if (holder && !who) return notFound(`notable ${holder}`);
+      if (who && YEARS - who.bornYears < CHILD_YEARS)
+        return badRequest('a child cannot hold a post');
+      const post = data.posts.find((p) => p.villageId === params.id && p.post === params.post);
+      if (!post) return badRequest(`unknown post ${String(params.post)}`);
+      post.holder = holder;
+      post.vacantSinceYears = holder ? null : YEARS;
+      return HttpResponse.json({ items: data.posts.filter((p) => p.villageId === params.id) });
+    }),
+    http.put(`${admin}/population/settings`, async ({ request }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      if (!body || !isVillage(body.scopeKey)) return badRequest('unknown village');
+      (data.villageSettings[body.scopeKey as string] ??= {})[body.key as string] =
+        body.value as number;
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get(`${admin}/village-policies`, ({ request }) => {
       seen(request);
       const village = new URL(request.url).searchParams.get('village');
       return listed(data.policies.filter((p) => !village || p.villageId === village));
+    }),
+    http.put(`${admin}/village-policies/many`, async ({ request }) => {
+      seen(request);
+      const body = await bodyOf(request);
+      const villages = (body?.villageIds ?? []) as string[];
+      for (const policy of data.policies) {
+        if (villages.includes(policy.villageId) && policy.resourceId === body?.resourceId) {
+          policy.minThreshold = body.minThreshold as number;
+          policy.targetLevel = body.targetLevel as number;
+        }
+      }
+      return HttpResponse.json({ changed: villages.length });
     }),
     http.put(`${admin}/village-policies`, async ({ request }) => {
       seen(request);
@@ -1197,6 +1631,8 @@ export function createUniversesimulatorMock(
         villageId: body.villageId as string,
         resourceId: body.resourceId as string,
         ratePerHour: body.ratePerHour as number,
+        storedRatePerHour: body.ratePerHour as number,
+        perThousand: body.perThousand === true,
         carry: 0,
         source,
         label: typeof body.label === 'string' && body.label ? body.label : null,
@@ -1329,6 +1765,8 @@ export function createUniversesimulatorMock(
       return HttpResponse.json({
         federationId: first.federationId,
         politicalEntityId: first.politicalEntityId,
+        companies: 0,
+        officesAdopted: 0,
         entitiesCreated: 0,
         entitiesFound: data.villages.length + 1,
         resources: data.resources.length,

@@ -11,6 +11,17 @@ import { createSocialClient } from '../clients/social';
 import { buildApp, mswServer } from '../test/harness';
 
 describe('social moderation routes (ADR 0024)', () => {
+  it('tells who is in game, a status each, and nothing without svc-admin', async () => {
+    const { presence } = createSocialDataset();
+    const expected = Object.entries(presence).filter(([, status]) => status !== 'offline');
+    const { players } = (await (await buildApp().request('/api/players/online')).json()) as {
+      players: { playerId: string; status: string }[];
+    };
+    expect(players.map((p) => [p.playerId, p.status])).toEqual(expected);
+    const reading = createSocialClient({ baseUrl: SOCIAL_URL, timeoutMs: 1000 });
+    expect((await buildApp({ social: reading }).request('/api/players/online')).status).toBe(404);
+  });
+
   it('lists the services this panel manages', async () => {
     const res = await buildApp().request('/api/panel');
     expect(await res.json()).toMatchObject({
@@ -24,6 +35,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });
@@ -35,6 +47,7 @@ describe('social moderation routes (ADR 0024)', () => {
       npc: undefined,
       law: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
     }).request('/api/panel');
     expect(await reading.json()).toMatchObject({ services: ['persistence', 'social'] });
@@ -46,6 +59,7 @@ describe('social moderation routes (ADR 0024)', () => {
       npc: undefined,
       law: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
     }).request('/api/panel');
     expect(await without.json()).toMatchObject({ services: ['persistence'] });
@@ -60,6 +74,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });
@@ -363,6 +378,19 @@ describe('social moderation routes (ADR 0024)', () => {
       expect(offices.find((m) => m.playerId === socialIds.griefer)?.officeId).toBe(4);
     });
 
+    it('attaches a political entity to a higher one, and leaves social its rules', async () => {
+      const { request, social } = buildApp();
+      const { commune, country } = organisationIds;
+      const attach = (id: string, parentId: string | null) =>
+        request(`/api/social/politics/${id}/parent`, { method: 'PUT', ...json({ parentId }) });
+
+      expect(await (await attach(commune, null)).json()).toMatchObject({ parentId: null });
+      expect(await (await attach(commune, country)).json()).toMatchObject({ parentId: country });
+      // A country under a commune: refused by `social`, told as it is.
+      expect((await attach(country, commune)).status).toBe(400);
+      expect(social.data.politics.find((p) => p.id === country)?.parentId).toBeNull();
+    });
+
     it('refuses invalid bodies before calling social', async () => {
       const { request, social } = buildApp();
 
@@ -478,6 +506,77 @@ describe('social moderation routes (ADR 0024)', () => {
       // Report 3 is closed.
       expect((await status(3, { status: 'resolved' })).status).toBe(409);
       expect(social.writes).toHaveLength(0);
+    });
+
+    it('says something to a player, and keeps the words in the journal', async () => {
+      const { request, social } = buildApp();
+      const say = (message: string) =>
+        request(`/api/social/players/${socialIds.griefer}/message`, {
+          method: 'POST',
+          ...json({ message }),
+        });
+      expect(await (await say('Calm down.')).json()).toHaveProperty('delivered');
+      expect(social.writes.at(-1)?.body).toEqual({
+        type: 'staff.message',
+        title: 'DyingStar',
+        body: 'Calm down.',
+      });
+      expect((await say('')).status).toBe(400);
+      expect(await (await request('/api/journal')).json()).toMatchObject({
+        entries: [{ status: 400 }, { reason: 'Calm down.', target: socialIds.griefer }],
+      });
+    });
+
+    it('tells everybody in game something, or those of an area, and counts them first', async () => {
+      const { request, social } = buildApp();
+      const post = async (body: unknown) =>
+        request('/api/social/announcements', { method: 'POST', ...json(body) });
+      const area = { scene: 'tarsis_3', position: { x: 0, y: 0, z: 6e6 }, radiusM: 500 };
+      const audience = async (query: string) => {
+        const res = await request(`/api/social/announcements/audience${query}`);
+        return res.ok ? ((await res.json()) as { audience: number }).audience : res.status;
+      };
+      expect(await audience('')).toBeGreaterThan(0);
+      expect(await audience('?scene=tarsis_3&x=0&y=-1.5&z=6000000&radiusM=500')).toBe(1);
+      expect(await audience('?scene=tarsis_3&x=0')).toBe(400);
+      expect(await (await post({ message: 'Storm tonight.', area })).json()).toEqual({
+        audience: 1,
+        delivered: 1,
+      });
+      expect(social.writes.at(-1)?.body).toEqual({
+        type: 'staff.announcement',
+        title: 'DyingStar',
+        body: 'Storm tonight.',
+        area,
+      });
+      expect((await post({ message: ' ' })).status).toBe(400);
+    });
+
+    it('gathers the open reports by person, and acts on several, each on its own', async () => {
+      const { request, social } = buildApp();
+      expect(await (await request('/api/social/report-cases')).json()).toMatchObject({
+        cases: [{ id: socialIds.griefer, count: 2, escalation: 'admin' }],
+        total: 2,
+        complete: true,
+      });
+      const act = async (body: unknown) =>
+        request('/api/social/reports/actions', { method: 'POST', ...json(body) });
+      // Report 2 is claimed already, report 3 closed.
+      expect(await (await act({ ids: [1, 2, 3], action: 'reviewing' })).json()).toMatchObject({
+        done: [1],
+        failed: [{ id: 2 }, { id: 3 }],
+      });
+      const note = 'No proof.';
+      expect(await (await act({ ids: [1, 2], action: 'dismissed', note })).json()).toEqual({
+        done: [1, 2],
+        failed: [],
+      });
+      expect(social.writes.map((w) => w.call)).toEqual([
+        'PATCH /reports/1',
+        'PATCH /reports/1',
+        'PATCH /reports/2',
+      ]);
+      expect((await act({ ids: [], action: 'reviewing' })).status).toBe(400);
     });
 
     it('refuses invalid report actions before calling social', async () => {

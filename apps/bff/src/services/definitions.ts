@@ -9,6 +9,7 @@ import {
   type ObjectDefinition,
 } from '@dyingstar-admin/schemas';
 import fallback from '../definitions/fallback.json';
+import type { Shelf } from '../storage/shelf';
 
 export interface DefinitionsOptions {
   repo: string;
@@ -17,7 +18,17 @@ export interface DefinitionsOptions {
   ttlMs: number;
   githubToken?: string | undefined;
   fetch?: typeof fetch;
+  /** Where the pods share the last good reading: GitHub is asked once for all of them. */
+  shared?: Shelf<SharedDefinitions> | undefined;
 }
+
+export interface SharedDefinitions {
+  definitions: ObjectDefinition[];
+  /** Epoch ms. */
+  readAt: number;
+}
+/** How long a reading may stand in for a GitHub that does not answer. */
+export const SHARED_TTL_MS = 90 * 86_400_000;
 
 const ContentsSchema = z.array(
   z.object({ name: z.string(), type: z.string(), download_url: z.string().nullable() }),
@@ -33,8 +44,9 @@ const KEY = 'definitions';
 
 /**
  * Object type definitions (`<type>_def.json`) read from GitHub and cached (ADR 0006).
- * When a refresh fails the last good result is kept; without one, the bundled snapshot is
- * served for a minute. A malformed definition file is skipped, never fatal.
+ * When a refresh fails, even for one file, the last good result is kept, that of another pod or
+ * of before a restart included (ADR 0036); without one, the bundled snapshot is served for a
+ * minute. A malformed definition file is skipped, never fatal.
  */
 export function createDefinitionsService({
   repo,
@@ -43,6 +55,7 @@ export function createDefinitionsService({
   ttlMs,
   githubToken,
   fetch: fetchImpl,
+  shared,
 }: DefinitionsOptions) {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
@@ -55,14 +68,11 @@ export function createDefinitionsService({
   const limit = pLimit(6);
 
   async function readFile(type: string, url: string): Promise<ObjectDefinition | null> {
-    try {
-      const res = await get(url);
-      if (!res.ok) return null;
-      const parsed = DefinitionFileSchema.safeParse(await res.json());
-      return parsed.success ? { type, ...parsed.data } : null;
-    } catch {
-      return null;
-    }
+    const res = await get(url);
+    // Not skipped: a type left out would be refused on write (ADR 0015).
+    if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${type}`);
+    const parsed = DefinitionFileSchema.safeParse(await res.json().catch(() => null));
+    return parsed.success ? { type, ...parsed.data } : null;
   }
 
   async function readFromGitHub(): Promise<DefinitionsResponse> {
@@ -85,12 +95,32 @@ export function createDefinitionsService({
     };
   }
 
+  const sharedKey = `${repo} ${path} ${ref}`;
+
+  /** What the pods share when it is recent, else GitHub, else what they share anyway. */
+  async function read(): Promise<DefinitionsResponse> {
+    const last = await shared?.get(sharedKey).catch(() => undefined);
+    const known = last && { definitions: last.definitions, source: 'github' as const };
+    if (known && Date.now() - last.readAt < ttlMs) return known;
+    try {
+      const value = await readFromGitHub();
+      await shared
+        ?.set(sharedKey, { definitions: value.definitions, readAt: Date.now() })
+        .catch((error: unknown) => console.error('Definitions not shared:', error));
+      return value;
+    } catch (error) {
+      if (!known) throw error;
+      console.warn('Definitions not refreshed, the last ones are kept:', error);
+      return known;
+    }
+  }
+
   const cache = new LRUCache<string, DefinitionsResponse>({
     max: 1,
     ttl: ttlMs,
     allowStaleOnFetchRejection: true,
     noDeleteOnFetchRejection: true,
-    fetchMethod: readFromGitHub,
+    fetchMethod: read,
   });
 
   return {

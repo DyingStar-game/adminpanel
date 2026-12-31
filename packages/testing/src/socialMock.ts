@@ -15,6 +15,7 @@ import type {
   ReputationEvent,
   Sanction,
 } from '@dyingstar-admin/contracts/social';
+import { zPoliticalEntityType } from '@dyingstar-admin/contracts/social';
 
 /** Base URL used by tests for the mocked `social` service (ADR 0024). */
 export const SOCIAL_URL = 'http://social.test';
@@ -490,6 +491,7 @@ export function createSocialMock(
   const writes: { call: string; body: unknown }[] = [];
   // Actor of the writes: the fixtures' moderator (the mock does not read tokens).
   const actor = socialIds.moderator;
+  const online = () => Object.values(data.presence).filter((s) => s !== 'offline').length;
   const now = () => new Date().toISOString();
   const nextId = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
   const badRequest = (message: string) =>
@@ -883,6 +885,26 @@ export function createSocialMock(
       Object.assign(found, body, { updatedAt: now() });
       return HttpResponse.json(found);
     }),
+    http.put(`${internal}/politics/:id/parent`, async ({ request, params }) => {
+      seen(request);
+      const { parentId } = (await request.json()) as { parentId: string | null };
+      writes.push({
+        call: `PUT /internal/politics/${String(params.id)}/parent`,
+        body: { parentId },
+      });
+      const found = data.politics.find((p) => p.id === params.id);
+      const parent = data.politics.find((p) => p.id === parentId);
+      if (!found || (parentId && !parent)) return notFound('Political entity not found');
+      const order = zPoliticalEntityType.options;
+      if (parent && order.indexOf(parent.type) <= order.indexOf(found.type)) {
+        return HttpResponse.json(
+          { error: 'INVALID_PARENT_LEVEL', message: 'The parent must be of a higher level' },
+          { status: 400 },
+        );
+      }
+      Object.assign(found, { parentId, updatedAt: now() });
+      return HttpResponse.json(found);
+    }),
     http.delete(`${internal}/politics/:id`, ({ request, params }) => {
       seen(request);
       writes.push({ call: `DELETE /internal/politics/${String(params.id)}`, body: null });
@@ -943,6 +965,27 @@ export function createSocialMock(
           ? { delivered: true }
           : { delivered: false, reason: 'offline' },
       );
+    }),
+    http.get(`${internal}/players/online`, ({ request }) => {
+      seen(request);
+      const players = Object.entries(data.presence)
+        .filter(([, status]) => status !== 'offline')
+        .map(([playerId, status]) => ({ playerId, status }));
+      return HttpResponse.json({ players });
+    }),
+    // Everybody in game, or those of an area: one of them, for the mock knows no positions.
+    http.post(`${internal}/announcements/preview`, async ({ request }) => {
+      seen(request);
+      const { area } = (await request.json()) as { area?: unknown };
+      return HttpResponse.json({ audience: area ? 1 : online() });
+    }),
+    http.post(`${internal}/announcements`, async ({ request }) => {
+      seen(request);
+      const body = (await request.json()) as { type?: unknown; area?: unknown };
+      writes.push({ call: 'POST /internal/announcements', body });
+      if (typeof body.type !== 'string' || !body.type.trim()) return badRequest('Invalid body');
+      const audience = body.area ? 1 : online();
+      return HttpResponse.json({ audience, delivered: audience });
     }),
     http.post(`${internal}/players/:playerId/activity`, async ({ request, params }) => {
       seen(request);

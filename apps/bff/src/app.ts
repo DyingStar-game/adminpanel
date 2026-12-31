@@ -16,9 +16,12 @@ import {
 import type { EconomieClient } from './clients/economie';
 import type { InventoryClient } from './clients/inventory';
 import type { LawClient } from './clients/law';
+import type { MarketClient } from './clients/market';
 import type { MissionClient } from './clients/mission';
 import type { SocialClient } from './clients/social';
 import type { NpcClient } from './clients/npc';
+import type { TerrainClient } from './clients/terrain';
+import type { WeatherClient } from './clients/weather';
 import type { UniversesimulatorClient } from './clients/universesimulator';
 import { createPersistenceClient } from './clients/persistence';
 import { ApiError } from './lib/errors';
@@ -27,14 +30,24 @@ import { bodiesRoutes } from './routes/bodies';
 import { auditWrites, type AuditEntry } from './lib/audit';
 import { economieRoutes } from './routes/economie';
 import { explorationRoutes } from './routes/exploration';
+import { journalRoutes } from './routes/journal';
+import { teamRoutes } from './routes/team';
+import { inventoryRoutes } from './routes/inventory';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
 import { lawRoutes } from './routes/law';
+import { marketRoutes } from './routes/market';
 import { missionRoutes } from './routes/mission';
 import { socialRoutes } from './routes/social';
+import { terrainRoutes } from './routes/terrain';
+import { weatherRoutes } from './routes/weather';
+import { eventsRoutes } from './routes/events';
 import { universesimulatorRoutes } from './routes/universesimulator';
 import type { DefinitionsService } from './services/definitions';
 import { createItemsService } from './services/items';
+import { createJournal, type Journal } from './services/journal';
+import { memoryTeamStore, type TeamStore } from './storage/teamStore';
+import { refuseStale } from './lib/stale';
 
 export const VERSION = '0.1.0';
 
@@ -82,6 +95,8 @@ export interface AppOptions {
    * answer 404 and the SPA hides it.
    */
   mission?: MissionClient | undefined;
+  /** `market` of this environment, likewise. */
+  market?: MarketClient | undefined;
   /**
    * `inventory` of this environment (ADR 0026): the POIs named on a mission's page, a
    * discoverer's POI renamed (ADR 0032); without it or without `svc-admin`, the objectives show
@@ -93,13 +108,25 @@ export interface AppOptions {
    * managed there; the SPA links to it. Unset: no links.
    */
   npcStudioUrl?: string | undefined;
+  /** The heights the game publishes, for Nebula's bodies (ADR 0035); unset, there are none. */
+  terrain?: TerrainClient | undefined;
+  /** The game's weather, likewise. */
+  weather?: WeatherClient | undefined;
   definitions: DefinitionsService;
   persistenceTimeoutMs?: number;
   readCacheTtlMs?: number;
   /** When set, the built SPA is served from this directory with an `index.html` fallback. */
   staticDir?: string | undefined;
+  /** When set, the built Nebula is served from it under `/nebula/`, likewise (ADR 0035). */
+  nebulaDir?: string | undefined;
   /** Where the record of writes to the game services goes (tests); stdout by default. */
   audit?: ((entry: AuditEntry) => void) | undefined;
+  /** Rejects when this pod cannot serve (its database), for `/health?deep=1`. */
+  ready?: (() => Promise<unknown>) | undefined;
+  /** What the staff changed, for the staff (ADR 0035); in memory by default. */
+  journal?: Journal | undefined;
+  /** Who is there, and the notes left on the map (ADR 0037); in memory by default. */
+  team?: TeamStore | undefined;
 }
 
 /** Builds the BFF application. Kept separate from the server so tests can call `app.request()`. */
@@ -114,13 +141,20 @@ export function createApp({
   npc,
   law,
   mission,
+  market,
   inventory,
   npcStudioUrl,
+  terrain,
+  weather,
   definitions,
   persistenceTimeoutMs = 5000,
   readCacheTtlMs = 500,
   staticDir,
+  nebulaDir,
   audit,
+  ready,
+  journal = createJournal(),
+  team = memoryTeamStore(),
 }: AppOptions) {
   const items =
     persistenceUrl &&
@@ -138,7 +172,11 @@ export function createApp({
     return c.json({ error: ErrorCode.internal, message: 'Unexpected error' }, 500);
   });
 
-  app.get('/health', (c) => c.json<HealthResponse>({ status: 'ok', version: VERSION }));
+  // Alone, only that the process answers: a database away for a moment restarts nothing.
+  app.get('/health', async (c) => {
+    if (c.req.query('deep')) await ready?.();
+    return c.json<HealthResponse>({ status: 'ok', version: VERSION });
+  });
 
   if (auth) {
     app.route('/auth', auth.routes);
@@ -146,6 +184,7 @@ export function createApp({
   }
 
   const api = new Hono<SessionContext>()
+    .use(refuseStale(journal))
     .get('/me', (c) => c.json<MeResponse>(auth ? auth.me(c.var.session) : NO_AUTH_ME))
     .get('/panel', (c) =>
       c.json<PanelResponse>({
@@ -163,8 +202,10 @@ export function createApp({
           ...(universesimulator ? ['universesimulator'] : []),
           ...(npc ? ['npc'] : []),
           ...(law ? ['law'] : []),
+          ...(weather ? ['weather'] : []),
           // Its catalogue is its internal API only: nothing to show without `svc-admin`.
           ...(mission?.readsCatalogue ? ['mission'] : []),
+          ...(market?.reads ? ['market'] : []),
           // Its POIs, read through `svc-admin` too (ADR 0026).
           ...(inventory?.readsPois ? ['inventory'] : []),
         ],
@@ -179,9 +220,13 @@ export function createApp({
         throw new ApiError(404, ErrorCode.notFound, `Unknown object type ${c.req.param('type')}`);
       }
       return c.json(definition);
-    });
+    })
+    .route('/journal', journalRoutes(journal))
+    .route('/team', teamRoutes(team, journal))
+    .route('/terrain', terrainRoutes(terrain));
   if (items) {
     const persistence = withPersistence(items, definitions);
+    api.use('/items/*', auditWrites('persistence', audit, journal));
     api.use('/items/*', requirePersistencePermission, persistence);
     api.use('/items', requirePersistencePermission, persistence);
     api.route('/items', itemsRoutes);
@@ -191,42 +236,73 @@ export function createApp({
     // through `social` and their POI renamed in `inventory` when those are set.
     api.use(
       '/exploration/*',
-      auditWrites('persistence', audit),
+      auditWrites('persistence', audit, journal),
       requirePermission('persistence.read'),
     );
     api.route('/exploration', explorationRoutes(items, { social, inventory }));
   }
   if (social) {
-    api.use('/social/*', auditWrites('social', audit), requirePermission('social.moderate'));
+    api.use(
+      '/social/*',
+      auditWrites('social', audit, journal),
+      requirePermission('social.moderate'),
+    );
     api.route('/social', socialRoutes(social));
+    // For whoever sees the players on the map, moderator or not: a status, nothing else of them.
+    api.get('/players/online', requirePermission('persistence.read'), async (c) =>
+      c.json(await social.online()),
+    );
   }
   if (economie) {
-    api.use('/economie/*', auditWrites('economie', audit));
+    api.use('/economie/*', auditWrites('economie', audit, journal));
     api.route('/economie', economieRoutes(economie));
   }
   if (universesimulator) {
     // The user's token on its Admin API; persistence (when set) places the warehouses on the map.
     api.use(
       '/simulation/*',
-      auditWrites('universesimulator', audit),
+      auditWrites('universesimulator', audit, journal),
       requirePermission('simulation.view'),
     );
     api.route('/simulation', universesimulatorRoutes(universesimulator, items || undefined));
+    api.use(
+      '/events/*',
+      auditWrites('universesimulator', audit, journal),
+      requirePermission('events.view'),
+    );
+    api.route('/events', eventsRoutes(universesimulator));
   }
   if (npc) {
     // The user's token on the gateway's Admin API (ADR 0031); the cluster client's token on
     // its API, behind the same permissions (ADR 0033).
-    api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
+    api.use('/npc/*', auditWrites('npc', audit, journal), requirePermission('npc.see'));
     api.route('/npc', npcRoutes(npc));
+  }
+  if (weather) {
+    // A reading of the service; the walls of dust an admin calls are the game's own objects.
+    api.use(
+      '/weather/*',
+      auditWrites('persistence', audit, journal),
+      requirePermission('persistence.read'),
+    );
+    api.route('/weather', weatherRoutes(weather, items || undefined));
   }
   if (law) {
     // The user's token on its Admin API (ADR 0034).
-    api.use('/law/*', auditWrites('law', audit), requirePermission('law.write'));
+    api.use('/law/*', auditWrites('law', audit, journal), requirePermission('law.write'));
     api.route('/law', lawRoutes(law));
   }
+  if (inventory?.readsPois) {
+    api.use('/inventory/*', requirePermission('inventory.read'));
+    api.route('/inventory', inventoryRoutes(inventory));
+  }
   if (mission?.readsCatalogue) {
-    api.use('/mission/*', auditWrites('mission', audit));
+    api.use('/mission/*', auditWrites('mission', audit, journal));
     api.route('/mission', missionRoutes(mission, inventory));
+  }
+  if (market?.reads) {
+    api.use('/market/*', auditWrites('market', audit, journal), requirePermission('market.read'));
+    api.route('/market', marketRoutes(market));
   }
   app.route('/api', api);
   // Registered after the API routes and before the SPA fallback, so unknown API paths never
@@ -235,6 +311,13 @@ export function createApp({
     c.json({ error: ErrorCode.notFound, message: 'Unknown API route' }, 404),
   );
 
+  if (nebulaDir) {
+    // Its assets are asked under its own address; the folder does not hold that prefix.
+    const rewriteRequestPath = (path: string) => path.replace(/^\/nebula/, '');
+    app.get('/nebula', (c) => c.redirect('/nebula/'));
+    app.use('/nebula/*', serveStatic({ root: nebulaDir, rewriteRequestPath }));
+    app.get('/nebula/*', serveStatic({ root: nebulaDir, path: 'index.html' }));
+  }
   if (staticDir) {
     app.use('/*', serveStatic({ root: staticDir }));
     app.get('/*', serveStatic({ root: staticDir, path: 'index.html' }));

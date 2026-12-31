@@ -266,3 +266,49 @@ export function simulationLegOf(
   }
   return undefined;
 }
+
+/** `GET /api/internal/players/:playerId/missions`: what a player took, the newest first. */
+export const zPlayerMissions = z.object({
+  missions: z.array(
+    z.object({ assignment: zMissionAssignment, mission: zMissionAsServed.nullable() }),
+  ),
+  total: z.int(),
+  limit: z.int(),
+  offset: z.int(),
+});
+export type PlayerMissions = z.infer<typeof zPlayerMissions>;
+
+/** `POST /api/internal/missions/:missionId/settle`: what was tried, assignee by assignee. */
+export const zMissionSettlements = z.object({
+  settlements: z.array(z.object({ settled: z.boolean(), reason: z.string() })),
+});
+
+/**
+ * `GET /api/mission/balance`: how the missions of the last days went (ADR 0035 › Commerce), and
+ * the rewards earned and never paid.
+ */
+export const zMissionBalance = z.object({
+  days: z.int(),
+  total: z.int(),
+  byStatus: z.partialRecord(zMissionStatus, z.int()),
+  /** By category, the largest first. */
+  categories: z.array(
+    z.object({ category: z.string(), total: z.int(), completed: z.int(), credits: z.number() }),
+  ),
+  /** Credits of the missions completed. */
+  earned: z.number(),
+  unpaid: z.array(
+    z.object({
+      missionId: z.guid(),
+      title: z.string(),
+      playerId: z.guid(),
+      holderType: zAssigneeHolderType,
+      name: z.string().nullable(),
+      amount: z.number(),
+      completedAt: zTimestamp.nullable(),
+    }),
+  ),
+  /** False when there were more missions than could be looked into. */
+  complete: z.boolean(),
+});
+export type MissionBalance = z.infer<typeof zMissionBalance>;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
+import { copyText } from '@/lib/browser';
 
 /** How long the check mark replaces the copy icon. */
 const COPIED_MS = 1200;
@@ -32,7 +33,7 @@ export function CopyButton({ value, label, className }: CopyButtonProps) {
       onClick={(e) => {
         // Inside links and rows: copying must not navigate or select.
         e.stopPropagation();
-        void navigator.clipboard.writeText(value).then(() => setCopied(true));
+        void copyText(value).then(() => setCopied(true));
       }}
       className={cn(
         'inline-grid size-4 shrink-0 place-items-center rounded text-fg-3 hover:bg-surface-3 hover:text-foreground',

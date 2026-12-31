@@ -9,6 +9,7 @@ import {
   zInternalSetCorporationMemberRankPath,
   zInternalTransferCorporationCeoBody,
   zInternalUpdateCorporationBody,
+  zInternalSetPoliticalEntityParentBody,
   zInternalUpdatePoliticalEntityBody,
   zGetPoliticalEntityPath,
   zGetModerationLogQuery,
@@ -27,17 +28,23 @@ import {
   zSearchProfilesQuery,
   zUpdateReportStatusBody,
   zUpdateReportStatusPath,
+  zReportsAction,
+  type ReportsActionResult,
 } from '@dyingstar-admin/contracts/social';
 import { requirePermission, type SessionContext } from '../auth/auth';
 import { ApiError } from '../lib/errors';
 import {
+  AnnouncementSchema,
+  AudienceQuerySchema,
   ErrorCode,
+  MessageSchema,
   REPORT_LEVEL_PERMISSION,
   reportActions,
   type ReportAction,
 } from '@dyingstar-admin/schemas';
 import type { SocialClient } from '../clients/social';
 import { fromQuery, validate } from '../lib/validate';
+import { readCases } from '../services/reportCases';
 
 /**
  * `social`, reading (ADR 0024 step 1): curated routes over `/api/admin/*` and the profile
@@ -84,6 +91,56 @@ export function socialRoutes(social: SocialClient) {
       .get('/reports', validate('query', fromQuery(zListReportsQuery)), async (c) =>
         c.json(await social.reports(token(c.var.session), c.req.valid('query'))),
       )
+      // Said live to a player in game; nothing of it is kept but the journal's line.
+      .post(
+        '/players/:playerId/message',
+        requirePermission('social.notify'),
+        validate('param', zGetPlayerRecordPath),
+        validate('json', MessageSchema),
+        async (c) => {
+          const { message } = c.req.valid('json');
+          const told = { type: 'staff.message', title: 'DyingStar', body: message };
+          return c.json(await social.notifyPlayer(c.req.valid('param').playerId, told));
+        },
+      )
+      .get(
+        '/announcements/audience',
+        requirePermission('social.notify'),
+        validate('query', AudienceQuerySchema),
+        async (c) => c.json(await social.announcementAudience(c.req.valid('query'))),
+      )
+      .post(
+        '/announcements',
+        requirePermission('social.notify'),
+        validate('json', AnnouncementSchema),
+        async (c) => {
+          const { message, area } = c.req.valid('json');
+          const told = { type: 'staff.announcement', title: 'DyingStar', body: message };
+          return c.json(await social.announce(told, area));
+        },
+      )
+      .get('/report-cases', async (c) => c.json(await readCases(social, token(c.var.session))))
+      // One after the other: they change the same player's reputation.
+      .post('/reports/actions', validate('json', zReportsAction), async (c) => {
+        const { ids, action, note } = c.req.valid('json');
+        const by = token(c.var.session);
+        const result: ReportsActionResult = { done: [], failed: [] };
+        for (const id of new Set(ids)) {
+          try {
+            await requireReportAction(c.var.session, id, action);
+            if (action === 'escalate') await social.escalateReport(by, id);
+            else {
+              const body = { status: action, ...(note ? { note } : {}) };
+              await social.updateReportStatus(by, id, body);
+            }
+            result.done.push(id);
+          } catch (error) {
+            if (!(error instanceof ApiError)) throw error;
+            result.failed.push({ id, message: error.message });
+          }
+        }
+        return c.json(result);
+      })
       .get('/reports/:id', validate('param', fromQuery(zGetReportPath)), async (c) =>
         c.json(await social.report(token(c.var.session), c.req.valid('param').id)),
       )
@@ -247,6 +304,19 @@ export function socialRoutes(social: SocialClient) {
           await social.disbandPoliticalEntity(c.req.valid('param').entityId);
           return c.body(null, 204);
         },
+      )
+      .put(
+        '/politics/:entityId/parent',
+        requirePermission('social.politicsWrite'),
+        validate('param', zGetPoliticalEntityPath),
+        validate('json', zInternalSetPoliticalEntityParentBody),
+        async (c) =>
+          c.json(
+            await social.setPoliticalEntityParent(
+              c.req.valid('param').entityId,
+              c.req.valid('json').parentId,
+            ),
+          ),
       )
       .post(
         '/politics/:entityId/transfer',

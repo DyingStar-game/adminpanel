@@ -24,10 +24,12 @@
     "lru-cache": "^11.5.3",
     "openid-client": "^6.8.8",
     "p-limit": "^7.3.3",
+    "postgres": "^4.4.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@dyingstar-admin/testing": "workspace:*",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^24.19.0",
     "esbuild": "^0.28.0",
     "msw": "^2.15.0",

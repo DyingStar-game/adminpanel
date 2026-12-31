@@ -19,6 +19,7 @@ import {
   type PanelWorldFile,
   zPauseSimulationResponse,
   zResumeSimulationResponse,
+  type ManyPolicies,
 } from '@dyingstar-admin/contracts/universesimulator';
 import { apiSend } from '@/lib/api';
 
@@ -80,6 +81,16 @@ export function useSaveVillagePolicy() {
         body,
         schema: zUpsertVillagePolicyResponse,
       }),
+    onSuccess: afterAction,
+  });
+}
+
+/** The same thresholds of one good in many villages, all or none. */
+export function useSaveManyPolicies() {
+  const afterAction = useAfterAction();
+  return useMutation({
+    mutationFn: (body: ManyPolicies) =>
+      apiSend('PUT', '/api/simulation/village-policies/many', { body }),
     onSuccess: afterAction,
   });
 }

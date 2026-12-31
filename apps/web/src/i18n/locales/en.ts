@@ -8,6 +8,8 @@ export const en = {
     breadcrumb: 'Breadcrumb',
     admin: 'Admin',
     adminPanel: 'Admin Panel',
+    nebula: 'Nebula, the map',
+    nebulaHint: 'The universe as a map to act on',
     activeServer: 'Active server',
     soon: 'soon',
     collapse: 'Collapse the menu',
@@ -1404,6 +1406,13 @@ export const en = {
       politicalSummary: '{{name}}, {{level}}.',
       saved: '{{name}} saved.',
       created: '{{name}} created.',
+      attach: 'Attach',
+      attachTitle: 'Where {{name}} belongs',
+      attachHint:
+        'An entity belongs to one of a higher level; levels can be skipped. The laws of every power above reach it.',
+      attachLevel: 'Level',
+      attachSummary: '{{name}} now belongs to {{parent}}.',
+      detachSummary: '{{name}} is now independent.',
       transferTitle: 'Transfer {{name}}',
       transferHint: {
         corporation: 'Only a member can become CEO; the former CEO takes the highest rank below.',

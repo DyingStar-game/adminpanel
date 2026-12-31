@@ -1,0 +1,115 @@
+import { dot, type V } from '@dyingstar-admin/schemas';
+import { crowdOf } from '~/crowd/crowd';
+import type { Clock } from '~/lib/sky';
+import { chance } from '~/crowd/plan';
+import { frameAt, SOLID_FLOATS, type Town } from './town';
+
+/** A person, and the least they measure on the screen (pixels). */
+const SIZE = { width: 0.55, height: 1.75, pixels: 2.4 };
+const COATS = [
+  [0.93, 0.84, 0.7],
+  [0.8, 0.55, 0.36],
+  [0.55, 0.66, 0.78],
+  [0.86, 0.86, 0.86],
+] as const;
+/** What a coat is drawn by, among all that is drawn for a citizen. */
+const COAT = 900;
+
+/** The basis of someone this large, looking to `x`, `z`. */
+const facing = (width: number, height: number, x: number, z: number) => [
+  z * width,
+  0,
+  -x * width,
+  0,
+  height,
+  0,
+  x * width,
+  0,
+  z * width,
+];
+
+/** Filled again for each image, never made anew. */
+let solids = new Float32Array();
+
+/**
+ * The crowd of a village as solids, each citizen where the game has them at that moment
+ * (`crowd/plan.ts`). Nobody where the village's plan is not known.
+ */
+export function peopleOf(
+  { id, at, village }: Town,
+  population: number,
+  clock: Clock,
+  /** Seconds since 1970. */
+  now: number,
+  metresPerPixel: number,
+): Float32Array {
+  const crowd = village && crowdOf(id, village, population, clock.day);
+  if (!crowd) return new Float32Array();
+  crowd.look(clock.hourAt(at, now), now);
+  if (solids.length < crowd.known * SOLID_FLOATS)
+    solids = new Float32Array(crowd.shown * SOLID_FLOATS);
+  const width = Math.max(SIZE.width, SIZE.pixels * metresPerPixel);
+  const height = Math.max(SIZE.height, 1.6 * width);
+  const [cos, sin] = [Math.cos(village.turn), Math.sin(village.turn)];
+  let k = 0;
+  for (let i = 0; i < crowd.known; i++) {
+    const seen = crowd.seen[i];
+    if (!seen || seen.hidden) continue;
+    const size = Math.hypot(seen.dx, seen.dz) || 1;
+    const [dx, dz] = [(seen.dx * width) / size, (seen.dz * width) / size];
+    const [ux, uz] = [dx * cos + dz * sin, dz * cos - dx * sin];
+    const coat = COATS[Math.floor(chance(crowd.seed, i, COAT) * COATS.length)] ?? COATS[0];
+    // Written in place: a list for each of thousands, at each image, would be thrown away.
+    solids[k] = uz;
+    solids[k + 1] = 0;
+    solids[k + 2] = -ux;
+    solids[k + 3] = 0;
+    solids[k + 4] = height;
+    solids[k + 5] = 0;
+    solids[k + 6] = ux;
+    solids[k + 7] = 0;
+    solids[k + 8] = uz;
+    solids[k + 9] = village.x + seen.x * cos + seen.z * sin;
+    solids[k + 10] = height / 2;
+    solids[k + 11] = village.z - seen.x * sin + seen.z * cos;
+    solids[k + 12] = coat[0];
+    solids[k + 13] = coat[1];
+    solids[k + 14] = coat[2];
+    solids[k + 15] = 1;
+    k += SOLID_FLOATS;
+  }
+  return solids.subarray(0, k);
+}
+
+/** Someone the game has there, by name: an NPC, a player. */
+export interface Someone {
+  at: V;
+  /** `#rrggbb`. */
+  color: string;
+  /** Metres above the ground: the floor they are on. */
+  up?: number;
+}
+/** Further than this from a town, they are not of it (metres). */
+const REACH = 3_000;
+/** A person's least size on the screen, twice a passer-by's: one looks for them. */
+const NAMED_PIXELS = 4.5;
+
+/** Those the game has in a town, where it has them, each in the colour of their sign. */
+export function named(
+  { at }: Town,
+  radius: number,
+  someones: readonly Someone[],
+  metresPerPixel: number,
+): Float32Array {
+  const { east, south } = frameAt(at);
+  const width = Math.max(SIZE.width, NAMED_PIXELS * metresPerPixel);
+  const height = Math.max(SIZE.height, 2.2 * width);
+  return new Float32Array(
+    someones.flatMap(({ at: place, color, up = 0 }) => {
+      const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
+      if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
+      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
+      return [...facing(width, height, 0, 1), x, up + height / 2, z, ...coat, 1];
+    }),
+  );
+}

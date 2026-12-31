@@ -10,13 +10,9 @@ import { WriteConfirm } from '@/components/molecules/WriteConfirm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/useCan';
-import {
-  useLawCatalogue,
-  useOffences,
-  usePardonOffence,
-  type OffenceFilter,
-} from '@/hooks/useLaws';
+import { useOffences, usePardonOffence, type OffenceFilter } from '@/hooks/useLaws';
 import { useLawText } from '@/hooks/useLawText';
+import { useOffenceText } from '@/hooks/useOffenceText';
 import { usePlayerNames } from '@/hooks/useModeration';
 import { usePanel } from '@/hooks/usePanel';
 import { ApiError } from '@/lib/api';
@@ -33,12 +29,6 @@ interface LawOffencesProps {
   onOpenLaw?: (lawId: string) => void;
 }
 
-/** What `law` pardons: an offence that has cost, or will cost, something. */
-const PARDONABLE: Offence['status'][] = ['open', 'settled'];
-
-/** Measures that say nothing happened there: in no zone, no storm alarm. */
-const NOTHING_SEEN = ['', 'none', 'off'];
-
 /** Offences, the newest first: who, where, what was measured, what it cost; a lead may pardon. */
 export function LawOffences({
   filter,
@@ -49,7 +39,7 @@ export function LawOffences({
 }: LawOffencesProps) {
   const { t, i18n } = useTranslation();
   const text = useLawText();
-  const catalogue = useLawCatalogue().data;
+  const { cost, measured, pardonable } = useOffenceText();
   const can = useCan();
   const { services } = usePanel();
   const social = services.includes('social') && can('social.moderate');
@@ -69,29 +59,6 @@ export function LawOffences({
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t('laws.unavailable'));
     }
-  };
-  const cost = (o: Offence) => {
-    const parts = [
-      ...(o.fineDue > 0
-        ? [
-            t(o.fineDebited === null ? 'laws.offences.due' : 'laws.offences.debited', {
-              due: text.number(o.fineDue),
-              debited: text.number(o.fineDebited ?? 0),
-            }),
-          ]
-        : []),
-      ...(o.rewardDue > 0
-        ? [
-            t(o.rewardPaid === 0 ? 'laws.offences.rewardUnpaid' : 'laws.sanction.reward', {
-              amount: text.number(o.rewardDue),
-            }),
-          ]
-        : []),
-      ...Object.entries(o.standingLost ?? {}).map(([domain, points]) =>
-        t('laws.sanction.standing', { count: points, domain: text.domain(domain) }),
-      ),
-    ];
-    return parts.join(' + ') || t('laws.offences.nothing');
   };
 
   return (
@@ -139,17 +106,7 @@ export function LawOffences({
           {
             key: 'measures',
             header: t('laws.offences.measures'),
-            cell: (o) => (
-              <p className="min-w-44 text-xs text-fg-2">
-                {Object.entries(o.measures)
-                  .filter(([, value]) => !NOTHING_SEEN.includes([value].flat().join()))
-                  .map(
-                    ([name, value]) =>
-                      `${text.attribute(o.act, name).replace(/ \(.*\)$/, '')}: ${text.seen(o.act, name, value)}`,
-                  )
-                  .join(' · ')}
-              </p>
-            ),
+            cell: (o) => <p className="min-w-44 text-xs text-fg-2">{measured(o)}</p>,
           },
           {
             key: 'repeat',
@@ -169,8 +126,7 @@ export function LawOffences({
                   key: 'actions',
                   header: '',
                   cell: (o: Offence) =>
-                    PARDONABLE.includes(o.status) &&
-                    !catalogue?.acts[o.act]?.good && (
+                    pardonable(o) && (
                       <Button
                         variant="outline"
                         size="xs"

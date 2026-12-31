@@ -47,8 +47,9 @@ export interface ReportsFilter {
 }
 
 /** Report queue, filtered. */
-export const useReports = (filter: ReportsFilter, page: number) =>
+export const useReports = (filter: ReportsFilter, page: number, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['social', 'reports', filter, page],
     queryFn: () => {
       const params = pageParams(page);

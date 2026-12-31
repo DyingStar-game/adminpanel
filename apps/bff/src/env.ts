@@ -10,6 +10,8 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   /** Directory of the built SPA, served in production. Unset in development (Vite serves it). */
   STATIC_DIR: z.string().min(1).optional(),
+  /** Directory of the built Nebula (ADR 0035), served under `/nebula/`. Unset in development. */
+  NEBULA_DIR: z.string().min(1).optional(),
   /**
    * Environment this panel serves (`testing`, `production`…): one panel is deployed per
    * environment, with its Keycloak and its game server (ADR 0023).
@@ -34,8 +36,17 @@ const EnvSchema = z.object({
   NPC_URL: optionalString,
   /** The `law` service without `/api` (ADR 0034): the Laws section. */
   LAW_URL: optionalString,
+  /** The game's weather service (ADR 0035), without `/api`; unset, Nebula has no weather. */
+  WEATHER_URL: optionalString,
+  /**
+   * The panel's own database (ADR 0036): sessions and the common journal, shared by its pods.
+   * Unset, they are kept in memory: one process only, lost when it stops.
+   */
+  DATABASE_URL: optionalString,
+  JOURNAL_DAYS: z.coerce.number().int().positive().default(180),
   MISSION_URL: optionalString,
   INVENTORY_URL: optionalString,
+  MARKET_URL: optionalString,
   /**
    * The cluster NPC client's studio, its public address (ADR 0033): how the NPCs it plays live is
    * managed there, the NPCs section links to it. Unset: no links. Not an internal URL: the
@@ -45,6 +56,15 @@ const EnvSchema = z.object({
     .url()
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  /**
+   * The tile service the game streams its ground from (ADR 0035), `[stream] tiles_url` of its
+   * `client.ini`, and the channel this environment plays. Unset: Nebula's bodies are plain discs.
+   */
+  TERRAIN_URL: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  TERRAIN_CHANNEL: z.string().min(1).default('dev'),
   /**
    * Service account of the panel for `social`'s internal API (ADR 0023 › Social — management).
    * Without its secret, organisation management is off; reading and moderation keep working.

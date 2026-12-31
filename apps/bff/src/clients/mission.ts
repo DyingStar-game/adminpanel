@@ -2,6 +2,8 @@ import {
   zMissionAsServed,
   zMissionCatalogue,
   zMissionDetailAsServed,
+  zMissionSettlements,
+  zPlayerMissions,
   type MissionCatalogueQuery,
 } from '@dyingstar-admin/contracts/mission';
 import type { ServiceTokenSource } from '../auth/serviceToken';
@@ -35,12 +37,22 @@ export function createMissionClient({ baseUrl, timeoutMs, serviceToken }: Missio
     /** One mission whatever its visibility: objectives, every assignment, names from `social`. */
     detail: (id: string) =>
       internal('GET', `/missions/${encodeURIComponent(id)}`, zMissionDetailAsServed),
+    /** What a player took, the newest first, with each mission. */
+    ofPlayer: (playerId: string, query: { limit: number; offset: number }) =>
+      internal('GET', `/players/${encodeURIComponent(playerId)}/missions`, zPlayerMissions, {
+        query,
+      }),
     /**
      * Cancels a mission and its active assignments, its escrow refunded to its payer
      * (`mission:write`, ADR 0028); `mission` refuses a completed one (409).
      */
     cancel: (id: string) =>
       internal('POST', `/missions/${encodeURIComponent(id)}/cancel`, zMissionAsServed),
+    /** Tries again to pay the shares not paid; what already was is not paid twice. */
+    settle: (id: string, playerId: string) =>
+      internal('POST', `/missions/${encodeURIComponent(id)}/settle`, zMissionSettlements, {
+        body: { playerId },
+      }),
     /** Whether the catalogue is configured (`svc-admin`'s secret). */
     readsCatalogue: hasServiceToken,
   };

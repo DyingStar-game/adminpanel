@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type {
   Account,
   CorporationSettingsAsServed,
+  OutstandingTax,
   PoliticalMember,
   PoliticalSettings,
   PoliticalTaxDebt,
@@ -456,6 +457,36 @@ export function createEconomieMock(
         { transaction, amount, taxAmount: 0, toBalance: account.balance },
         { status: 201 },
       );
+    }),
+    http.get(`${internal}/taxes/outstanding`, ({ request }) => {
+      seen(request);
+      const { searchParams } = new URL(request.url);
+      const entity = searchParams.get('entityId');
+      const lines = new Map<string, OutstandingTax>();
+      for (const d of data.taxDebts) {
+        if (d.status !== 'due' || (entity && d.entityId !== entity)) continue;
+        const { entityId, debtorType, debtorId, currency, createdAt } = d;
+        const key = [entityId, debtorType, debtorId, currency].join('/');
+        const line = lines.get(key);
+        lines.set(key, {
+          ...{ entityId, debtorType, debtorId, currency },
+          amount: (line?.amount ?? 0) + d.amount,
+          debts: (line?.debts ?? 0) + 1,
+          since: line && line.since < createdAt ? line.since : createdAt,
+        });
+      }
+      const all = [...lines.values()].sort((a, b) => b.amount - a.amount);
+      const [limit, offset] = [
+        Number(searchParams.get('limit') ?? 20),
+        Number(searchParams.get('offset') ?? 0),
+      ];
+      const amount = all.reduce((sum, line) => sum + line.amount, 0);
+      return HttpResponse.json({
+        items: all.slice(offset, offset + limit),
+        total: all.length,
+        ...{ limit, offset },
+        owed: all.length ? [{ currency: 'credits', amount }] : [],
+      });
     }),
     http.get(`${internal}/politics/:id/settings`, ({ request, params }) => {
       seen(request);

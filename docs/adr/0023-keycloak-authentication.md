@@ -107,8 +107,7 @@ environments, and a production secret only lives in the production deployment.
    password.
 3. Keycloak redirects to `/auth/callback`; the BFF exchanges the code, validates the ID token
    and creates a session: an opaque id in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; the
-   tokens stay in the BFF (in memory: a restart signs users out, and Keycloak's SSO session
-   signs them back in without a password).
+   tokens stay in the BFF (sealed in its database since [ADR 0036](./0036-shared-storage.md)).
 4. **A session needs at least one admin role** (see the matrix). A signed-in player without
    one gets an "access denied" page and no API access.
 5. `GET /api/me` returns the user (`sub`, `preferred_username`) and the permissions derived
@@ -461,8 +460,8 @@ BFF settings (`.env.sample`), required since there is no unauthenticated mode:
 `OIDC_ISSUER` (as the browser sees it), `OIDC_DISCOVERY_URL` (where the BFF reads it, when it
 reaches Keycloak by another name), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (`dyingstar-admin`),
 `ENVIRONMENT` (the environment this panel serves), `PUBLIC_URL` (deployments; defaults to each request's origin),
-`SESSION_TTL_MS`. Sessions and pending sign-ins are kept in memory behind random ids, so no
-signing secret is needed. Later, with the service calls: `SERVICE_CLIENT_ID`,
+`SESSION_TTL_MS`. Sessions and pending sign-ins are kept behind random ids
+([ADR 0036](./0036-shared-storage.md)). Later, with the service calls: `SERVICE_CLIENT_ID`,
 `SERVICE_CLIENT_SECRET` (`svc-admin`). One Keycloak per panel deployment, one panel per
 environment. What roles allow is code, not configuration: `permissions.ts`. Libraries: `openid-client` (OIDC flow) and `jose` (reading the access token's
 roles).

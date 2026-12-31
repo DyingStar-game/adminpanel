@@ -150,6 +150,10 @@ export const MapPointSchema = z.object({
   /** Projected position in metres (azimuthal equidistant, centred on the map centre): east, north. */
   x: z.number(),
   y: z.number(),
+  /** A character no player plays (`is_npc`); left out otherwise. */
+  npc: z.literal(true).optional(),
+  /** Of an item placed by its parent: metres above that parent's floor. */
+  up: z.number().optional(),
 });
 export type MapPoint = z.infer<typeof MapPointSchema>;
 
@@ -169,3 +173,47 @@ export const BodyMapResponseSchema = z.object({
   omitted: z.array(z.string()),
 });
 export type BodyMapResponse = z.infer<typeof BodyMapResponseSchema>;
+
+/** A word of the staff to a player in game, `social`'s limit. */
+export const MessageSchema = z.object({ message: z.string().trim().min(1).max(500) });
+
+/** Where an announcement is heard: a point of a body, in its frame, and how far around (metres). */
+export const AnnouncementAreaSchema = z.object({
+  /** The body, by its scene in the game (`tarsis_3`). */
+  scene: z.string().trim().min(1).max(128),
+  position: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+  radiusM: z.number().positive().max(100_000_000),
+});
+export type AnnouncementArea = z.infer<typeof AnnouncementAreaSchema>;
+
+/** Said to everybody in game, or to those of an area. */
+export const AnnouncementSchema = MessageSchema.extend({ area: AnnouncementAreaSchema.optional() });
+/** The same area, or none, in a query string. */
+export const AudienceQuerySchema = z.union([
+  z
+    .object({
+      scene: AnnouncementAreaSchema.shape.scene,
+      x: z.coerce.number(),
+      y: z.coerce.number(),
+      z: z.coerce.number(),
+      radiusM: z.coerce.number().pipe(AnnouncementAreaSchema.shape.radiusM),
+    })
+    .transform(({ scene, x, y, z, radiusM }): AnnouncementArea => ({
+      scene,
+      position: { x, y, z },
+      radiusM,
+    })),
+  z.strictObject({}).transform(() => undefined),
+]);
+
+/** Players in game it is for, then those whose message left. */
+/** Who is in game now; a player who is not there is offline (`GET /api/players/online`). */
+export const OnlinePlayersSchema = z.object({
+  players: z.array(z.object({ playerId: z.string(), status: z.enum(['online', 'mission']) })),
+});
+export type OnlinePlayers = z.infer<typeof OnlinePlayersSchema>;
+
+export const AnnouncementAudienceSchema = z.object({ audience: z.int().nonnegative() });
+export const AnnouncementResultSchema = AnnouncementAudienceSchema.extend({
+  delivered: z.int().nonnegative(),
+});

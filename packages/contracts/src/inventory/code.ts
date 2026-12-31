@@ -102,3 +102,36 @@ export const zUpdatePoi = z
     message: 'at least one field is required',
   });
 export type UpdatePoi = z.infer<typeof zUpdatePoi>;
+
+/** Who may own goods (`db/schema/holders.ts` › `HOLDER_TYPES`). */
+export const zHolderType = z.enum([
+  'player',
+  'npc',
+  'corporation',
+  'political',
+  'system',
+  'warehouse',
+]);
+export type HolderType = z.infer<typeof zHolderType>;
+
+/**
+ * `GET /api/internal/holders/:holderType/:holderId` (`inventory:read`, ADR 0030): its stacks
+ * whole, its unique goods by pages (`services/inventory.service.ts` › `getHolderInventory`).
+ */
+export const zHolderGoods = z.object({
+  stacks: z.array(
+    z.object({
+      goodType: z.string(),
+      quantity: z.number(),
+      /** Reserved by a mission, a market order. */
+      held: z.number(),
+      carried: z.number(),
+      available: z.number(),
+    }),
+  ),
+  instances: z.array(
+    z.object({ id: z.guid(), goodType: z.string(), status: z.enum(['stored', 'in_world']) }),
+  ),
+  instancesTotal: z.int(),
+});
+export type HolderGoods = z.infer<typeof zHolderGoods>;

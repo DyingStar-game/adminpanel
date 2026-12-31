@@ -13,15 +13,15 @@ import {
   zListMintEventsResponse,
   zListOrdersResponse,
   zListPricesResponse,
-  zListResourcesResponse,
+  zRefiningNetwork,
+  zResourceCatalogue,
   zListTravelRoutesResponse,
   zListVillagesResponse,
-  zNetwork,
   type OrderStatus,
 } from '@dyingstar-admin/contracts/universesimulator';
 import { simulationLegOf, type MissionObjective } from '@dyingstar-admin/contracts/mission';
 import { SimulationNetworkExtrasSchema } from '@dyingstar-admin/schemas';
-import { apiGet } from '@/lib/api';
+import { apiGet, apiGetKept } from '@/lib/api';
 import { useLiveInterval } from './useLive';
 
 /**
@@ -43,28 +43,28 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 /** The network as the BFF serves it: `universesimulator`'s, plus positions on the body's map. */
-export const zSimulationNetwork = zNetwork.extend(SimulationNetworkExtrasSchema.shape);
+export const zSimulationNetwork = zRefiningNetwork.extend(SimulationNetworkExtrasSchema.shape);
 
 function useLive<S extends z.ZodType>(key: unknown[], path: string, schema: S, enabled = true) {
   const refetchInterval = useLiveInterval('list', enabled);
   return useQuery({
     queryKey: ['simulation', ...key],
-    queryFn: () => apiGet(path, schema),
+    queryFn: () => apiGetKept(path, schema),
     placeholderData: keepPreviousData,
     refetchInterval,
     enabled,
   });
 }
 
-export const useSimulationDashboard = () =>
-  useLive(['dashboard'], `${PATH}/dashboard`, zGetDashboardResponse);
+export const useSimulationDashboard = (enabled = true) =>
+  useLive(['dashboard'], `${PATH}/dashboard`, zGetDashboardResponse, enabled);
 
-export const useSimulationState = () =>
-  useLive(['simulation'], `${PATH}/simulation`, zGetSimulationResponse);
+export const useSimulationState = (enabled = true) =>
+  useLive(['simulation'], `${PATH}/simulation`, zGetSimulationResponse, enabled);
 
 /** The network; `body` places the villages on that body's map frame. */
-export const useSimulationNetwork = (body: string | undefined) =>
-  useLive(['network', body ?? ''], `${PATH}/network${qs({ body })}`, zSimulationNetwork);
+export const useSimulationNetwork = (body: string | undefined, enabled = true) =>
+  useLive(['network', body ?? ''], `${PATH}/network${qs({ body })}`, zSimulationNetwork, enabled);
 
 /** Villages with their aggregated stocks and warehouse counts. */
 export const useVillages = () => useLive(['villages'], `${PATH}/villages`, zListVillagesResponse);
@@ -146,10 +146,11 @@ export const useMintEvents = () =>
   useLive(['mint-events'], `${PATH}/mint-events${qs({ limit: 100 })}`, zListMintEventsResponse);
 
 /** Resources of the simulation (read once: a catalogue). */
-export const useSimulationResources = () =>
+export const useSimulationResources = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['simulation', 'resources'],
-    queryFn: () => apiGet(`${PATH}/resources`, zListResourcesResponse),
+    queryFn: () => apiGet(`${PATH}/resources`, zResourceCatalogue),
     staleTime: 5 * 60_000,
   });
 

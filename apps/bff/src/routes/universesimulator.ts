@@ -1,19 +1,25 @@
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
+import { etag } from 'hono/etag';
+import { z } from 'zod';
 import {
   zCancelOrderPath,
   zDeleteFlowPath,
   zDeleteTravelRoutePath,
   zDeleteVillagePolicyPath,
   zDeleteWarehouseCapacityPath,
+  zForecastVillagePath,
   zGetDashboardQuery,
   zGetIncomingQuery,
   zGetLocalPricesQuery,
   zGetNetworkQuery,
   zGetOrderPath,
+  zGetPastQuery,
   zGetPriceHistoryQuery,
   zGetVillagePath,
   zGetWarehousePath,
   zListEntitiesQuery,
+  zListDoingsQuery,
   zListMintEventsQuery,
   zListOrdersQuery,
   zListMineralSourcesQuery,
@@ -24,16 +30,22 @@ import {
   zListWarehouseCapacitiesQuery,
   zPanelFlow,
   zPanelFlowChange,
+  zPanelForecast,
   zPanelMineralSource,
   zPanelRoute,
   zPanelStockHistoryQuery,
   zPanelVillagePolicy,
+  zPanelVillageSettings,
+  zPanelOrder,
+  zPanelPostHolder,
   zPanelVillageUpdate,
   zPanelWorldFile,
   zPanelWarehouseCapacity,
   zUpdateFlowPath,
+  zPutPostHolderPath,
   zUpdateVillagePath,
   type NetworkVillage,
+  zManyPolicies,
 } from '@dyingstar-admin/contracts/universesimulator';
 import {
   latLonOf,
@@ -46,10 +58,28 @@ import type { UniversesimulatorClient } from '../clients/universesimulator';
 import { ApiError } from '../lib/errors';
 import { fromQuery, validate } from '../lib/validate';
 import { projectOnFrame, type BodyFrame } from '../services/bodyMap';
+import { villageLife } from '../services/villageLife';
 import type { ItemsService } from '../services/items';
 
 /** `?body=`: the persistence UUID of the planet whose map frame places the villages. */
 const NetworkQuery = zGetNetworkQuery.extend({ body: UuidSchema.optional() });
+
+/** `?try=`: what a forecast tries, as JSON. A read, so a GET: the record of writes stays one of writes. */
+const ForecastQuery = z.object({
+  try: z
+    .string()
+    .max(20_000)
+    .default('{}')
+    .transform((text, ctx) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'JSON expected' });
+        return z.NEVER;
+      }
+    })
+    .pipe(zPanelForecast),
+});
 
 type Placed = { id: string; x?: number | null; y?: number | null; z?: number | null };
 
@@ -125,6 +155,8 @@ export function universesimulatorRoutes(
 
   return (
     new Hono<SessionContext>()
+      // Polled by every screen, and changed at each step only: sent again when it differs.
+      .use(compress(), etag())
       .get('/dashboard', validate('query', fromQuery(zGetDashboardQuery)), async (c) =>
         c.json(await simulation.dashboard(token(c.var.session), c.req.valid('query'))),
       )
@@ -133,11 +165,31 @@ export function universesimulatorRoutes(
         const network = await simulation.network(token(c.var.session), query);
         return c.json({ ...network, ...(await locate(network.villages, body, items)) });
       })
+      .get('/past', validate('query', fromQuery(zGetPastQuery)), async (c) =>
+        c.json(await simulation.past(token(c.var.session), c.req.valid('query'))),
+      )
+      .get('/roads', async (c) => c.json(await simulation.roads(token(c.var.session))))
       .get('/villages', validate('query', fromQuery(zListVillagesQuery)), async (c) =>
         c.json(await simulation.villages(token(c.var.session), c.req.valid('query'))),
       )
       .get('/villages/:id', validate('param', zGetVillagePath), async (c) =>
         c.json(await simulation.village(token(c.var.session), c.req.valid('param').id)),
+      )
+      .get(
+        '/villages/:id/forecast',
+        validate('param', zForecastVillagePath),
+        validate('query', ForecastQuery),
+        async (c) =>
+          c.json(
+            await simulation.forecast(
+              token(c.var.session),
+              c.req.valid('param').id,
+              c.req.valid('query').try,
+            ),
+          ),
+      )
+      .get('/villages/:id/life', validate('param', zGetVillagePath), async (c) =>
+        c.json(await villageLife(simulation, token(c.var.session), c.req.valid('param').id)),
       )
       .get('/warehouses/:id', validate('param', zGetWarehousePath), async (c) =>
         c.json(await simulation.warehouse(token(c.var.session), c.req.valid('param').id)),
@@ -162,6 +214,13 @@ export function universesimulatorRoutes(
       )
       .get('/incoming', validate('query', fromQuery(zGetIncomingQuery)), async (c) =>
         c.json(await simulation.incoming(token(c.var.session), c.req.valid('query'))),
+      )
+      // Names players, one by one.
+      .get(
+        '/doings',
+        requirePermission('social.moderate'),
+        validate('query', fromQuery(zListDoingsQuery)),
+        async (c) => c.json(await simulation.doings(token(c.var.session), c.req.valid('query'))),
       )
       .get('/mint-events', validate('query', fromQuery(zListMintEventsQuery)), async (c) =>
         c.json(await simulation.mintEvents(token(c.var.session), c.req.valid('query'))),
@@ -193,6 +252,12 @@ export function universesimulatorRoutes(
       .post('/simulation/resume', manage, async (c) =>
         c.json(await simulation.resume(token(c.var.session))),
       )
+      .post('/orders/preview', manage, validate('json', zPanelOrder), async (c) =>
+        c.json(await simulation.previewOrder(token(c.var.session), c.req.valid('json'))),
+      )
+      .post('/orders', manage, validate('json', zPanelOrder), async (c) =>
+        c.json(await simulation.createOrder(token(c.var.session), c.req.valid('json')), 201),
+      )
       .post('/orders/:id/cancel', manage, validate('param', zCancelOrderPath), async (c) => {
         await simulation.cancelOrder(token(c.var.session), c.req.valid('param').id);
         return c.body(null, 204);
@@ -213,8 +278,41 @@ export function universesimulatorRoutes(
             ),
           ),
       )
+      // One call a setting, in turn: a refusal stops there, and the answer says why.
+      .put(
+        '/villages/:id/settings',
+        manage,
+        validate('param', zUpdateVillagePath),
+        validate('json', zPanelVillageSettings),
+        async (c) => {
+          for (const [key, value] of Object.entries(c.req.valid('json').settings)) {
+            await simulation.saveVillageSetting(
+              token(c.var.session),
+              c.req.valid('param').id,
+              key,
+              value,
+            );
+          }
+          return c.body(null, 204);
+        },
+      )
+      .put(
+        '/villages/:id/posts/:post',
+        manage,
+        validate('param', zPutPostHolderPath),
+        validate('json', zPanelPostHolder),
+        async (c) => {
+          const { id, post } = c.req.valid('param');
+          return c.json(
+            await simulation.namePost(token(c.var.session), id, post, c.req.valid('json')),
+          );
+        },
+      )
       .put('/village-policies', manage, validate('json', zPanelVillagePolicy), async (c) =>
         c.json(await simulation.saveVillagePolicy(token(c.var.session), c.req.valid('json'))),
+      )
+      .put('/village-policies/many', manage, validate('json', zManyPolicies), async (c) =>
+        c.json(await simulation.saveManyPolicies(token(c.var.session), c.req.valid('json'))),
       )
       .delete(
         '/village-policies/:village/:resource',

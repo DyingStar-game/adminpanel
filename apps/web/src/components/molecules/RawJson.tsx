@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/browser';
 
 interface RawJsonProps {
   value: unknown;
@@ -20,7 +21,7 @@ export function RawJson({ value, copyLabel }: RawJsonProps) {
         aria-label={copyLabel}
         className="absolute top-2 right-2"
         onClick={() => {
-          void navigator.clipboard.writeText(text).then(() => setCopied(true));
+          void copyText(text).then(() => setCopied(true));
         }}
       >
         {copied ? <CheckIcon /> : <CopyIcon />}

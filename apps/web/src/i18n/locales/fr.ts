@@ -10,6 +10,8 @@ export const fr: Translations = {
     breadcrumb: 'Fil d’Ariane',
     admin: 'Admin',
     adminPanel: 'Admin Panel',
+    nebula: 'Nebula, la carte',
+    nebulaHint: 'L’univers sur une carte, pour agir dessus',
     activeServer: 'Serveur actif',
     soon: 'bientôt',
     collapse: 'Réduire le menu',
@@ -1425,6 +1427,13 @@ export const fr: Translations = {
       politicalSummary: '{{name}}, {{level}}.',
       saved: '{{name}} enregistrée.',
       created: '{{name}} créée.',
+      attach: 'Rattacher',
+      attachTitle: 'À quoi {{name}} appartient',
+      attachHint:
+        'Une entité appartient à une autre d’un niveau plus haut ; on peut sauter des niveaux. Les lois de chaque pouvoir au-dessus la concernent.',
+      attachLevel: 'Niveau',
+      attachSummary: '{{name}} appartient désormais à {{parent}}.',
+      detachSummary: '{{name}} est désormais indépendante.',
       transferTitle: 'Transférer {{name}}',
       transferHint: {
         corporation:

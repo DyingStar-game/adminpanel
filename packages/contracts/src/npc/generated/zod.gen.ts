@@ -62,12 +62,27 @@ export const zRemoteView = z.object({
   lastSeen: z.int().optional(),
   state: z.record(z.string(), z.unknown()).nullish(),
   reports: z.array(z.record(z.string(), z.unknown())).optional(),
+  refused: z.record(z.string(), z.int()).optional(),
 });
 
 /**
  * The game services its NPCs may use: social, economie, inventory, market, mission
  */
 export const zServiceGrants = z.record(z.string(), z.enum(['read', 'write']));
+
+export const zSpeechEntry = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  phrase: z.string(),
+  addedBy: z.string().nullish(),
+  addedAt: z.iso.datetime(),
+});
 
 export const zGatewayTokenCreate = z.object({
   label: z.string().min(1),
@@ -80,6 +95,8 @@ export const zGatewayTokenPatch = z.object({
   maxNpcs: z.int().gte(1).lte(500).optional(),
   vehicles: z.boolean().optional(),
   services: zServiceGrants.optional(),
+  writesPerHour: z.int().gte(0).lte(100000).nullish(),
+  sayPerMinute: z.int().gte(1).lte(600).nullish(),
 });
 
 export const zError = z.object({
@@ -131,6 +148,24 @@ export const zModerationStatus = z.object({
   audit: z.array(zModerationAudit),
 });
 
+export const zNpcReport = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  npcId: zUuid,
+  reporter: zUuid,
+  reason: z.enum(['speech', 'behaviour', 'other']),
+  note: z.string(),
+  createdAt: zTimestamp,
+  handledBy: z.string().nullish(),
+  handledAt: z.iso.datetime().nullish(),
+});
+
 export const zGatewayToken = z.object({
   id: zUuid,
   label: z.string(),
@@ -138,6 +173,8 @@ export const zGatewayToken = z.object({
   vehicles: z.boolean(),
   provisioned: z.boolean(),
   services: zServiceGrants,
+  writesPerHour: z.int().nullish(),
+  sayPerMinute: z.int().nullish(),
   createdBy: z.string().nullable(),
   createdAt: zTimestamp,
 });
@@ -146,6 +183,9 @@ export const zGatewayTokenListed = zGatewayToken.and(
   z.object({
     npcs: z.array(zUuid),
     connected: z.int(),
+    declared: z.int().optional(),
+    lastSeen: z.int().nullish(),
+    dropsLastHour: z.int().optional(),
   }),
 );
 
@@ -369,6 +409,25 @@ export const zGetNpcEventsQuery = z.object({
  */
 export const zGetNpcEventsResponse = zEventList;
 
+export const zNpcNamesPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * OK
+ */
+export const zNpcNamesResponse = z.object({
+  items: z.array(
+    z.object({
+      oldName: z.string(),
+      newName: z.string(),
+      byWhom: z.string(),
+      byClient: z.boolean(),
+      at: z.iso.datetime(),
+    }),
+  ),
+});
+
 export const zListEventsQuery = z.object({
   kind: z.string().optional(),
   before: z.coerce
@@ -539,6 +598,132 @@ export const zListRemoteNpcsResponse = z.object({
       client: zRemoteView,
     }),
   ),
+});
+
+export const zReportNpcBody = z.object({
+  reason: z.enum(['speech', 'behaviour', 'other']),
+  note: z.string().max(300).optional(),
+});
+
+export const zReportNpcPath = z.object({
+  id: zUuid,
+});
+
+/**
+ * Filed
+ */
+export const zReportNpcResponse = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+});
+
+export const zListReportsQuery = z.object({
+  open: z.boolean().optional(),
+  npc: zUuid.optional(),
+  limit: z.int().lte(200).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListReportsResponse = z.object({
+  items: z.array(zNpcReport),
+});
+
+export const zHandleReportPath = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+});
+
+/**
+ * Handled
+ */
+export const zHandleReportResponse = z.void();
+
+/**
+ * OK
+ */
+export const zListSpeechBlocklistResponse = z.object({
+  items: z.array(zSpeechEntry),
+});
+
+export const zAddSpeechBlocklistEntryBody = z.object({
+  phrase: z.string(),
+});
+
+/**
+ * Created, in force at once
+ */
+export const zAddSpeechBlocklistEntryResponse = z.object({
+  entry: zSpeechEntry,
+});
+
+export const zTestSpeechBlocklistBody = z.object({
+  text: z.string(),
+});
+
+/**
+ * OK
+ */
+export const zTestSpeechBlocklistResponse = z.object({
+  blocked: z.boolean(),
+});
+
+export const zRemoveSpeechBlocklistEntryPath = z.object({
+  id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+});
+
+/**
+ * Removed
+ */
+export const zRemoveSpeechBlocklistEntryResponse = z.void();
+
+export const zListModerationAuditQuery = z.object({
+  kind: z.string().optional(),
+  npc: zUuid.optional(),
+  before: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+  limit: z.int().gte(1).lte(200).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListModerationAuditResponse = z.object({
+  items: z.array(
+    zModerationAudit.and(
+      z.object({
+        npcId: zUuid,
+      }),
+    ),
+  ),
+  next: z.int().nullable(),
 });
 
 export const zGiveDialogueToManyBody = z.object({

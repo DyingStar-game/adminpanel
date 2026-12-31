@@ -21,11 +21,14 @@ import {
   type ListItemsQuery,
   type PaginatedItems,
   type SceneUsage,
+  type Surroundings,
+  type SurroundingsQuery,
 } from '@dyingstar-admin/schemas';
 import type { PersistenceClient } from '../clients/persistence';
 import { ApiError, notFound } from '../lib/errors';
 import type { DefinitionsService } from './definitions';
 import { buildBodyMap, type BodyFrame } from './bodyMap';
+import { surroundings } from './surroundings';
 import { planDuplicate } from './duplicate';
 import { buildImportContext, checkImportCoherence, scenesFrom, uuidsIn } from './importCheck';
 import { mergeEdit, type EditRequest } from './merge';
@@ -445,6 +448,15 @@ export function createItemsService({ client, definitions, readCacheTtlMs }: Item
           counts: [...merged].map(([object_type, total]) => ({ object_type, total })),
           omitted: omitted.sort(),
         };
+      });
+    },
+
+    /** What stands near a place of a body, from the same listing as its map. */
+    around(uuid: string, place: SurroundingsQuery): Promise<Surroundings> {
+      return read(`around:${uuid}:${place.lat}:${place.lon}:${place.radius}`, async () => {
+        await getOrThrow(uuid);
+        const children = await snapshot(`children:${uuid}`, () => listAll({ parent_id: uuid }));
+        return surroundings(children, place);
       });
     },
 

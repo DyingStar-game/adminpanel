@@ -3,6 +3,7 @@ import {
   zInternalCreateCorporationResponse,
   zInternalCreatePoliticalEntityResponse,
   zInternalSetCorporationMemberRankResponse,
+  zInternalSetPoliticalEntityParentResponse,
   zInternalTransferCorporationCeoResponse,
   zInternalTransferPoliticalHeadResponse,
   zInternalUpdateCorporationResponse,
@@ -125,6 +126,19 @@ export function useTransferPoliticalEntity(id: string) {
       apiSend('POST', `${politicalPath(id)}/transfer`, {
         body: { playerId },
         schema: zInternalTransferPoliticalHeadResponse,
+      }),
+    onSuccess: afterAction,
+  });
+}
+
+/** Attaches a political entity to a higher one, or makes it independent (null). */
+export function useSetPoliticalParent(id: string) {
+  const afterAction = useAfterAction();
+  return useMutation({
+    mutationFn: (parentId: string | null) =>
+      apiSend('PUT', `${politicalPath(id)}/parent`, {
+        body: { parentId },
+        schema: zInternalSetPoliticalEntityParentResponse,
       }),
     onSuccess: afterAction,
   });

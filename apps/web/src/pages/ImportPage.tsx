@@ -30,6 +30,7 @@ import {
   parseImportText,
 } from '@/lib/importInput';
 import type { ImportSearch } from '@/lib/importSearch';
+import { newUuid } from '@/lib/browser';
 
 interface ImportPageProps {
   search: ImportSearch;
@@ -86,7 +87,7 @@ export function ImportPage({ search }: ImportPageProps) {
     setInputError(null);
     const normalized = normalizeImport(parsed.items, {
       defaultParentId: useDefaultParent ? defaultParent : null,
-      newUuid: () => crypto.randomUUID(),
+      newUuid,
     });
     const types = (definitions.data?.definitions ?? []).map((d) => d.type);
     // Format findings at once, then the server's statuses and coherence warnings.

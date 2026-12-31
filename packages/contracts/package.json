@@ -11,7 +11,8 @@
     "./npc": "./src/npc/index.ts",
     "./mission": "./src/mission/index.ts",
     "./inventory": "./src/inventory/index.ts",
-    "./law": "./src/law/index.ts"
+    "./law": "./src/law/index.ts",
+    "./market": "./src/market/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

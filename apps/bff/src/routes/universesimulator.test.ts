@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ids, simulationIds as sim } from '@dyingstar-admin/testing';
+import { zGetPastResponse } from '@dyingstar-admin/contracts/universesimulator';
 import { BodyMapResponseSchema, SimulationNetworkExtrasSchema } from '@dyingstar-admin/schemas';
 import { fakeProvider, ORIGIN, setup, signIn, tokens } from '../test/auth';
 import { buildApp } from '../test/harness';
@@ -22,6 +23,66 @@ describe('universesimulator routes (ADR 0025)', () => {
     );
     // Unset, its routes do not exist.
     expect((await without.request('/api/simulation/dashboard')).status).toBe(404);
+  });
+
+  it('keeps what a resource is refined from, and which villages refine', async () => {
+    const { request, universesimulator } = buildApp();
+    const [ore, copper] = universesimulator.data.resources;
+    if (!ore || !copper) throw new Error('two resources');
+    Object.assign(copper, { refinedFrom: ore.code, nameFr: 'Cuivre' });
+    Object.assign(universesimulator.data.villages[0] ?? {}, { refines: true });
+    const get = async (path: string) => (await request(`/api/simulation${path}`)).json();
+    expect(await get('/resources')).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ id: copper.id, refinedFrom: ore.code, nameFr: 'Cuivre' }),
+      ]) as unknown,
+    });
+    expect(await get('/network')).toMatchObject({
+      villages: expect.arrayContaining([expect.objectContaining({ refines: true })]) as unknown,
+    });
+  });
+
+  it('sets one good in many villages', async () => {
+    const { request, universesimulator } = buildApp();
+    const [policy] = universesimulator.data.policies;
+    if (!policy) throw new Error('a policy');
+    const { villageId, resourceId } = policy;
+    const body = { villageIds: [villageId], resourceId, minThreshold: 7, targetLevel: 9 };
+    const res = await request('/api/simulation/village-policies/many', json('PUT', body));
+    expect(await res.json()).toEqual({ changed: 1 });
+    expect(policy).toMatchObject({ minThreshold: 7, targetLevel: 9 });
+    const none = json('PUT', { ...body, villageIds: [] });
+    expect((await request('/api/simulation/village-policies/many', none)).status).toBe(400);
+  });
+
+  it('sends nothing again while nothing changed', async () => {
+    const { request, universesimulator } = buildApp();
+    const network = (etag?: string) =>
+      request('/api/simulation/network', etag ? { headers: { 'If-None-Match': etag } } : {});
+    const etag = (await network()).headers.get('etag') ?? '';
+    expect((await network(etag)).status).toBe(304);
+    Object.assign(universesimulator.data.villages[0] ?? {}, { name: 'Renamed' });
+    expect((await network(etag)).status).toBe(200);
+  });
+
+  it('passes on the roads the routes follow', async () => {
+    const { request, universesimulator } = buildApp();
+    const roads = async () => (await request('/api/simulation/roads')).json();
+    expect(await roads()).toEqual({ ways: null });
+    const way = { routeId: sim.m0002, metres: 21_500, line: [24.6, 39.5, 24.7, 39.6] };
+    universesimulator.data.roads = [way];
+    expect(await roads()).toEqual({ ways: [way] });
+  });
+
+  it('gives the last days of every village, or of one', async () => {
+    const { request } = buildApp();
+    const past = async (query: string) =>
+      zGetPastResponse.parse(await (await request(`/api/simulation/past?${query}`)).json());
+    const all = await past('days=1');
+    expect(all.villages.length).toBeGreaterThan(1);
+    expect(all.villages[0]?.population).toHaveLength(all.times.length);
+    expect((await past(`days=1&village=${sim.m0002}`)).villages).toHaveLength(1);
+    expect((await request('/api/simulation/past?days=0')).status).toBe(400);
   });
 
   it('reads the Admin views, villages being the nodes', async () => {
@@ -58,12 +119,13 @@ describe('universesimulator routes (ADR 0025)', () => {
     ).toBeGreaterThan(0);
     expect((await get(`/incoming?village=${sim.m0002}`)).items).toHaveLength(2);
     expect((await get('/mint-events?limit=1')).items).toHaveLength(1);
+    expect((await get(`/doings?village=${sim.m0002}&kind=sale`)).items).toHaveLength(1);
     expect((await get('/resources')).items).toHaveLength(5);
     expect((await get('/entities')).items).toHaveLength(5);
     expect(await get('/simulation')).toMatchObject({ enabled: true, tickSeconds: 60 });
     expect((await get(`/village-policies?village=${sim.m0002}`)).items).toHaveLength(5);
     expect((await get(`/warehouse-capacities?warehouse=${sim.c0001Annex}`)).items).toHaveLength(1);
-    expect(universesimulator.tokens).toHaveLength(18);
+    expect(universesimulator.tokens).toHaveLength(19);
   });
 
   it('refuses invalid input before calling universesimulator', async () => {
@@ -81,6 +143,8 @@ describe('universesimulator routes (ADR 0025)', () => {
     expect(await status(`/price-history?resource=${sim.water}&from=yesterday`)).toBe(400);
     expect(await status('/incoming')).toBe(400);
     expect(await status('/mint-events?limit=0')).toBe(400);
+    expect(await status('/doings?kind=theft')).toBe(400);
+    expect(await status('/doings?before=yesterday')).toBe(400);
     expect(await status('/network?body=not-a-uuid')).toBe(400);
     expect(await status('/orders/not-a-uuid/cancel', { method: 'POST' })).toBe(400);
     expect(universesimulator.tokens).toHaveLength(0);
@@ -129,6 +193,19 @@ describe('universesimulator routes (ADR 0025)', () => {
 
     expect(body).toMatchObject({ projectionIssue: 'noPersistence', positions: [] });
     expect(body.villages).toHaveLength(4);
+  });
+
+  it('prices a delivery without ordering it, then orders it', async () => {
+    const { request, universesimulator } = buildApp();
+    const ask = (path: string, body: object) =>
+      request(`/api/simulation/orders${path}`, { method: 'POST', body: JSON.stringify(body) });
+    const order = { resourceId: sim.water, quantity: 10, destinationVillageId: sim.f0001 };
+    expect(await (await ask('/preview', order)).json()).toMatchObject({ reward: 110 });
+    expect(universesimulator.writes).toHaveLength(0);
+    expect((await ask('', order)).status).toBe(201);
+    expect((await ask('', { ...order, quantity: 0 })).status).toBe(400);
+    expect((await ask('', { ...order, originVillageId: sim.f0001 })).status).toBe(400);
+    expect(universesimulator.writes).toHaveLength(1);
   });
 
   it('pauses, resumes, ticks and cancels an order, recording each write', async () => {
@@ -234,6 +311,40 @@ describe('universesimulator configuration: villages, policies, capacities, flows
       ['DELETE', 204],
       ['DELETE', 204],
     ]);
+  });
+
+  it('forecasts a village without recording a write, and saves its settings one by one', async () => {
+    const { request, universesimulator, audited } = buildApp();
+    const ask = (tried: unknown) =>
+      request(
+        `/api/simulation/villages/${sim.m0002}/forecast?try=${encodeURIComponent(JSON.stringify(tried))}`,
+      );
+    const plain = await request(`/api/simulation/villages/${sim.m0002}/forecast`);
+    expect(await plain.json()).toMatchObject({ villageId: sim.m0002, days: 7, tried: null });
+    const tried = await ask({ days: 3, settings: { pay_itinerant_day: 90 } });
+    expect(((await tried.json()) as { tried: unknown[] }).tried).toHaveLength(73);
+    expect(audited).toEqual([]);
+    for (const wrong of [{ days: 31 }, { settings: { step_hours: 2 } }, { deliveries: { x: 1 } }]) {
+      expect((await ask(wrong)).status).toBe(400);
+    }
+    expect((await request(`/api/simulation/villages/${sim.m0002}/forecast?try=no`)).status).toBe(
+      400,
+    );
+
+    const path = `/api/simulation/villages/${sim.m0002}/settings`;
+    const settings = { pay_itinerant_day: 90, lodging_itinerant_night: 10 };
+    expect((await request(path, json('PUT', { settings }))).status).toBe(204);
+    expect(universesimulator.writes.map((w) => w.body)).toEqual(
+      Object.entries(settings).map(([key, value]) => ({
+        scope: 'village',
+        scopeKey: sim.m0002,
+        key,
+        value,
+      })),
+    );
+    expect(audited).toHaveLength(1);
+    expect((await request(path, json('PUT', { settings: {} }))).status).toBe(400);
+    expect((await request(path, json('PUT', { settings: { crowd_economy: 0 } }))).status).toBe(400);
   });
 
   it("sets a village's main warehouse, refused by the service for another village's", async () => {

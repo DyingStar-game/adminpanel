@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createSocialDataset, organisationIds } from '@dyingstar-admin/testing';
-import { corporationMembers, organisationRoles, politicalMembers } from './organisations';
+import {
+  corporationMembers,
+  levelsAbove,
+  organisationRoles,
+  politicalMembers,
+} from './organisations';
 
 const data = createSocialDataset();
 const profile = (playerId: string) => {
@@ -57,4 +62,16 @@ describe('organisation rows', () => {
       ['Citizen', false, true],
     ]);
   });
+});
+
+it('attaches an entity to any higher level, skipping some or not', () => {
+  expect(levelsAbove('commune')).toEqual([
+    'agglomeration',
+    'department',
+    'region',
+    'country',
+    'federation',
+  ]);
+  expect(levelsAbove('country')).toEqual(['federation']);
+  expect(levelsAbove('federation')).toEqual([]);
 });

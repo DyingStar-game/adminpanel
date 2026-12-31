@@ -6,9 +6,9 @@ Guidance for Claude Code when working in this repository.
 
 - **Never commit, amend, tag or push on your own.** The maintainer creates every commit.
 - Exception granted by the maintainer: commits are allowed **only on the working branches
-  `feature/manage-persistence` and `feature/missions`** (the latter from 2026-10-23, on top of
+  `feature/manage-persistence`, `feature/missions` and `feat/nebula`** (the latter from 2026-10-23, on top of
   `origin/develop`, for a PR the maintainer opens once satisfied), under the maintainer's git
-  identity. Never on any other branch, never amend, never push.
+  identity. Granted too on `feat/nebula` (2026-12-29): each finished, checked step. Never on any other branch, never amend, never push.
 - Never add `Co-Authored-By` or any AI attribution to commits or PR descriptions.
 - **PR descriptions follow the organisation's template** (`DyingStar-game/.github` ›
   `.github/PULL_REQUEST_TEMPLATE.md`, which `gh pr create --body-file` does not apply): fill it,
@@ -39,6 +39,7 @@ Run everything through `make` (Docker / podman, pinned Node and pnpm); do not ca
 | Test data in minikube's `social` and `economie` (after each reset) | `make seed-social` (`make up K8S=1`, realm synced; replays skipped); `make reset-social` empties `social` first, `make reset-mission` `mission` |
 | Minikube's `universesimulator` (empty otherwise) | `make seed-simulation` (SandBox's villages copied into minikube's persistence, the ARES world `docker/minikube/universesimulator/world-ares.json` imported, a tick; rerun-safe); `make reset-simulation` empties it (and its warehouses in `inventory`) first |
 | Re-pin the game services' OpenAPI, regenerate their Zod schemas | `make contracts-update` (one service: `SERVICE=mission`) |
+| Bring back what Nebula takes from the game's files (buildings, villages, rocks, body colours, wall of dust) | `make game-sync` (`CHECK=1` only says what changed; `GAME=` its folder) |
 | Checks before committing | `make check` (format, lint, typecheck, test, format check); commit only when it passes |
 | Testers profile (build + serve on :3000) | `make start` / `make stop` |
 | Production image | `make image` |
@@ -52,6 +53,9 @@ Run everything through `make` (Docker / podman, pinned Node and pnpm); do not ca
 - `apps/web` — Vite + React SPA (TanStack Router / Query, Zustand, react-i18next, Tailwind,
   shadcn/ui). Components follow atomic design in `src/components/{ui,atoms,molecules,organisms,templates}`
   and `src/pages`; import rules are enforced by ESLint (ADR 0014).
+- `apps/nebula` — Nebula (ADR 0035): the universe as a map one acts on, over the panel's own screens.
+  Reuses `apps/web` (`@/…`; its own code is `~/…`). A new panel route must be given to a subject in
+  `src/lib/subjects.ts`: `parity.test.ts` fails otherwise.
 - `apps/bff` — Hono BFF; the only component holding internal URLs. Serves the built SPA in production.
 - `packages/schemas` — shared Zod schemas (persistence contract, BFF API, permissions).
 - `packages/contracts` — the game services' pinned OpenAPI (`social`, `economie`,
@@ -118,6 +122,13 @@ Check shapes against live data rather than guessing (**GET only**, never POST / 
      break a profile, a schematic path (`lib/schematics/`) or a fixture.
   3. `make definitions-update` rewrites the snapshot from GitHub (with the source commit), then
      `make check` passes again; commit the snapshot with the adaptations.
+- **The game changed: bringing the panel up to date.** In this order, telling the maintainer what
+  each step found before adapting anything:
+  1. `make definitions-update`, `make contracts-update`, `make game-sync`: object types, services,
+     the game's files. Each only rewrites generated files, and says or shows what changed.
+  2. A step of `game-sync` that stops means the game does the thing another way: read the file it
+     names, adapt the step (`apps/nebula/scripts/`) and the code that uses it.
+  3. `make check`, then look at the map: the globe, a village from close, the weather.
 - **Project dev wiki — the main documentation**: <https://developer.dyingstar-game.com/>
   (public, read with WebFetch or `curl`). What it says is the project's reference (game design,
   worldbuilding, systems): **consult it without hesitating** before guessing a game rule, a

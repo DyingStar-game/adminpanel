@@ -35,6 +35,7 @@ import { PropertiesSchema, type PropertiesFormValues } from '@/lib/propertyFormS
 import type { PlaceContext, SpawnContext } from '@/stores/itemActions';
 import { CheckNotice } from './CheckNotice';
 import { PropertiesEditor } from './PropertiesEditor';
+import { newUuid } from '@/lib/browser';
 
 interface ItemCreateSheetProps {
   /** Level the item is created in (`''` = root). */
@@ -75,10 +76,10 @@ export function ItemCreateSheet({
     resolver: zodResolver(CreateFormSchema),
     defaultValues: {
       objectType: objectType ?? '',
-      uuid: crypto.randomUUID(),
+      uuid: newUuid(),
       properties: [
         { key: 'parent_id', kind: 'text', raw: preset?.parentId ?? parentId },
-        { key: 'scenename', kind: 'text', raw: '' },
+        { key: 'scenename', kind: 'text', raw: place?.scenename ?? '' },
         { key: 'position', kind: 'vec3', raw: toRaw(preset?.position, 'vec3') },
         ...(preset
           ? [{ key: 'rotation', kind: 'vec3' as const, raw: toRaw(preset.rotation, 'vec3') }]
@@ -208,7 +209,7 @@ export function ItemCreateSheet({
                 size="icon-sm"
                 aria-label={t('editor.regenerate')}
                 title={t('editor.regenerate')}
-                onClick={() => form.setValue('uuid', crypto.randomUUID(), { shouldValidate: true })}
+                onClick={() => form.setValue('uuid', newUuid(), { shouldValidate: true })}
               >
                 <RefreshCwIcon />
               </Button>

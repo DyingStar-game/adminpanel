@@ -7,3 +7,4 @@ export * from './npcMock';
 export * from './lawMock';
 export * from './missionMock';
 export * from './inventoryMock';
+export * from './marketMock';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  zAddSpeechBlocklistEntryResponse,
   zBanNpcResponse,
   zBulkDeleteNpcsResponse,
   zCreateGatewayTokenResponse,
@@ -16,17 +17,22 @@ import {
   zKickNpcResponse,
   zListEventsResponse,
   zListGatewayTokensResponse,
+  zListModerationAuditResponse,
   zListNpcsResponse,
   zListRemoteNpcsResponse,
+  zListSpeechBlocklistResponse,
   zMoveNpcResponse,
+  zNpcNamesResponse,
   zPatchGatewayTokenResponse,
   zPatchNpcResponse,
   zPutSettingsResponse,
   zQuarantineNpcResponse,
   zQuietNpcResponse,
+  zRemoveSpeechBlocklistEntryResponse,
   zResetNpcCredentialsResponse,
   zRotateGatewayTokenResponse,
   zStopNpcResponse,
+  zTestSpeechBlocklistResponse,
   zUnbanNpcResponse,
   zUnquarantineNpcResponse,
   zUnquietNpcResponse,
@@ -144,6 +150,33 @@ export function createNpcClient({ baseUrl, timeoutMs }: NpcClientOptions) {
       post(token, admin('/remote-npcs/dialogue'), zGiveDialogueToManyResponse, body),
     /** NPCs connected through the gateway now, with their client's state. */
     remoteNpcs: (token: Token) => get(token, admin('/remote-npcs'), zListRemoteNpcsResponse),
+
+    // What the NPCs may not say, and everything done to them.
+    /** The names it was known by. */
+    names: (token: Token, id: string) => get(token, npc(id, '/names'), zNpcNamesResponse),
+    /** Every intervention on every NPC, newest first. */
+    interventions: (
+      token: Token,
+      { npc: of, ...query }: EventsQuery & { npc?: string | undefined },
+    ) =>
+      get(token, admin('/moderation/audit'), zListModerationAuditResponse, {
+        ...eventsQuery(query),
+        npc: of,
+      }),
+    forbiddenWords: (token: Token) =>
+      get(token, admin('/speech-blocklist'), zListSpeechBlocklistResponse),
+    /** In force at once for every NPC (admin). */
+    forbid: (token: Token, body: { phrase: string }) =>
+      post(token, admin('/speech-blocklist'), zAddSpeechBlocklistEntryResponse, body),
+    allow: (token: Token, id: string) =>
+      call(
+        'DELETE',
+        token,
+        admin(`/speech-blocklist/${enc(id)}`),
+        zRemoveSpeechBlocklistEntryResponse,
+      ),
+    testSpeech: (token: Token, body: { text: string }) =>
+      post(token, admin('/speech-blocklist/test'), zTestSpeechBlocklistResponse, body),
 
     // Gateway tokens: the NPC clients' keys.
     tokens: (token: Token) => get(token, admin('/gateway-tokens'), zListGatewayTokensResponse),

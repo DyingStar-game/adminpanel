@@ -28,12 +28,18 @@ export interface CallbackChecks {
   nonce: string;
 }
 
+/** Keycloak refused to go on with a session: it expired, was ended or its account is closed. */
+export class SessionEnded extends Error {}
+
 /** The OpenID Connect operations the BFF needs; faked in tests. */
 export interface OidcProvider {
   authorizationUrl(input: AuthorizationInput): Promise<URL>;
   /** Exchanges the code of `callbackUrl` (the redirect URI plus Keycloak's query). */
   exchange(callbackUrl: URL, checks: CallbackChecks): Promise<OidcTokens>;
-  /** New tokens from the refresh token of `previous`, keeping what the response leaves out. */
+  /**
+   * New tokens from the refresh token of `previous`, keeping what the response leaves out.
+   * Rejects with `SessionEnded` when Keycloak refuses; anything else may pass.
+   */
   refresh(previous: OidcTokens & { refreshToken: string }): Promise<OidcTokens>;
   endSessionUrl(input: {
     idToken: string | undefined;
@@ -140,8 +146,15 @@ export function createOidcProvider(options: OidcProviderOptions): OidcProvider {
       return toTokens(response);
     },
     async refresh(previous) {
-      const response = await oidc.refreshTokenGrant(await configuration(), previous.refreshToken);
-      return toTokens(response, previous);
+      const config = await configuration();
+      try {
+        return toTokens(await oidc.refreshTokenGrant(config, previous.refreshToken), previous);
+      } catch (error) {
+        if (error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant') {
+          throw new SessionEnded('Keycloak ended the session', { cause: error });
+        }
+        throw error;
+      }
     },
     async endSessionUrl({ idToken, postLogoutRedirectUri }) {
       return oidc.buildEndSessionUrl(await configuration(), {

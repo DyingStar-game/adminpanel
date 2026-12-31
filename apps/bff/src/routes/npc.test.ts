@@ -10,6 +10,26 @@ const json = (method: string, body?: unknown) => ({
 });
 
 describe('npc routes, the NPC gateway (ADR 0031, 0033)', () => {
+  it('forbids a word, tries it, allows it again; lists interventions and former names', async () => {
+    const { request } = buildApp();
+    const at = '/api/npc/speech-blocklist';
+    expect((await request(at, json('POST', { phrase: 'Zut' }))).status).toBe(201);
+    expect((await request(at, json('POST', { phrase: 'Zut' }))).status).toBe(409);
+    expect((await request(at, json('POST', { phrase: ' ' }))).status).toBe(400);
+    const blocked = async () =>
+      (await request(`${at}/test`, json('POST', { text: 'ah zut' }))).json();
+    expect(await blocked()).toEqual({ blocked: true });
+    expect((await request(`${at}/2`, json('DELETE'))).status).toBe(204);
+    expect(await blocked()).toEqual({ blocked: false });
+    expect((await request(`${at}/x`, json('DELETE'))).status).toBe(400);
+    expect(await (await request('/api/npc/interventions?limit=10')).json()).toMatchObject({
+      items: [{ npcId: ids.camille }, { npcId: ids.elise }],
+    });
+    expect(await (await request(`/api/npc/npcs/${ids.camille}/names`)).json()).toMatchObject({
+      items: [{ oldName: 'Camille Dubois' }],
+    });
+  });
+
   it('lists npc among the services with its studio link when configured, and has no routes otherwise', async () => {
     const res = await buildApp({ npcStudioUrl: 'http://npc-studio.test/' }).request('/api/panel');
     expect(await res.json()).toMatchObject({

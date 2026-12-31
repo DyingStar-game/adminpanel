@@ -23,6 +23,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
         'npc',
         'law',
         'mission',
+        'market',
         'inventory',
       ],
     });
@@ -32,6 +33,7 @@ describe('economie routes (ADR 0024 step O, reading)', () => {
       law: undefined,
       npc: undefined,
       mission: undefined,
+      market: undefined,
       inventory: undefined,
       social: createSocialClient({ baseUrl: 'http://social.test', timeoutMs: 1000 }),
     }).request('/api/panel');
@@ -130,6 +132,19 @@ describe('economie settings and assessments (step O.2, as svc-admin)', () => {
     ]);
     expect(economie.writes[1]?.body).toEqual({ currency: 'credits' });
     expect(economie.tokens.every((t) => t === 'Bearer svc-admin-token')).toBe(true);
+  });
+
+  it('lists who still owes taxes, everywhere or to one entity', async () => {
+    const { request } = buildApp();
+    await request(`/api/economie/politics/${commune}/taxes/assess`, { method: 'POST' });
+    const read = async (query: string) => {
+      const res = await request(`/api/economie/taxes/outstanding${query}`);
+      return res.ok ? ((await res.json()) as { total: number }).total : res.status;
+    };
+    expect(await read('')).toBe(1);
+    expect(await read(`?entityId=${commune}&limit=5`)).toBe(1);
+    expect(await read(`?entityId=${mining}`)).toBe(0);
+    expect(await read('?limit=500')).toBe(400);
   });
 
   it("reads and changes a corporation's settings and fiscal home", async () => {

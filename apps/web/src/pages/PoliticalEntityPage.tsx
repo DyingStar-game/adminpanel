@@ -10,6 +10,7 @@ import { OrganisationMembersTable } from '@/components/organisms/OrganisationMem
 import { OrganisationRolesTable } from '@/components/organisms/OrganisationRolesTable';
 import { PoliticalEntitiesTable } from '@/components/organisms/PoliticalEntitiesTable';
 import { PoliticalEntityDialog } from '@/components/organisms/PoliticalEntityDialog';
+import { PoliticalParentDialog } from '@/components/organisms/PoliticalParentDialog';
 import { TaxSettings } from '@/components/organisms/TaxSettings';
 import { TransferOrganisationDialog } from '@/components/organisms/TransferOrganisationDialog';
 import { WalletCard } from '@/components/organisms/WalletCard';
@@ -65,7 +66,7 @@ export function PoliticalEntityPage({
   const treasury = services.includes('economie-wallets') && can('economie.politicsRead');
   // Its tax rates, minting and assessments (step O.2).
   const managesTaxes = treasury && can('economie.politicsManage');
-  const [dialog, setDialog] = useState<'edit' | 'transfer' | 'disband' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'parent' | 'transfer' | 'disband' | null>(null);
   const entity = usePoliticalEntity(entityId);
   const members = usePoliticalMembers(entityId, search.members);
   const children = usePoliticalChildren(entityId, search.children);
@@ -104,6 +105,9 @@ export function PoliticalEntityPage({
             <>
               <Button variant="outline" size="sm" onClick={() => setDialog('edit')}>
                 {t('organisations.manage.edit')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setDialog('parent')}>
+                {t('organisations.manage.attach')}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setDialog('transfer')}>
                 {t('organisations.manage.transfer')}
@@ -200,6 +204,9 @@ export function PoliticalEntityPage({
         )}
       </section>
       {dialog === 'edit' && <PoliticalEntityDialog entity={e} onClose={() => setDialog(null)} />}
+      {dialog === 'parent' && (
+        <PoliticalParentDialog entity={e} parent={e.parent} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'transfer' && (
         <TransferOrganisationDialog
           kind="politics"

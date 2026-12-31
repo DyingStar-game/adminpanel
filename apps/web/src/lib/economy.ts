@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { zTransaction } from '@dyingstar-admin/contracts/economie';
 import type { PoliticalEntityType } from '@dyingstar-admin/contracts/social';
 import { i18n } from '@/i18n';
+import { newUuid } from '@/lib/browser';
 
 /** A movement as the SPA reads it: its `int64` id is a `bigint` (`z.coerce.bigint()`). */
 export type Transaction = z.infer<typeof zTransaction>;
@@ -17,7 +18,8 @@ export const formatAmount = (amount: number, currency: string, locale: string) =
 /** A currency's name in the reader's language, for `count` of it (plural by default). */
 export const currencyName = (currency: string, locale: string, count = 2) =>
   i18n.t(`economy.currencies.${currency}` as never, {
-    count: Math.abs(count),
+    // French has a third form from a million on, the same word: two of them say it as well.
+    count: Math.min(Math.abs(count), 2),
     lng: locale,
     defaultValue: currency,
   });
@@ -74,7 +76,7 @@ export const MINTING_LEVELS: readonly PoliticalEntityType[] = ['country', 'feder
  * The idempotency key of a money movement sent by the panel (`economie`'s `externalId`, up to
  * 128 characters): drawn once per dialog, so a resend of the same form is recorded once.
  */
-export const movementKey = () => `admin-panel:${crypto.randomUUID()}`;
+export const movementKey = () => `admin-panel:${newUuid()}`;
 
 /**
  * Why a movement was made, as `economie` keeps it: its `reference` (the reason the panel sends,

@@ -1,9 +1,11 @@
-import type {
-  CorporationMember,
-  CorporationRank,
-  PoliticalMember,
-  PoliticalOffice,
-  PresenceStatus,
+import {
+  zPoliticalEntityType,
+  type CorporationMember,
+  type CorporationRank,
+  type PoliticalEntityType,
+  type PoliticalMember,
+  type PoliticalOffice,
+  type PresenceStatus,
 } from '@dyingstar-admin/contracts/social';
 
 /** A member of a corporation (with a rank) or a political entity (with an office). */
@@ -63,3 +65,10 @@ export const organisationRoles = (
       isDefault: r.isDefault,
     }))
     .sort((a, b) => b.priority - a.priority);
+
+/** Political levels, lowest first, as `social` orders them: a parent is of a higher one. */
+export const POLITICAL_LEVELS: readonly PoliticalEntityType[] = zPoliticalEntityType.options;
+
+/** Levels an entity may be attached to; none for a federation, the highest. */
+export const levelsAbove = (level: PoliticalEntityType) =>
+  POLITICAL_LEVELS.slice(POLITICAL_LEVELS.indexOf(level) + 1);

@@ -47,6 +47,15 @@ describe('Sidebar', () => {
     expect(usePreferences.getState().sidebarCollapsed).toBe(false);
   });
 
+  it('leads to Nebula, reduced to its icons as well', async () => {
+    renderSidebar();
+    const link = screen.getByRole('link', { name: 'Nebula, the map' });
+    expect(link).toHaveAttribute('href', '/nebula/');
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse the menu' }));
+    expect(screen.getByRole('link', { name: 'Nebula, the map' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand the menu' }));
+  });
+
   it('goes back to the explorer from the brand', async () => {
     const { onHome } = renderSidebar();
 

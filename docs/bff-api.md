@@ -44,6 +44,11 @@ are in `apps/bff/src/app.ts` and `apps/bff/src/routes/`.
 | GET | `/api/panel` | session | `environment`, `gameServerName`, `services` (`persistence`, `social`, `social-management`, `economie`, `economie-wallets`, `universesimulator`, `npc`, `mission`, `inventory`): the SPA shows the modules listed |
 | GET | `/api/definitions` | session | Object type definitions (`*_def.json`, ADR 0006) |
 | GET | `/api/definitions/:type` | session | One definition, 404 if unknown |
+| GET | `/api/terrain` | session | Bodies whose heights the game publishes, with their version and levels, and the version of what their ground is made of (`paint`, null when none); empty without `TERRAIN_URL` (ADR 0035) |
+| GET | `/api/terrain/:body/:version/:nside/:pixel` | session | One tile of heights as the game's tile service serves it (HEALPix, nested), kept for good by the browser; 204 where none is published, 404 for what the channel does not list |
+| GET | `/api/terrain/:body/:paint/paint/:nside/:pixel` | session | What the ground of one tile is made of: zones of rock (the last on top) and roads, read from the game's terrain modifiers with the zones covering the tile from further up; points in 1/65,536 of the tile's edge |
+| GET | `/api/weather/:uuid` | `persistence.read` | The weather over a body on a 5° grid of the panel's latitudes and longitudes, its pressure systems, and the walls of dust on their way; `grid` is null without air. Shown when `WEATHER_URL` is set (ADR 0035) |
+| DELETE | `/api/weather/:uuid/dust-walls/:wall` | `weather.dustWall` | Makes a wall of dust vanish; 404 for any other object |
 
 ## Persistence (items)
 
@@ -66,7 +71,8 @@ together are coalesced for `READ_CACHE_TTL_MS` (ADR 0009).
 | POST | `/api/items/:uuid/duplicate` | With its children, next to a player or an item (ADR 0017); 201 with what was created |
 | PUT | `/api/items/:uuid` | `{ object_type, base, changes, removed, force }`: re-read and field-level merge, **409 `EDIT_CONFLICT`** with the keys the game changed meanwhile (ADR 0009); 404 if unknown (no upsert) |
 | DELETE | `/api/items/:uuid` | 204; persistence does not notify the game |
-| GET | `/api/bodies/:uuid/map` | Everything placed on a celestial body (ADR 0018); `hide` (types counted, not loaded), `include` (one item loaded anyway) |
+| GET | `/api/bodies/:uuid/map` | Everything placed on a celestial body (ADR 0018); `hide` (types counted, not loaded), `include` (one item loaded anyway); `up` of a point is its height in its building |
+| GET | `/api/bodies/:uuid/around` | What stands near a place (`lat`, `lon`, `radius` in metres, 5 km at most), nearest first: scene, place, turn, of a rock its colour and mineral, of a village what its crowd is drawn from (ADR 0035) |
 
 ## Exploration (names of discovered places)
 
@@ -85,6 +91,28 @@ not configured or without `svc-admin`, or a person without the matching permissi
 | POST | `/api/exploration/discoveries/:uuid/approve` | `persistence.write` + `social.notify` | `{ base, name? }`: `name` (the proposal by default) under the game's rule (3–40 characters, letters, digits, spaces, `'`, `-`) → `{ item, poiRenamed, notified, recorded }`. Sets `status: approved`, `approved_name`, `decided_at`; then renames the POI `poi_id` with `metadata.uncharted: false` (`PATCH /api/internal/pois/:id`, for `inventory.poiManage`), notifies the discoverer (`place_name_approved`, `{ kind, name, discoveryId }`) and records it in their activity (for `social.playerWrite`). 404 when not a discovery; **409 `DISCOVERY_NOT_PENDING`** when not awaiting review; **409 `EDIT_CONFLICT`** when its status or proposal changed since `base` |
 | POST | `/api/exploration/discoveries/:uuid/refuse` | `persistence.write` + `social.notify` | `{ base, reason }` (1–500 characters) → `{ item, notified, recorded }`. Sets `status: refused`, `refusal_reason`, `decided_at`; then tells the discoverer the same two ways (`place_name_refused`, `{ kind, name, reason, discoveryId }`). Same errors |
 
+## Journal (`/api/journal`)
+
+What the staff changed through the panel, whatever the service (ADR 0035): kept by the BFF in its database for `JOURNAL_DAYS` days (ADR 0036), in memory without one.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/journal?before&section&user&target` | the section's (`JOURNAL_SECTIONS`) | 50 lines, the newest first; the same action done several times within 5 minutes is one line with a `count`; `next` is the `before` of the next page |
+
+## The team — `/api/team`
+
+Working together ([ADR 0037](./adr/0037-working-together.md)). None of it is in the journal.
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/live` | `{look, discreet, after}`: says where one looks; answers who else is there, what they changed since `after`, and the `last` change |
+| `GET` | `/notes?body=` | the notes left on a body, the newest first (200 at most) |
+| `POST` | `/notes` | leaves one: `{bodyId, lat, lon, text}` |
+| `DELETE` | `/notes/:id` | its author, or `persistence.delete` |
+
+A write with `X-Seen-Change: <last>` answers **409 `CHANGED_MEANWHILE`** when someone else changed the same
+thing after that change; `details.change` says who and what. Without the header nothing is checked.
+
 ## `social`
 
 Shown when `SOCIAL_URL` is set; every route needs `social.moderate` (`moderator`, `admin`,
@@ -100,6 +128,9 @@ management calls its Interne API **as `svc-admin`**, listed as `social-managemen
 | GET | `/api/social/reports` · `/reports/:id` | same | Reports |
 | PATCH | `/api/social/reports/:id` | the report's level¹ | `{ status, note? }`: claim (`reviewing`) first, then `resolved` or `dismissed`; 409 otherwise |
 | POST | `/api/social/reports/:id/escalate` | the report's level¹ | One level up, back to `open` |
+| GET | `/api/social/report-cases` | same as reports | Open and claimed reports by who they are about: 50 cases at most, read in at most 10 pages; `complete: false` when some are left out |
+| POST | `/api/social/players/:playerId/message` | `social.notify` | `{ message }` (≤ 500) shown on the screen of a player in game → `{ delivered }`; not kept for later when they are away. The words are in the journal |
+| POST | `/api/social/reports/actions` | each report's level¹ | `{ ids (≤ 50), action, note? }`: `reviewing`, `resolved`, `dismissed` or `escalate`, one report after the other; `{ done, failed }` |
 | GET | `/api/social/sanctions` | `social.moderate` | Sanctions |
 | POST | `/api/social/players/:playerId/sanctions` | `social.moderate`; `social.sanctionSevere` for a suspension or ban | Warn, mute, suspend, ban |
 | DELETE | `/api/social/sanctions/:id` | `social.moderate` | Lift |
@@ -112,6 +143,7 @@ management calls its Interne API **as `svc-admin`**, listed as `social-managemen
 | PATCH · DELETE | `/api/social/corporations/:corporationId/members/:playerId` | same | Change a member's rank, remove them |
 | POST · PATCH · DELETE | `/api/social/politics`, `/politics/:entityId` | `social.politicsWrite` | Create, edit, disband (as `svc-admin`) |
 | POST | `/api/social/politics/:entityId/transfer` | same | Transfer the head office |
+| PUT | `/api/social/politics/:entityId/parent` | same | Attach to a higher-level entity, or detach (`parentId: null`) |
 
 ¹ `social.moderate` for a report at the `moderator` level, `social.reportsAdmin` at `admin`,
 `social.reportsSupervisor` at `supervisor` (the panel's rule, ADR 0024 › Update).
@@ -155,8 +187,26 @@ default.
 |--------|-------|------------|-------|
 | GET | `/api/simulation/dashboard` | `simulation.view` | Tick state, treasury, open orders, missions on offer, villages below their threshold |
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
+| GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned, run }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
+| POST | `/api/events` | `events.plan` | Plans one: `{ villageId, kind, from? }`; the simulator refuses a kind above the person's role (403), or a moment too close to another (409) |
+| DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event that has not begun (its `planned`) |
+| POST | `/api/events/runs` | `events.plan` | Plays a scenario in a village: `{ villageId, name, events: [{ kind, from? }] }`, all planned or none; refused as one event is |
+| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it (the `run` of its events) |
+| GET | `/api/events/scenarios` | `events.view` | `{ scenarios: [{ id, name, steps: [{ kind, after }] }] }`: `after` in seconds after the step before |
+| POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
+| PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
+| GET | `/api/events/missions` | `events.view` | `{ missions }`: those written by hand, on offer or taken |
+| POST | `/api/events/missions` | `events.plan` | Offers players a mission: `{ issuerId, steps, title, text, players, hours, credits }`, one to five `steps` done in order (`{ kind: visit, villageId }`, `{ kind: deliver, villageId, resourceId, quantity }`, `{ kind: transport, fromVillageId, … }`), texts in `en` and `fr`, `credits` paid by who offers it |
+| GET | `/api/events/missions/issuers` | `events.view` | `{ issuers: [{ id, name, type, nature }] }`: the powers, companies and villages which may offer one |
+| GET | `/api/events/missions/issuers/:id` | `events.view` | `{ balance, funder }`: what it has, and the power which may fund it (`null` for the power itself) |
+| POST | `/api/events/missions/issuers/:id/funds` | `events.plan` | `{ amount, requestId }`: the power sends it money it has, nothing is created; the same `requestId` moves it once |
+| GET | `/api/players/online` | `persistence.read` | `{ players: [{ playerId, status }] }`: who is in game, `online` or `mission`; the others are offline |
+| DELETE | `/api/events/missions/:id` | `events.plan` | Takes it back; its credits return to the treasury |
+| GET | `/api/simulation/past?days&village` | `simulation.view` | The villages over the last days, at round instants: `{ stepMinutes, times, villages: [{ villageId, population, stocks: [{ resourceId, available }] }] }`; null where nothing was written down |
+| GET | `/api/simulation/roads` | `simulation.view` | The roads of the game the active routes follow: `{ ways: [{ routeId, metres, line }] }`, `line` in `lat, lon…`; a route without one is left out; `ways: null` when nothing is known of the roads |
 | GET | `/api/simulation/villages?entity` | `simulation.view` | Villages with their summed stocks and warehouse counts |
 | GET | `/api/simulation/villages/:id` | `simulation.view` | A village: summed stocks, its warehouses with their own stocks (main marked), thresholds, flows, capacities, mineral sources, local prices, incoming legs |
+| GET | `/api/simulation/villages/:id/forecast?try` | `simulation.view` | The village over the days to come: `{ levers, goods, current, tried }`. `try`: JSON `{ days?, settings?, deliveries? }` (`zPanelForecast`); nothing is saved |
 | GET | `/api/simulation/warehouses/:id` | `simulation.view` | A warehouse: its village, stocks, capacities |
 | GET | `/api/simulation/orders?status&kind&resource&village&limit&offset` | `simulation.view` | Supply orders with their legs, newest first; `village`: the path goes through it |
 | GET | `/api/simulation/orders/:id` | `simulation.view` | One order |
@@ -169,9 +219,14 @@ default.
 | GET | `/api/simulation/resources` · `/entities` · `/simulation` | `simulation.view` | Catalogue, political entities, tick settings |
 | GET | `/api/simulation/village-policies?village` · `/warehouse-capacities?village\|warehouse` | `simulation.view` | Thresholds per village, capacities per warehouse |
 | POST | `/api/simulation/simulation/pause` · `/resume` · `/tick` | `simulation.manage` | Pause, resume, run a tick now |
+| GET | `/api/simulation/villages/:id/life` | `simulation.view` | How a village lives, five reads of the population engine in one: its clock, posts, notables (200 at most, oldest first), the last 30 days of births, deaths, arrivals and departures, and its economy (`null` when switched off) |
+| PUT | `/api/simulation/villages/:id/posts/:post` | `simulation.manage` | `{ notableId }`: names who holds a post, `null` leaves it vacant → the village's posts. 400 for a child or someone from elsewhere |
+| POST | `/api/simulation/orders/preview` · `/orders` | `simulation.manage` | A delivery by hand `{ resourceId, quantity, destinationVillageId, originVillageId? }`: the way it would go and what the treasury would pay, without ordering it; then ordering it (201). 409 `NO_ROUTE` when nobody can supply it |
 | POST | `/api/simulation/orders/:id/cancel` | `simulation.manage` | 204; cancels its mission and releases its hold |
 | PUT | `/api/simulation/villages/:id` | `simulation.manage` | `{ mainWarehouseId?, active? }`, at least one; the main warehouse must be one of the village's |
+| PUT | `/api/simulation/villages/:id/settings` | `simulation.manage` | 204; `{ settings }`: settings of this village's economy, one at least (`zPanelVillageSettings`), saved in turn: a refusal stops there |
 | PUT | `/api/simulation/village-policies` | `simulation.manage` | Upsert `{ villageId, resourceId, minThreshold, targetLevel }`: whole numbers, `0 ≤ minThreshold ≤ targetLevel` (`code.ts` › `zPanelVillagePolicy`) |
+| PUT | `/api/simulation/village-policies/many` | `simulation.manage` | The same thresholds of one good in many villages, all or none: `{ villageIds, resourceId, minThreshold, targetLevel }` → `{ changed }` |
 | DELETE | `/api/simulation/village-policies/:village/:resource` | `simulation.manage` | 204 |
 | PUT | `/api/simulation/warehouse-capacities` | `simulation.manage` | Upsert `{ warehouseId, resourceId, capacity }`: whole units ≥ 0, or `null` for no limit (required) |
 | DELETE | `/api/simulation/warehouse-capacities/:warehouse/:resource` | `simulation.manage` | 204 |
@@ -209,7 +264,7 @@ tokens. How the NPCs live (adding them, roles, routines, villages, tasks, logs) 
 their client's studio, not through the BFF: `GET /api/panel` gives the cluster client's studio
 as `npcStudioUrl` (`NPC_STUDIO_URL`, a public address; `null` unset) and the SPA links to it.
 
-The panel mirrors the roles with `npc.view` (the whole section), `npc.moderate` (interventions)
+The panel mirrors the roles with `npc.see` (who the NPCs are and what they do now, the narration teams as well), `npc.view` (the whole section), `npc.moderate` (interventions)
 and `npc.manage` (the writes). Inputs are validated with the pinned contract (and
 `contracts/npc/code.ts`) before any call (400 `VALIDATION_ERROR`); the gateway's refusals keep
 their status (403, 404, 409 — not in game —; a 400 of its own comes back as
@@ -218,12 +273,15 @@ their status (403, 404, 409 — not in game —; a 400 of its own comes back as
 | Method | Route | Permission | Upstream | Notes |
 |--------|-------|------------|----------|-------|
 | GET · PUT | `/api/npc/settings` | `npc.view` / `npc.manage` | gateway | Global switch (`npcsEnabled`) and counts |
-| GET | `/api/npc/npcs?token&online&q&limit&offset` | `npc.view` | gateway | The gateway's page: each NPC, its token and live status |
-| GET · PATCH · DELETE | `/api/npc/npcs/:id` | `npc.view` / `npc.manage` | gateway | The NPC and its live status; PATCH its names, planet, notes; DELETE 204 (Keycloak user and row) |
+| GET | `/api/npc/npcs?token&online&q&limit&offset` | `npc.see` | gateway | The gateway's page: each NPC, its token and live status |
+| GET · PATCH · DELETE | `/api/npc/npcs/:id` | `npc.see` / `npc.manage` | gateway | The NPC and its live status; PATCH its names, planet, notes; DELETE 204 (Keycloak user and row) |
 | POST | `/api/npc/npcs/bulk-delete` | `npc.manage` | gateway | `{ ids 1–1000 }`; `{ deleted, errors }` |
 | POST | `/api/npc/npcs/:id/reset-credentials` | `npc.manage` | gateway | 204; a new random Keycloak password |
 | GET | `/api/npc/npcs/:id/events?kind&before&limit` · `/api/npc/events?…` | `npc.view` | gateway | Key events, newest first |
-| GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
+| GET | `/api/npc/npcs/:id/moderation` · `/api/npc/remote-npcs` | `npc.view`; the connected ones: `npc.see` | gateway | Silence, quarantine, ban, client connection, the last 50 interventions; the NPCs connected now |
+| GET | `/api/npc/npcs/:id/names` · `/api/npc/interventions?npc&kind&before&limit` | the names: `npc.see`; the interventions: `npc.view` | gateway | The names it had; every intervention on every NPC, the newest first |
+| GET, POST | `/api/npc/speech-blocklist` · `/speech-blocklist/test` | `npc.view`; adding: `npc.manage` | gateway | The words and phrases (≤ 8 words) no NPC may say; would a text be refused? Adding `{ phrase }` is in force at once, 409 when listed |
+| DELETE | `/api/npc/speech-blocklist/:id` | `npc.manage` | gateway | Allows it again → 204 |
 | POST · DELETE | `/api/npc/npcs/:id/quiet` | `npc.moderate` | gateway | `{ durationS?, reason? }` (a moderator: 3600 s at most); DELETE lifts it |
 | POST | `/api/npc/npcs/:id/move` · `/stop` | `npc.moderate` | gateway | `{ kind go_home·go_to_place·go_to_position, place_id?, position?, frame?, hold_s?, reason? }`; 409 when not in game |
 | POST · DELETE | `/api/npc/npcs/:id/kick` · `/quarantine` · `/ban` | `npc.moderate` | gateway | `{ reason }` required; DELETE lifts quarantine and ban (an admin's) |
@@ -260,6 +318,23 @@ not hold together) is passed on as `400 UPSTREAM_REJECTED`, with its message.
 | GET · POST | `/api/law/authorizations?authorityId&code&holderId` | `law.write` / `law.enforce` | The authorizations; POST gives one to a person, a corporation, the citizens of a power, the holders of an office or every simulated citizen |
 | POST | `/api/law/authorizations/:id/revoke` | `law.enforce` | Ends it now |
 
+## Market (`/api/market`)
+
+As `svc-admin`; mounted when `MARKET_URL` and its secret are set.
+
+| Method | Path | Permission | What |
+| --- | --- | --- | --- |
+| GET | `/api/market` | `market.read` | Each good's offers and requests with the best prices, the trades that jammed, the last ones; at most 2 000 orders of each status are read, `complete: false` beyond |
+| POST | `/api/market/trades/:id/settle` | `market.settle` | Moves what did not: the goods, then the money → the trade |
+
+## Inventory (`/api/inventory`)
+
+As `svc-admin` (ADR 0030); mounted when `INVENTORY_URL` and its secret are set.
+
+| Method | Path | Permission | What |
+| --- | --- | --- | --- |
+| GET | `/api/inventory/holders/:type/:id` | `inventory.read` | What a holder (`player`, `npc`, `corporation`, `political`, `system`, `warehouse`) owns: its stacks, its first 50 unique goods and how many there are |
+
 ## `mission`
 
 Shown when `MISSION_URL` and `svc-admin`'s secret are set (listed as `mission`): its README has
@@ -271,4 +346,7 @@ mission (ADR 0028).
 |--------|-------|------------|-------|
 | GET | `/api/mission/missions` | `mission.read` | Every mission, any status, newest first: `status`, `category`, `kind`, `limit` (1–100), `offset` → `{ missions, total, limit, offset }`. `q` (words in the title) and `sort` (`newest`, `oldest`, `title`, `rewardHigh`, `rewardLow`) are the BFF's: `mission` has neither, so the whole filtered catalogue is read (5 000 missions at most), searched and sorted here, and `total` is what was found |
 | GET | `/api/mission/missions/:id` | `mission.read` | One mission whatever its visibility → `{ mission, objectives, assignments, players, group, chain, summary, places? }`; 404 if unknown. `places`: its objectives' POIs from `inventory` by id (`null`: unknown to `inventory`), for `inventory.read` (ADR 0026); left out without it, when `INVENTORY_URL` is unset or when `inventory` does not answer |
+| GET | `/api/mission/players/:id/missions` | `mission.read` | What a player took, the newest first: `{ missions: [{ assignment, mission }], total, limit, offset }` (`limit` 1–50) |
 | POST | `/api/mission/missions/:id/cancel` | `mission.write` | Cancels a mission and its active assignments, its escrow refunded → the mission; 404 if unknown, 409 (passed on) when completed. **409 `SIMULATION_MISSION`** for a mission of `universesimulator` (`scriptId` `usim:leg:…`), cancelled through its order (`POST /api/simulation/orders/:id/cancel`), never here |
+| GET | `/api/mission/balance?days` | `mission.read` | How the missions of the last days (1–30, default 7) went: by status, by category, credits earned, and the rewards never paid. The 50 most recent completed missions in doubt are opened; `complete: false` beyond |
+| POST | `/api/mission/missions/:id/settle` | `mission.settle` | `{ playerId }`: tries again to pay a reward earned → `{ settled }`; what was already paid is not paid twice |

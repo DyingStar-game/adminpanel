@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { PoliticalEntityType } from '@dyingstar-admin/contracts/social';
 import { EntityPicker } from '@/components/molecules/EntityPicker';
 import { usePoliticalEntities } from '@/hooks/useOrganisations';
 
@@ -8,13 +9,20 @@ interface PoliticalEntityPickerProps {
   /** The entity picked, with its name for the summary. */
   onChange: (entity: { id: string; name: string }) => void;
   label: string;
+  /** Offers this level only. */
+  type?: PoliticalEntityType;
 }
 
 /** A political entity of `social`, of any level, searched by name on the server (ADR 0024). */
-export function PoliticalEntityPicker({ value, onChange, label }: PoliticalEntityPickerProps) {
+export function PoliticalEntityPicker({
+  value,
+  onChange,
+  label,
+  type,
+}: PoliticalEntityPickerProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const entities = usePoliticalEntities(search, undefined, 1);
+  const entities = usePoliticalEntities(search, type, 1);
   const items = entities.data?.items ?? [];
   return (
     <EntityPicker

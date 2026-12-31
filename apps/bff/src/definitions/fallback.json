@@ -1,5 +1,5 @@
 {
-  "source": "DyingStar-game/horizonserver ds_genericprops/props @ develop 9b69517",
+  "source": "DyingStar-game/horizonserver ds_genericprops/props @ develop 90ad573",
   "definitions": [
     {
       "type": "box",
@@ -20,7 +20,7 @@
           "zone": 3,
           "distance": 152,
           "frequency": 2,
-          "properties": ["qrcode", "symbol", "parcel_number", "weight"]
+          "properties": ["qrcode", "symbol", "parcel_number", "weight", "damage", "impacts"]
         },
         {
           "zone": 6,
@@ -144,7 +144,8 @@
             "entrance_noise",
             "network_style",
             "gallery_noise",
-            "light_shafts"
+            "light_shafts",
+            "fit_error"
           ]
         }
       ]
@@ -173,13 +174,110 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": ["position", "rotation", "scenename", "parent_id"]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion"]
         },
         {
           "zone": 6,
           "distance": 150,
           "frequency": 3,
-          "properties": ["scenename", "content"]
+          "properties": ["scenename", "content", "damage", "impacts"]
+        }
+      ]
+    },
+    {
+      "type": "discovery",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 3000,
+          "frequency": 1,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 3000,
+          "frequency": 1,
+          "properties": [
+            "scenename",
+            "place_kind",
+            "place_id",
+            "place_uuid",
+            "planet_name",
+            "discoverer_id",
+            "discoverer_name",
+            "discovered_at",
+            "status",
+            "proposed_name",
+            "proposed_at",
+            "approved_name",
+            "refusal_reason",
+            "decided_at",
+            "poi_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "dust_devil",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 10000,
+          "frequency": 1,
+          "properties": [
+            "position",
+            "rotation",
+            "parent_id",
+            "origin_lon",
+            "origin_lat",
+            "air_east",
+            "air_north",
+            "radius_m",
+            "height_m",
+            "wind_m_s",
+            "spin",
+            "peak",
+            "born_at",
+            "dies_at"
+          ]
+        },
+        {
+          "zone": 6,
+          "distance": 10000,
+          "frequency": 1,
+          "properties": ["scenename"]
+        }
+      ]
+    },
+    {
+      "type": "dust_wall",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 100000,
+          "frequency": 1,
+          "properties": [
+            "position",
+            "rotation",
+            "parent_id",
+            "origin_lon",
+            "origin_lat",
+            "east",
+            "north",
+            "speed_m_s",
+            "length_m",
+            "height_m",
+            "born_at",
+            "dies_at",
+            "age0",
+            "clear"
+          ]
+        },
+        {
+          "zone": 6,
+          "distance": 100000,
+          "frequency": 1,
+          "properties": ["scenename"]
         }
       ]
     },
@@ -190,13 +288,168 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": ["position", "rotation", "scenename", "parent_id", "weight"]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion", "weight"]
         },
         {
           "zone": 6,
           "distance": 150,
           "frequency": 3,
           "properties": ["scenename"]
+        }
+      ]
+    },
+    {
+      "type": "lava_flow",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 25000,
+          "frequency": 1,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 25000,
+          "frequency": 1,
+          "properties": [
+            "scenename",
+            "planet_name",
+            "volcano_key",
+            "patch_key",
+            "frame",
+            "source_radius_mm",
+            "source_temperature_t",
+            "source_rate_q",
+            "crater_rows",
+            "field_radius_m",
+            "plan",
+            "grid"
+          ]
+        },
+        {
+          "zone": 2,
+          "distance": 25000,
+          "frequency": 1,
+          "properties": ["summary", "summary_tick"]
+        }
+      ]
+    },
+    {
+      "type": "ld_plan",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 8000,
+          "frequency": 2,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 8001,
+          "frequency": 2,
+          "properties": [
+            "scenename",
+            "label",
+            "owner_id",
+            "owner_name",
+            "locked",
+            "shown",
+            "tint",
+            "area",
+            "circuits"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ld_prefab",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 8000,
+          "frequency": 1,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 8001,
+          "frequency": 1,
+          "properties": ["scenename", "label", "owner_id", "owner_name", "items"]
+        }
+      ]
+    },
+    {
+      "type": "ld_sandbox",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 6000,
+          "frequency": 2,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 6001,
+          "frequency": 1,
+          "properties": ["scenename", "visitors", "hour"]
+        }
+      ]
+    },
+    {
+      "type": "ld_volume",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 1000,
+          "frequency": 5,
+          "properties": ["position", "rotation", "parent_id", "size"]
+        },
+        {
+          "zone": 6,
+          "distance": 1001,
+          "frequency": 2,
+          "properties": [
+            "scenename",
+            "shape",
+            "cut",
+            "tint",
+            "label",
+            "steps",
+            "wall",
+            "ceiling",
+            "angle",
+            "span",
+            "kind",
+            "item",
+            "group"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mine",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 3000,
+          "frequency": 1,
+          "properties": ["position", "rotation", "parent_id"]
+        },
+        {
+          "zone": 6,
+          "distance": 3000,
+          "frequency": 2,
+          "properties": [
+            "scenename",
+            "name",
+            "terrain_settled",
+            "seed",
+            "style",
+            "faces",
+            "face_step",
+            "gallery_max_m",
+            "lift_spawned"
+          ]
         }
       ]
     },
@@ -234,7 +487,14 @@
               "frequency": 10
             }
           ],
-          "properties": ["position", "rotation", "parent_id", "can_be_breakable", "inert_density"]
+          "properties": [
+            "position",
+            "rotation",
+            "parent_id",
+            "motion",
+            "can_be_breakable",
+            "inert_density"
+          ]
         },
         {
           "zone": 6,
@@ -251,7 +511,8 @@
             "ore_seed",
             "mineral_id",
             "host_rock_id",
-            "ground_color"
+            "ground_color",
+            "mine_block"
           ]
         }
       ]
@@ -336,10 +597,14 @@
             "perforating",
             "carrying",
             "flashlight",
+            "torch_uv",
             "datapad",
             "carry_prompt",
             "screen_event",
             "mining_tool",
+            "repair_tool",
+            "repair_tool_out",
+            "ld_return",
             "scenename",
             "name",
             "parent_id",
@@ -348,6 +613,28 @@
             "conversation",
             "npc_arrived"
           ]
+        },
+        {
+          "zone": 1,
+          "distance": 200,
+          "frequency": 1,
+          "properties": ["appearance"]
+        },
+        {
+          "zone": 2,
+          "distance": 40,
+          "frequency": 20,
+          "lod": [
+            {
+              "distance": 15,
+              "frequency": 20
+            },
+            {
+              "distance": 40,
+              "frequency": 8
+            }
+          ],
+          "properties": ["vr_hands"]
         }
       ]
     },
@@ -372,7 +659,10 @@
             "population",
             "type",
             "name",
-            "scenename"
+            "scenename",
+            "alarm",
+            "alarm_since",
+            "dust_light"
           ]
         }
       ]
@@ -390,7 +680,7 @@
           "zone": 6,
           "distance": 153,
           "frequency": 3,
-          "properties": ["scenename"]
+          "properties": ["scenename", "name"]
         }
       ]
     },
@@ -399,15 +689,15 @@
       "channels": [
         {
           "zone": 0,
-          "distance": 300,
+          "distance": 1500,
           "frequency": 30,
           "properties": ["position", "rotation", "parent_id"]
         },
         {
           "zone": 6,
-          "distance": 301,
+          "distance": 1501,
           "frequency": 5,
-          "properties": ["scenename", "terrain_settled"]
+          "properties": ["scenename", "terrain_settled", "damage", "impacts"]
         }
       ]
     },
@@ -518,7 +808,7 @@
           "zone": 0,
           "distance": 150,
           "frequency": 30,
-          "properties": ["position", "rotation", "scenename", "parent_id", "weight"]
+          "properties": ["position", "rotation", "scenename", "parent_id", "motion", "weight"]
         },
         {
           "zone": 6,
@@ -548,6 +838,7 @@
           "properties": [
             "position",
             "rotation",
+            "parent_id",
             "pilot_uuid",
             "steering",
             "speed",
@@ -573,19 +864,27 @@
           "zone": 1,
           "distance": 100,
           "frequency": 1,
-          "properties": ["horn", "horn_special", "mass", "cargo_mass", "suspension", "odometer_km"]
+          "properties": [
+            "horn",
+            "horn_special",
+            "mass",
+            "cargo_mass",
+            "suspension",
+            "odometer_km",
+            "damage"
+          ]
         },
         {
           "zone": 2,
           "distance": 200,
           "frequency": 30,
-          "properties": ["suspension_shocks"]
+          "properties": ["suspension_shocks", "impacts"]
         },
         {
           "zone": 6,
           "distance": 200,
           "frequency": 1,
-          "properties": ["scenename", "parent_id"]
+          "properties": ["scenename", "spawned_by"]
         }
       ]
     },
@@ -601,6 +900,7 @@
             "rotation",
             "scenename",
             "parent_id",
+            "motion",
             "slot_id",
             "weight",
             "charge_j"
@@ -641,7 +941,8 @@
             "parent_id",
             "platform_progress_ratio",
             "is_moving",
-            "target_ratio"
+            "target_ratio",
+            "departure_blocked"
           ]
         },
         {
@@ -655,6 +956,7 @@
             "acceleration",
             "guide_z_offset",
             "descent_depth",
+            "stop_depths",
             "notch_length_m",
             "notch_width_m",
             "name"
@@ -689,7 +991,7 @@
           "zone": 6,
           "distance": 5403,
           "frequency": 1,
-          "properties": ["scenename"]
+          "properties": ["scenename", "name"]
         }
       ]
     },
@@ -720,7 +1022,74 @@
           "zone": 6,
           "distance": 5403,
           "frequency": 1,
-          "properties": ["scenename", "is_platform_spawned"]
+          "properties": ["scenename", "name", "is_platform_spawned"]
+        }
+      ]
+    },
+    {
+      "type": "weather_field",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 20000000,
+          "frequency": 1,
+          "properties": [
+            "name",
+            "parent_id",
+            "position",
+            "rotation",
+            "grid_w",
+            "grid_h",
+            "quantities"
+          ]
+        },
+        {
+          "zone": 1,
+          "distance": 20000000,
+          "frequency": 0.2,
+          "properties": ["valid_at", "model_day", "scales", "fields"]
+        },
+        {
+          "zone": 6,
+          "distance": 20000001,
+          "frequency": 1,
+          "properties": ["scenename"]
+        }
+      ]
+    },
+    {
+      "type": "weather_system",
+      "channels": [
+        {
+          "zone": 0,
+          "distance": 20000000,
+          "frequency": 1,
+          "properties": [
+            "name",
+            "parent_id",
+            "kind",
+            "position",
+            "rotation",
+            "radius_m",
+            "intensity",
+            "pressure_anomaly_pa",
+            "velocity",
+            "params",
+            "born_at",
+            "dies_at"
+          ]
+        },
+        {
+          "zone": 1,
+          "distance": 20000000,
+          "frequency": 0.2,
+          "properties": ["from_timestamp", "keyframe_dt_s", "track", "intensity_track"]
+        },
+        {
+          "zone": 6,
+          "distance": 20000001,
+          "frequency": 1,
+          "properties": ["scenename"]
         }
       ]
     }

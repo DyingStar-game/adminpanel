@@ -8,6 +8,7 @@ import {
   moveOnBody,
   placeOnBody,
   spawnNextTo,
+  turned,
   type SpawnPreset,
 } from './spawn';
 
@@ -171,5 +172,22 @@ describe('spawnHeightFor', () => {
     // Upright, within the rounding of the angles (0.001 rad).
     const [, up] = basisFromEuler(moved.rotation);
     up.forEach((value, i) => expect(value).toBeCloseTo(to[i] ?? 0, 2));
+  });
+});
+
+describe('turned', () => {
+  const placed = placeOnBody('body', [0.3, 0.2, 0.9], 6e6);
+
+  it('turns around the vertical only, and comes back after a whole turn', () => {
+    const quarter = turned(placed, 90);
+    const [, up] = basisFromEuler(placed.rotation);
+    const [side, stillUp, back] = basisFromEuler(quarter.rotation);
+    const [oldSide] = basisFromEuler(placed.rotation);
+    expect(dot(up, stillUp)).toBeCloseTo(1, 3);
+    // To its right: what was at its right is now in front of it.
+    expect(dot(back, oldSide)).toBeCloseTo(-1, 2);
+    expect(dot(side, oldSide)).toBeCloseTo(0, 2);
+    expect(turned(placed, 360)).toEqual(placed);
+    expect(quarter.position).toEqual(placed.position);
   });
 });

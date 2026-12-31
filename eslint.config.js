@@ -108,6 +108,22 @@ export default tseslint.config(
     },
   },
   {
+    // Missing without HTTPS, as on the dev cluster: a page using them breaks there.
+    files: ['apps/{web,nebula}/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'apps/web/src/lib/browser.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'crypto', property: 'randomUUID', message: 'Use `newUuid` (`@/lib/browser`).' },
+        {
+          object: 'navigator',
+          property: 'clipboard',
+          message: 'Use `copyText` (`@/lib/browser`).',
+        },
+      ],
+    },
+  },
+  {
     // Sizes come from the Tailwind scale and the theme (`text-2xs`, `w-60`…), not arbitrary
     // pixels, so the UI stays consistent. Composite values (`clamp(…px…)`) stay possible.
     // Generated shadcn/ui primitives are left as they are.
@@ -131,6 +147,26 @@ export default tseslint.config(
     // shadcn/ui primitives export their variants next to the component.
     files: ['apps/web/src/routes/**/*.tsx', 'apps/web/src/components/ui/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
+    // Nebula (ADR 0035): its own components, over the panel's (`@`), never the other way round.
+    files: ['apps/nebula/src/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
+    plugins: { 'react-hooks': reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['~/*', '**/nebula/**'], message: 'The panel knows nothing of Nebula.' },
+          ],
+        },
+      ],
+    },
   },
   prettier,
 );

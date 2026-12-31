@@ -7,6 +7,7 @@ export const SERVICES = [
   'mission',
   'inventory',
   'law',
+  'market',
 ] as const;
 export type Service = (typeof SERVICES)[number];
 
@@ -25,6 +26,7 @@ export const SOURCE_REFS: Record<Service, string> = {
   mission: 'develop',
   inventory: 'develop',
   law: 'develop',
+  market: 'develop',
 };
 
 /** Where a pinned contract comes from (`src/<service>/source.json`). */

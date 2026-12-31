@@ -39,6 +39,8 @@ export const ErrorCode = {
   simulationMission: 'SIMULATION_MISSION',
   /** A discovery whose name is not awaiting review: already decided, or nothing proposed (ADR 0032). */
   discoveryNotPending: 'DISCOVERY_NOT_PENDING',
+  /** Someone else acted on the same thing since its author looked at it (ADR 0037). */
+  changedMeanwhile: 'CHANGED_MEANWHILE',
   internal: 'INTERNAL_ERROR',
 } as const;
 
