@@ -212,7 +212,7 @@ export const zCorporation = z.object({
   recruitment: zCorporationRecruitmentMode,
   parentId: z.uuid().nullable(),
   politicalEntityId: z.uuid().nullable(),
-  ceoId: z.uuid(),
+  ceoId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

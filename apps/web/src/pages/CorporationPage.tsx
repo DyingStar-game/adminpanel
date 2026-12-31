@@ -152,7 +152,11 @@ export function CorporationPage({
           { label: t('organisations.subsidiaries'), value: c.subsidiaryCount },
           {
             label: t('organisations.ceo'),
-            value: <EntityLink id={c.ceoId} label={ceo?.displayName} onOpen={onOpenPlayer} />,
+            value: c.ceoId ? (
+              <EntityLink id={c.ceoId} label={ceo?.displayName} onOpen={onOpenPlayer} />
+            ) : (
+              <span className="text-fg-3">—</span>
+            ),
           },
           {
             label: t('organisations.holding'),

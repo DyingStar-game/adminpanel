@@ -255,7 +255,10 @@ export type Corporation = {
    * Political entity (fiscal home) this corporation is attached to
    */
   politicalEntityId: string | null;
-  ceoId: string;
+  /**
+   * Null = vacant (a company of the world nobody leads yet)
+   */
+  ceoId: string | null;
   createdAt: string;
   updatedAt: string;
 };
