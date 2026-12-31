@@ -67,6 +67,10 @@ export const Permission = {
   missionRead: 'mission.read',
   /** Cancelling a mission that is not the simulation's, likewise (ADR 0028). */
   missionWrite: 'mission.write',
+  /** `law`'s views, and writing laws on trial: the narrators (its Admin API, ADR 0034). */
+  lawWrite: 'law.write',
+  /** Putting a law in force, changing one that is, pardons and authorizations: the narration's leads. */
+  lawEnforce: 'law.enforce',
   /** `inventory`'s POIs, named on a mission's objectives (its Interne API, as `svc-admin`). */
   inventoryRead: 'inventory.read',
   /** Editing any POI, likewise: a discoverer's own, renamed with the approved name (ADR 0032). */
@@ -136,6 +140,10 @@ export const PERMISSION_ROLES: Record<Permission, readonly string[]> = {
   // Cancelling needs the page: `mission:write` opens the reads too (ADR 0028).
   [Permission.missionRead]: ['mission:read', 'mission:write'],
   [Permission.missionWrite]: ['mission:write'],
+  // Mirror of `law`'s Admin API (`src/middleware/auth.ts` › `requireNarration`, `requireLead`),
+  // which checks them itself on the person's token (ADR 0034).
+  [Permission.lawWrite]: ['narrator', 'narration_lead', 'admin', 'supervisor'],
+  [Permission.lawEnforce]: ['narration_lead', 'admin', 'supervisor'],
   // `inventory`, same rule (ADR 0023 › Inventory, ADR 0026).
   [Permission.inventoryRead]: ['inventory:read'],
   // Its README's `PATCH /api/internal/pois/:poiId` (ADR 0032).

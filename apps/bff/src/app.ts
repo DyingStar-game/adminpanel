@@ -15,6 +15,7 @@ import {
 } from './auth/auth';
 import type { EconomieClient } from './clients/economie';
 import type { InventoryClient } from './clients/inventory';
+import type { LawClient } from './clients/law';
 import type { MissionClient } from './clients/mission';
 import type { SocialClient } from './clients/social';
 import type { NpcClient } from './clients/npc';
@@ -28,6 +29,7 @@ import { economieRoutes } from './routes/economie';
 import { explorationRoutes } from './routes/exploration';
 import { itemsRoutes } from './routes/items';
 import { npcRoutes } from './routes/npc';
+import { lawRoutes } from './routes/law';
 import { missionRoutes } from './routes/mission';
 import { socialRoutes } from './routes/social';
 import { universesimulatorRoutes } from './routes/universesimulator';
@@ -73,6 +75,8 @@ export interface AppOptions {
    * hides the NPCs.
    */
   npc?: NpcClient | undefined;
+  /** The `law` service of this environment (ADR 0034); unset, its routes answer 404. */
+  law?: LawClient | undefined;
   /**
    * `mission` of this environment (ADR 0024); without it or without `svc-admin`, its routes
    * answer 404 and the SPA hides it.
@@ -108,6 +112,7 @@ export function createApp({
   economie,
   universesimulator,
   npc,
+  law,
   mission,
   inventory,
   npcStudioUrl,
@@ -157,6 +162,7 @@ export function createApp({
           ...(economie?.readsWallets ? ['economie-wallets'] : []),
           ...(universesimulator ? ['universesimulator'] : []),
           ...(npc ? ['npc'] : []),
+          ...(law ? ['law'] : []),
           // Its catalogue is its internal API only: nothing to show without `svc-admin`.
           ...(mission?.readsCatalogue ? ['mission'] : []),
           // Its POIs, read through `svc-admin` too (ADR 0026).
@@ -212,6 +218,11 @@ export function createApp({
     // its API, behind the same permissions (ADR 0033).
     api.use('/npc/*', auditWrites('npc', audit), requirePermission('npc.view'));
     api.route('/npc', npcRoutes(npc));
+  }
+  if (law) {
+    // The user's token on its Admin API (ADR 0034).
+    api.use('/law/*', auditWrites('law', audit), requirePermission('law.write'));
+    api.route('/law', lawRoutes(law));
   }
   if (mission?.readsCatalogue) {
     api.use('/mission/*', auditWrites('mission', audit));

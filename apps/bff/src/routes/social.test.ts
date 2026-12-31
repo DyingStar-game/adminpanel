@@ -22,6 +22,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'economie-wallets',
         'universesimulator',
         'npc',
+        'law',
         'mission',
         'inventory',
       ],
@@ -32,6 +33,7 @@ describe('social moderation routes (ADR 0024)', () => {
       economie: undefined,
       universesimulator: undefined,
       npc: undefined,
+      law: undefined,
       mission: undefined,
       inventory: undefined,
     }).request('/api/panel');
@@ -42,6 +44,7 @@ describe('social moderation routes (ADR 0024)', () => {
       economie: undefined,
       universesimulator: undefined,
       npc: undefined,
+      law: undefined,
       mission: undefined,
       inventory: undefined,
     }).request('/api/panel');
@@ -55,6 +58,7 @@ describe('social moderation routes (ADR 0024)', () => {
         'economie-wallets',
         'universesimulator',
         'npc',
+        'law',
         'mission',
         'inventory',
       ],

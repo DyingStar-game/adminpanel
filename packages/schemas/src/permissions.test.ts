@@ -55,6 +55,8 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
+      Permission.lawWrite,
+      Permission.lawEnforce,
     ]);
     expect(permissionsOf(['supervisor'])).toEqual([
       Permission.socialModerate,
@@ -68,7 +70,14 @@ describe('permissionsOf (interim matrix, ADR 0023)', () => {
       Permission.npcView,
       Permission.npcModerate,
       Permission.npcManage,
+      Permission.lawWrite,
+      Permission.lawEnforce,
     ]);
+  });
+
+  it("mirrors law's Admin API: narrators write, leads put in force (ADR 0034)", () => {
+    expect(permissionsOf(['narrator'])).toEqual([Permission.lawWrite]);
+    expect(permissionsOf(['narration_lead'])).toEqual([Permission.lawWrite, Permission.lawEnforce]);
   });
 
   it("mirrors universesimulator's Admin API: reads moderator+, writes admin+ (ADR 0025)", () => {

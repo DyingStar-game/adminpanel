@@ -4,7 +4,7 @@ import type { ServiceTokenSource } from '../auth/serviceToken';
 import { ApiError } from '../lib/errors';
 
 export type Query = Record<string, string | number | boolean | null | undefined>;
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface UpstreamOptions {
   /** The service's name in messages, e.g. `Social`. */
@@ -33,7 +33,10 @@ export function createUpstream({ name, baseUrl, timeoutMs, serviceToken }: Upstr
   async function upstreamError(res: Response): Promise<ApiError> {
     const body = ErrorBodySchema.safeParse(await res.json().catch(() => null));
     const message = body.success ? body.data.message : `${name} answered ${res.status}`;
-    if (res.status === 400) return new ApiError(400, ErrorCode.upstreamRejected, message);
+    // 422: the request reads well, what it asks does not hold together (`law`, ADR 0034).
+    if (res.status === 400 || res.status === 422) {
+      return new ApiError(400, ErrorCode.upstreamRejected, message);
+    }
     if (res.status === 403) return new ApiError(403, ErrorCode.forbidden, message);
     if (res.status === 404) return new ApiError(404, ErrorCode.notFound, message);
     if (res.status === 409) return new ApiError(409, ErrorCode.editConflict, message);

@@ -18,6 +18,7 @@ repository:
 | `universesimulator` | Simulation of a federation's economy by village: overview and controls, network map, village stocks and warehouses, thresholds, capacities and flows, supply orders and missions, prices, treasury (ADR 0025) | `UNIVERSESIMULATOR_URL` |
 | `npc` | NPCs, from the NPC gateway: global switch, who they are, live status, events, moderation (silence, move, sanctions, memory, a game master's dialogue), gateway tokens (ADR 0031, 0033) | `NPC_URL` |
 | NPC studio | Not called: the cluster NPC client's studio, where how its NPCs live is managed (adding them, roles, routines, villages, tasks, logs); the NPCs section links to it, the same Keycloak signing the person in (ADR 0033) | `NPC_STUDIO_URL` (public) |
+| `law` | Laws of the powers: writing them (form drawn from the service's catalogue), trying them, putting them in force, their history and figures; offences and pardons; authorizations (ADR 0034) | `LAW_URL` |
 | `mission` | The mission catalogue, every status, a mission's page and cancelling one (ADR 0026–0028; needs `svc-admin`) | `MISSION_URL` |
 | `inventory` | The names of a mission's places, its POIs (ADR 0026); a discoverer's POI renamed with the approved name (ADR 0032; needs `svc-admin`) | `INVENTORY_URL` |
 | Keycloak | Sign-in and roles; the `svc-admin` service account for the services' internal APIs | `OIDC_*`, `SVC_ADMIN_*` |
@@ -107,7 +108,7 @@ Every route, with its permission: [docs/bff-api.md](./docs/bff-api.md).
   (`lib/schematics/`, ADR 0016). How to add one: [CLAUDE.md](./CLAUDE.md) › Extension points.
 - **Persistence views**: explorer (tree, table per type, inspector), object page, orbit graph
   (ADR 0008), planetary map (ADR 0018), import (ADR 0004, 0019).
-- **Service views**: moderation, players, organisations, economy, simulation, NPCs; shown when the service is
+- **Service views**: moderation, players, organisations, economy, simulation, NPCs, laws; shown when the service is
   listed by `GET /api/panel` and the person may see them.
 
 ## Tests

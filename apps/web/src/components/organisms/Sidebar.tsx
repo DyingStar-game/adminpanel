@@ -9,6 +9,7 @@ import {
   NetworkIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  ScaleIcon,
   ScrollTextIcon,
   ServerIcon,
   SettingsIcon,
@@ -37,6 +38,7 @@ export type NavId =
   | 'simulation'
   | 'npcs'
   | 'missions'
+  | 'laws'
   | 'placeNames'
   | 'settings';
 
@@ -86,6 +88,7 @@ const SECTIONS: {
       { id: 'organisations', icon: Building2Icon },
       { id: 'economy', icon: CoinsIcon },
       { id: 'missions', icon: ScrollTextIcon },
+      { id: 'laws', icon: ScaleIcon },
     ],
   },
   { title: 'configuration', items: [{ id: 'settings', icon: SettingsIcon, soon: true }] },
@@ -113,6 +116,7 @@ export function Sidebar({ active, onNavigate, onHome, version }: SidebarProps) {
       return services.includes('universesimulator') && can('simulation.view');
     }
     if (id === 'npcs') return services.includes('npc') && can('npc.view');
+    if (id === 'laws') return services.includes('law') && can('law.write');
     if (id === 'missions') return services.includes('mission') && can('mission.read');
     // Discoveries are persistence items: deciding needs more, checked on the page.
     if (id === 'placeNames') return services.includes('persistence') && can('persistence.read');

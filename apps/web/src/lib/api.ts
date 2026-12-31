@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n';
 import type { z } from 'zod';
 import { ApiErrorSchema, type ApiErrorBody } from '@dyingstar-admin/schemas';
 
@@ -26,7 +27,11 @@ export class ApiError extends Error {
 
 async function request(method: string, path: string, body?: unknown): Promise<unknown> {
   const url = new URL(path, window.location.origin);
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    // The panel's language, not the browser's: a service words its refusals in it.
+    'Accept-Language': i18n.language,
+  };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(url, {
     method,

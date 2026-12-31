@@ -32,6 +32,8 @@ const EnvSchema = z.object({
   UNIVERSESIMULATOR_URL: optionalString,
   /** The `npc` service without `/api` (ADR 0031): the NPCs section. */
   NPC_URL: optionalString,
+  /** The `law` service without `/api` (ADR 0034): the Laws section. */
+  LAW_URL: optionalString,
   MISSION_URL: optionalString,
   INVENTORY_URL: optionalString,
   /**
