@@ -659,7 +659,10 @@ function drawMarks(
   const far = shown.has('village') && camera.metresPerPixel > PLACES_METRES_PER_PIXEL;
   for (const mark of marks) {
     if (far && OF_A_VILLAGE.has(mark.kind) && mark.id !== selection?.id) continue;
-    if (!drawnOn(mark.kind, shown, camera.metresPerPixel) && mark.id !== selection?.id) continue;
+    const seen =
+      drawnOn(mark.kind, shown, camera.metresPerPixel) ||
+      (!!mark.machine && camera.metresPerPixel <= PLACES_METRES_PER_PIXEL);
+    if (!seen && mark.id !== selection?.id) continue;
     const p = toScreen(mark.at);
     if (p.front && inView(p.x, p.y, view)) placed.push({ mark, x: p.x, y: p.y });
   }
@@ -675,7 +678,7 @@ function drawMarks(
     (shown.has(mark.kind) ? 2 : 0) + (OF_A_VILLAGE.has(mark.kind) ? 0 : 1);
   const drawn = [...clusters].sort((a, b) => height(a) - height(b));
   for (const c of drawn) {
-    const forward = shown.has(c.mark.kind) || c.mark.id === selection?.id;
+    const forward = shown.has(c.mark.kind) || c.mark.id === selection?.id || !!c.mark.machine;
     const picked = c.mark.id === selection?.id;
     const count = c.members.length;
     const r =

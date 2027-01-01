@@ -5,6 +5,7 @@ import { announce, chosen, SOON_S } from '~/lib/events';
 import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
+import { useMachineMarks } from '~/hooks/useMachineMarks';
 import { useTowns, type Nearby } from '~/hooks/useTowns';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
@@ -163,6 +164,10 @@ export function UniverseCanvas({
   );
   const ground = useGround(body);
   const towns = useTowns(body?.id, near);
+  const machines = useMachineMarks(
+    body?.id,
+    useMemo(() => near.filter((p) => !p.field).map((p) => p.id), [near]),
+  );
   const sky = useLayer(SKIES);
   const { data: over } = useWeather(body?.id, !!sky);
   const weather = useMemo(
@@ -209,7 +214,8 @@ export function UniverseCanvas({
       radius: body.radius,
       color: body.color,
       sun: sunDirection(body, byId),
-      marks: rocks.length ? [...marks, ...rocks] : marks,
+      // Rocks and machines are no marks of the world: they are there for who stands over them.
+      marks: [...marks, ...rocks, ...machines.filter((m) => !at.has(m.id))],
       someones: marks.flatMap((m) =>
         m.kind === 'npc' || m.kind === 'player'
           ? [{ at: m.at, color: markColor(m), up: m.up ?? 0 }]
@@ -255,6 +261,7 @@ export function UniverseCanvas({
     events,
     ground,
     towns,
+    machines,
     weather,
     zones,
     team,

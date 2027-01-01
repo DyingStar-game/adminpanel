@@ -46,6 +46,8 @@ export interface Mark {
   walking?: boolean;
   /** Placed by the building it is in: not seen from outside. */
   inside?: boolean;
+  /** One that may break down: told apart, and seen in its building. */
+  machine?: { broken: boolean };
   /** Metres above the floor of that building. */
   up?: number;
   /** Metres above the body's reference radius, for what stands on the ground. */
