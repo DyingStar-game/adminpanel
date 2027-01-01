@@ -7,6 +7,10 @@ it('tells what is not set, does not answer, or lacks a route', async () => {
   mswServer.use(
     http.all('http://gone.test/*', () => HttpResponse.error()),
     http.get('http://sim.test/api/admin/game-map', () => new HttpResponse(null, { status: 404 })),
+    http.get(
+      'http://sim.test/api/admin/no-such-route',
+      () => new HttpResponse(null, { status: 404 }),
+    ),
     // Its own "not found", and a route asked with the wrong method: both are there.
     http.get('http://sim.test/api/admin/machines', () =>
       HttpResponse.json({ code: 'NOT_FOUND' }, { status: 404 }),
@@ -23,4 +27,16 @@ it('tells what is not set, does not answer, or lacks a route', async () => {
     { name: 'social', state: 'unreachable', missing: [] },
     { name: 'law', state: 'unset', missing: [] },
   ]);
+});
+
+it('reads the published contract of a service that answers any route', async () => {
+  mswServer.use(
+    http.get('http://node.test/openapi.yaml', () =>
+      HttpResponse.text('paths:\n  /api/health:\n  /openapi.yaml:\n'),
+    ),
+    http.get('http://node.test/*', () => HttpResponse.json({}, { status: 401 })),
+  );
+  const { services } = await diagnose({ market: 'http://node.test' }, undefined, 1000);
+  expect(services[0]?.missing).toContain('/api/internal/demands');
+  expect(services[0]?.missing).not.toContain('/api/health');
 });

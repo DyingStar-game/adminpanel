@@ -13,7 +13,8 @@
     "./inventory": "./src/inventory/index.ts",
     "./law": "./src/law/index.ts",
     "./market": "./src/market/index.ts",
-    "./routes": "./src/routes.json"
+    "./routes": "./src/routes.json",
+    "./routesOf": "./src/routesOf.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
