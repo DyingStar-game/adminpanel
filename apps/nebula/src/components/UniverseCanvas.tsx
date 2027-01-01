@@ -286,7 +286,6 @@ export function UniverseCanvas({
     zones,
     team,
     ghost,
-    ,
     floor,
     depths,
   ]);
