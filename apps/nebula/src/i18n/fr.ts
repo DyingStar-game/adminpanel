@@ -655,6 +655,13 @@ export const fr: typeof en = {
     ok: 'Tout va bien',
     none: 'Non simulé',
   },
+  roles: {
+    title: 'Habitants, de près',
+    villager: 'villageois',
+    merchant: 'marchand',
+    guard: 'garde',
+    service: 'service',
+  },
   life: {
     label: 'Vie simulée',
     delivery: 'livraison',
@@ -1103,6 +1110,12 @@ export const fr: typeof en = {
     sanction: 'Sanctionner',
   },
   route: {
+    goods: 'Ce qui circule',
+    nothing: 'Aucune livraison en ce moment.',
+    more_one: 'et {{count}} autre',
+    more_other: 'et {{count}} autres',
+    drawn:
+      'Les points qui l’animent sont un dessin : le commerce est estimé d’après la population.',
     title: '{{from}} – {{to}}',
     byRoad: '{{distance}} par la route.',
     sentence: 'La simulation compte {{distance}}.',

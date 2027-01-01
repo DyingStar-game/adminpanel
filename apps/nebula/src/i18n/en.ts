@@ -645,6 +645,13 @@ export const en = {
     ok: 'Doing well',
     none: 'Not simulated',
   },
+  roles: {
+    title: 'Inhabitants, up close',
+    villager: 'villager',
+    merchant: 'merchant',
+    guard: 'guard',
+    service: 'service',
+  },
   life: {
     label: 'Simulated life',
     delivery: 'delivery',
@@ -1081,6 +1088,11 @@ export const en = {
     sanction: 'Sanction',
   },
   route: {
+    goods: 'What goes along it',
+    nothing: 'No delivery at the moment.',
+    more_one: 'and {{count}} more',
+    more_other: 'and {{count}} more',
+    drawn: 'The dots that move along it are a drawing: trade is estimated from the population.',
     title: '{{from}} – {{to}}',
     byRoad: '{{distance}} by road.',
     sentence: 'The simulation counts {{distance}}.',
