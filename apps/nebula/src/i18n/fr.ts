@@ -847,6 +847,7 @@ export const fr: typeof en = {
     noAir: 'Pas d’air à cet endroit : aucune poussière ne peut y courir.',
     elsewhere: 'Seulement sur l’astre des villages.',
   },
+  mine: { levels: 'Niveaux de la mine', all: 'Tous', level: 'Niveau {{number}} · {{depth}} m' },
   machines: {
     title: 'Machines',
     broken: 'En panne',

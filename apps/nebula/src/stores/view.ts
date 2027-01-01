@@ -37,6 +37,8 @@ interface ViewState {
   layers: Partial<Record<SubjectId, LayerId | null>>;
   /** The political level painted; null follows the zoom. */
   level: PoliticalLevel | null;
+  /** The only level of the mines that shows; all of them when null. */
+  floor: number | null;
   /** Dots moving on the map (`lib/traffic.ts`). */
   life: boolean;
   /** Where one went back to in time, over the economy; null in the present. */
@@ -82,6 +84,7 @@ interface ViewState {
   /** Lays one over the subject at hand; null clears it. */
   setLayer: (layer: LayerId | null) => void;
   setLevel: (level: PoliticalLevel | null) => void;
+  setFloor: (floor: number | null) => void;
   setLife: (life: boolean) => void;
   goBack: (moment: Moment | null) => void;
   setEventFamily: (family: Family | null) => void;
@@ -110,6 +113,7 @@ export const useView = create<ViewState>()((set) => ({
   resource: undefined,
   layers: {},
   level: null,
+  floor: null,
   life: !reducedMotion(),
   moment: null,
   eventFamily: null,
@@ -147,6 +151,7 @@ export const useView = create<ViewState>()((set) => ({
     }),
   setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
   setLevel: (level) => set({ level }),
+  setFloor: (floor) => set({ floor }),
   setLife: (life) => set({ life }),
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),

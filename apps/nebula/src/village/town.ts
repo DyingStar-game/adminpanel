@@ -11,7 +11,7 @@ import {
   type Solid,
 } from './kit';
 import { seatOf, vehicleOf } from './vehicle';
-import { mineFloors } from '~/mine/floors';
+import { mineDepths, mineFloors, minePosts, type Post } from '~/mine/floors';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -40,6 +40,12 @@ export interface Town {
   streets: Float32Array;
   /** What may be picked in it one by one, and is no mark of the map. */
   rocks: { id: string; mineral: string | null; at: V }[];
+  /** Where miners stand down its mines, in its own frame. */
+  posts: Post[];
+  /** How deep each level of its mine lies; none without a mine. */
+  depths: number[];
+  /** The only level of the mine that shows; all of them when null. */
+  floor: number | null;
   /** Who the game has in a seat of one of its vehicles, and where that seat is. */
   seated: { id: string; x: number; z: number; turn: number }[];
 }
@@ -126,7 +132,12 @@ function rockOf(scene: string | null, { color, mineral }: NonNullable<Standing['
   return [stone, { shape: 'rock', tone: ore, matrix: vein }];
 }
 
-export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
+export function buildTown(
+  id: string,
+  at: V,
+  items: readonly Standing[],
+  floor: number | null = null,
+): Town {
   const lists = emptyLists();
   const inside = emptyLists();
   const add = (
@@ -157,6 +168,8 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
   const { east, south } = frameAt(at);
   const picked: Town['rocks'] = [];
   const seated: Town['seated'] = [];
+  const posts: Town['posts'] = [];
+  let depths: number[] = [];
   for (const item of items) {
     if (item.rock) {
       add(rockOf(item.scene, item.rock), item.x, item.z, item.turn, 1);
@@ -171,7 +184,13 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       const [px, pz] = around(item.x, item.z, item.turn)(x, z);
       seated.push({ id: who, x: px, z: pz, turn: item.turn });
     }
-    if (item.mine) add(mineFloors(item.mine), item.x, item.z, item.turn, 1);
+    if (item.mine) {
+      add(mineFloors(item.mine, floor), item.x, item.z, item.turn, 1);
+      const levels = mineDepths(item.mine);
+      if (levels.length > depths.length) depths = levels;
+      const place = around(item.x, item.z, item.turn);
+      posts.push(...minePosts(item.mine).map(([x, z, level]): Post => [...place(x, z), level]));
+    }
     const solids = solidsOf(item.scene, item.homes);
     // A truck parked in a village nobody came near does not stand for its buildings.
     if (solids.length > 0 && !vehicleOf(item.scene ?? '')) built++;
@@ -219,6 +238,9 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       : {}),
     rocks: picked,
     seated,
+    posts,
+    depths,
+    floor,
     solids: packed(lists),
     inside: packed(inside),
     streets: new Float32Array(streets),

@@ -31,6 +31,9 @@ const facing = (width: number, height: number, x: number, z: number) => [
   z * width,
 ];
 
+/** On the floors of a mine, which are drawn a little above the ground. */
+const UNDERGROUND = 0.4;
+
 /** Filled again for each image, never made anew. */
 let solids = new Float32Array();
 
@@ -39,7 +42,7 @@ let solids = new Float32Array();
  * (`crowd/plan.ts`). Nobody where the village's plan is not known.
  */
 export function peopleOf(
-  { id, at, village }: Town,
+  { id, at, village, posts, floor }: Town,
   population: number,
   clock: Clock,
   /** Seconds since 1970. */
@@ -53,7 +56,7 @@ export function peopleOf(
     now,
     alarm && { ...alarm, hour: clock.hourAt(at, alarm.since) },
   );
-  if (solids.length < crowd.known * SOLID_FLOATS)
+  if (solids.length < (crowd.known + posts.length) * SOLID_FLOATS)
     solids = new Float32Array(crowd.shown * SOLID_FLOATS);
   const { width, height } = SIZE;
   const [cos, sin] = [Math.cos(village.turn), Math.sin(village.turn)];
@@ -84,6 +87,15 @@ export function peopleOf(
     solids[k + 15] = 1;
     k += SOLID_FLOATS;
   }
+  // Down the mine, whoever is at work there now: one at each post, while there are both.
+  const down = posts.length ? crowd.miners(clock.hourAt(at, now)).slice(0, posts.length) : [];
+  down.forEach((citizen, i) => {
+    const [x = 0, z = 0, level = 0] = posts[i] ?? [];
+    if (floor !== null && level !== floor) return;
+    const coat = COATS[crowd.roleOf(citizen)];
+    solids.set([...facing(width, height, 0, 1), x, UNDERGROUND + height / 2, z, ...coat, 1], k);
+    k += SOLID_FLOATS;
+  });
   return solids.subarray(0, k);
 }
 

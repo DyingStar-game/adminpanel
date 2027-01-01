@@ -130,6 +130,8 @@ export type Role = (typeof ROLES)[number];
 const SELLING: ReadonlySet<string> = new Set(['retail_shop', 'bar', 'canteen']);
 
 export interface Day {
+  /** Works at the village's mine. */
+  miner: boolean;
   role: Role;
   room: Point;
   door: Point;
@@ -272,6 +274,7 @@ export class Days {
           : 'service';
     const out: Day = {
       role,
+      miner: !!work.scene?.startsWith(MINE_SCENES),
       room: room ? { x: room[0] ?? 0, z: room[1] ?? 0 } : homeAt,
       door,
       doorstep,
@@ -433,6 +436,15 @@ export class Days {
 }
 
 const pointOf = ({ at: [x = 0, z = 0] }: Place): Point => ({ x, z });
+
+/** What the scenes of a mine's buildings are named after: who works there goes down. */
+const MINE_SCENES = 'mine_';
+
+/** Whether a miner is down their mine at an hour of the village's day: at work, and out of sight. */
+export function below({ miner, lag, outdoors, leave, toWork, end }: Day, hour: number): boolean {
+  const h = mod(hour + lag, 24);
+  return miner && !outdoors && h >= leave + toWork && h < end;
+}
 
 /** Where a citizen is at an hour of the village's day (0 to 24), written into `out`. */
 export function seenAt(day: Day, hour: number, streets: Streets, out: Seen): void {

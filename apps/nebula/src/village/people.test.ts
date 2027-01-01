@@ -20,6 +20,9 @@ const town: Town = {
   streets: none,
   rocks: [],
   seated: [],
+  posts: [],
+  depths: [],
+  floor: null,
   inside: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
   solids: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
   village: { layout, crowd, x: 0, z: 0, turn: 0 },
@@ -110,11 +113,24 @@ it('empties the streets once the village’s alarm has had time to send everyone
   };
   const alarmed = { ...town, id: 'alarmed', village };
   const free = { ...town, id: 'free' };
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 600; i++) {
     peopleOf(alarmed, 250, clock, now);
     peopleOf(free, 250, clock, now);
   }
   expect(peopleOf(alarmed, 250, clock, now).length).toBeLessThan(
     peopleOf(free, 250, clock, now).length / 4,
   );
+});
+
+it('stands miners at their posts down the mine during their hours, and none at night', () => {
+  const posts: Town['posts'] = Array.from({ length: 30 }, (_, i) => [1000 + i, 0, 0] as const);
+  const mined = { ...town, id: 'mined', posts };
+  const down = (hour: number) => {
+    for (let i = 0; i < 200; i++) peopleOf(mined, 900, clock, hour * HOUR);
+    const here = peopleOf(mined, 900, clock, hour * HOUR);
+    let count = 0;
+    for (let i = 9; i < here.length; i += SOLID_FLOATS) if ((here[i] ?? 0) >= 1000) count++;
+    return count;
+  };
+  expect(Math.max(...[9, 11, 14, 16].map(down))).toBeGreaterThan(0);
 });

@@ -1,6 +1,7 @@
 import { upright, type Solid } from '~/village/kit';
 import SETTINGS from './settings.json';
-import { dug, minePlan, pointAt, type P3 } from './plan';
+import { chance } from '~/crowd/plan';
+import { directionAt, dug, minePlan, pointAt, type P3 } from './plan';
 
 /** What the game saves of a mine, and its plan follows from. */
 export interface MineState {
@@ -26,7 +27,10 @@ const slab = (tone: string, x: number, y: number, z: number, w: number, d: numbe
  * A mine seen from above, laid on the ground: its shaft, the station of each level and the floor of
  * every gallery as far as it is dug, each where it lies under the ground.
  */
-export function mineFloors({ seed, style, faces, limits }: MineState): Solid[] {
+export function mineFloors(
+  { seed, style, faces, limits }: MineState,
+  only: number | null = null,
+): Solid[] {
   if (!seed) return [];
   const plan = minePlan(seed, style);
   const reach = dug(plan, faces, limits);
@@ -42,14 +46,16 @@ export function mineFloors({ seed, style, faces, limits }: MineState): Solid[] {
       matrix: upright([0, LIFT.top + LIFT.step, 0], [radius, LIFT.thick, radius]),
     },
   ];
+  const chosen = (level: number) => only === null || level === only;
   plan.levels.forEach(({ station }, level) => {
+    if (!chosen(level)) return;
     const { tone, y } = look(level);
     const { station_width_m: w, station_length_m: d } = SETTINGS;
     out.push(slab(tone, station[0], y, station[2], w, d));
   });
   for (const gallery of plan.galleries) {
     const far = reach.get(gallery.id);
-    if (far === undefined) continue;
+    if (far === undefined || !chosen(gallery.level)) continue;
     const { tone, y } = look(gallery.level);
     const route: P3[] = gallery.points.filter((_, i) => (gallery.lengths[i] ?? 0) < far);
     route.push(pointAt(gallery, far));
@@ -65,3 +71,41 @@ export function mineFloors({ seed, style, faces, limits }: MineState): Solid[] {
   }
   return out;
 }
+
+/** As the game spaces its miners along a gallery, and away from the face being dug (`mine_crowd.gd`). */
+const POSTS = { from: 7, every: 8, faceClear: 14, wall: 1, draw: 60, side: 61 };
+
+/** x, z and the level it is on. */
+export type Post = readonly [number, number, number];
+
+/** Where the game puts the miners of a mine: by twos in each station, then along the galleries. */
+export function minePosts({ seed, style, faces, limits }: MineState): Post[] {
+  if (!seed) return [];
+  const plan = minePlan(seed, style);
+  const reach = dug(plan, faces, limits);
+  const aside = SETTINGS.station_width_m * 0.5 - 3.5;
+  const out: Post[] = plan.levels.flatMap(({ station: [x, , z] }, level) =>
+    [-1, 1].flatMap((side): Post[] => [
+      [x + side * aside, z - 2, level],
+      [x + side * aside, z - 3.3, level],
+    ]),
+  );
+  const wall = SETTINGS.gallery_width_m * 0.5 - POSTS.wall;
+  for (const gallery of plan.galleries) {
+    const far = (reach.get(gallery.id) ?? 0) - POSTS.faceClear;
+    for (let along = POSTS.from, n = 0; along < far; n++) {
+      const who = gallery.id * 1000 + n;
+      const draw = chance(seed, who, POSTS.draw);
+      const [dx, , dz] = directionAt(gallery, along);
+      const side = (chance(seed, who, POSTS.side) < 0.5 ? 1 : -1) / (Math.hypot(dx, dz) || 1);
+      const [x, , z] = pointAt(gallery, along);
+      out.push([x - dz * side * wall, z + dx * side * wall, gallery.level]);
+      along += POSTS.every * (0.8 + 0.4 * draw);
+    }
+  }
+  return out;
+}
+
+/** How deep each level of a mine lies, metres. */
+export const mineDepths = ({ seed, style }: MineState): number[] =>
+  seed ? minePlan(seed, style).levels.map(({ y }) => Math.round(-y)) : [];

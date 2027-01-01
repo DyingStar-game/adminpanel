@@ -1,5 +1,5 @@
 import type { Standing } from '@dyingstar-admin/schemas';
-import { Days, seedOf, seenAt, type Day, type Seen } from './plan';
+import { below, Days, seedOf, seenAt, type Day, type Seen } from './plan';
 import { comeOut, OVER_S, takeShelter, type Alarm } from './alert';
 import { doorsOf, streetsOf, type Streets } from './streets';
 
@@ -35,6 +35,12 @@ export class Crowd {
     private readonly held: ReadonlySet<number>,
     private readonly doors: readonly number[] = [],
   ) {}
+
+  /** Those down the mine at this hour of the village, by number. */
+  miners(hour: number): number[] {
+    const h = hour + this.rules.shift;
+    return this.days.flatMap((day, citizen) => (day && below(day, h) ? [citizen] : []));
+  }
 
   roleOf(citizen: number) {
     return this.days[citizen]?.role ?? 'villager';

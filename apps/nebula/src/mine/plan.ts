@@ -143,6 +143,14 @@ export function pointAt(gallery: Gallery, distance: number): P3 {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
+export function directionAt(gallery: Gallery, distance: number): P3 {
+  const i = segment(gallery, distance);
+  const [a, b] = [gallery.points[i - 1] as P3, gallery.points[i] as P3];
+  const d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const length = Math.hypot(...d) || 1;
+  return [d[0] / length, d[1] / length, d[2] / length];
+}
+
 function headingAt(gallery: Gallery, distance: number) {
   const i = segment(gallery, distance);
   const [a, b] = [gallery.points[i - 1] as P3, gallery.points[i] as P3];

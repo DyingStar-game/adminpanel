@@ -23,11 +23,17 @@ const ready = (results: { data: Town | undefined }[]) =>
   results.flatMap(({ data }) => (data ? [data] : []));
 
 /** The places one stands over, as the game has them now; nothing until they are read. */
-export function useTowns(bodyId: string | undefined, nearby: readonly Nearby[]): Town[] {
+export function useTowns(
+  bodyId: string | undefined,
+  nearby: readonly Nearby[],
+  floor: number | null = null,
+): Town[] {
   const enabled = useAccess()({ service: 'persistence', permission: 'persistence.read' });
   return useQueries({
     queries: nearby.map(({ id, at, field = false, alone = false }) => ({
-      queryKey: ['nebula', 'town', bodyId, id],
+      queryKey: ['nebula', 'town', bodyId, id, floor],
+      // The town stays on screen while another level of its mine is read.
+      placeholderData: (before: Town | undefined) => before,
       queryFn: async () => {
         const { lat, lon } = latLonOf(at);
         const place = `lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radius=${REACH_METRES[alone ? 'alone' : field ? 'field' : 'village']}`;
@@ -36,6 +42,7 @@ export function useTowns(bodyId: string | undefined, nearby: readonly Nearby[]):
           id,
           at,
           items.filter(alone ? (item) => item.object_uuid === id : ofPlace(field)),
+          floor,
         );
       },
       enabled: enabled && !!bodyId,

@@ -829,6 +829,7 @@ export const en = {
     noAir: 'No air there: no dust can run.',
     elsewhere: 'Only on the body of the villages.',
   },
+  mine: { levels: 'Mine levels', all: 'All', level: 'Level {{number}} · {{depth}} m' },
   machines: {
     title: 'Machines',
     broken: 'Broken down',
