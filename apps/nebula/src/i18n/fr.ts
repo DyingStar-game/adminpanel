@@ -921,6 +921,9 @@ export const fr: typeof en = {
       callOff: 'L’annuler',
       callOffEffect: 'Il n’aura pas lieu. Le village reprend sa journée habituelle.',
       callOffConfirm: 'Oui, annuler',
+      stop: 'L’arrêter',
+      stopEffect: 'Il s’arrête maintenant. Le village reprend sa journée habituelle.',
+      stopConfirm: 'Oui, l’arrêter',
       underWay: 'En cours : il ira à son terme, on ne peut pas encore l’arrêter.',
       keep: 'Le garder',
     },
@@ -952,7 +955,8 @@ export const fr: typeof en = {
       late: 'Plus tard que prévu : pas de place avant.',
       noRoom: 'pas de place',
       stop: 'Arrêter « {{name}} »',
-      stopEffect: 'Ce qui n’a pas commencé n’aura pas lieu. Ce qui a commencé continue.',
+      stopEffect:
+        'Ce qui n’a pas commencé n’aura pas lieu. Ce qui a commencé continue, sauf ce qui peut s’arrêter.',
       stopConfirm: 'Oui, arrêter',
     },
     families: {

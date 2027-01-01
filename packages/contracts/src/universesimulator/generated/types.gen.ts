@@ -380,6 +380,10 @@ export type EventPlan = {
    */
   villageHour: number | null;
   effect: EventText;
+  /**
+   * Whether one under way may be called off
+   */
+  stoppable: boolean;
 };
 
 export type NewEvent = {

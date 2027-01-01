@@ -288,6 +288,7 @@ export const zEventPlan = z.object({
   farthest: z.int(),
   villageHour: z.number().nullable(),
   effect: zEventText,
+  stoppable: z.boolean(),
 });
 
 export const zEventKind = z.object({
