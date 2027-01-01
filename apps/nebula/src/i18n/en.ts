@@ -466,6 +466,8 @@ export const en = {
     everywhere: 'Everywhere else',
   },
   placing: {
+    savedOnly:
+      'Only the saved position changes: a connected player does not move, and the game may write over it.',
     choose: 'What to build? Then click the ground.',
     never: 'nowhere yet',
     click: 'Click the ground where it should stand.',
@@ -800,6 +802,12 @@ export const en = {
     above: 'Above it',
     holds: 'It holds',
   },
+  diagnostics: {
+    title: 'Diagnostics',
+    noTerrain: 'The game has published no ground for {{body}}: it stays a plain disc.',
+    noRoads: 'The roads of the game are not known: routes are drawn dotted.',
+    nothing: 'Nothing failed to load.',
+  },
   engine: {
     title: 'Simulation',
     running: 'Running',
@@ -888,6 +896,7 @@ export const en = {
       callOff: 'Call it off',
       callOffEffect: 'It will not happen. The village goes back to its usual day.',
       callOffConfirm: 'Yes, call it off',
+      underWay: 'Under way: it will run to its end, it cannot be stopped yet.',
       keep: 'Keep it',
     },
     scenarios: {

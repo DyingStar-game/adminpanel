@@ -44,6 +44,9 @@ export function PlaceObject({ world, body }: { world: World; body: Body }) {
       <p role="status" className="text-sm text-fg-2">
         {said}
       </p>
+      {placing.of?.kind === 'player' && (
+        <p className="text-sm text-amber-400">{n('placing.savedOnly')}</p>
+      )}
       {ground && (
         <>
           <label className="flex flex-col gap-1 text-xs text-fg-2">

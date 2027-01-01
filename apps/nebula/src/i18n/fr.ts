@@ -476,6 +476,8 @@ export const fr: typeof en = {
     everywhere: 'Partout ailleurs',
   },
   placing: {
+    savedOnly:
+      'Seule la position enregistrée change : un joueur connecté ne bouge pas, et le jeu peut la réécrire.',
     choose: 'Que construire ? Cliquez ensuite au sol.',
     never: 'nulle part encore',
     click: 'Cliquez au sol, là où il faut le poser.',
@@ -817,6 +819,12 @@ export const fr: typeof en = {
     above: 'Au-dessus',
     holds: 'Il tient',
   },
+  diagnostics: {
+    title: 'Diagnostic',
+    noTerrain: 'Le jeu n’a publié aucun relief pour {{body}} : l’astre reste un disque uni.',
+    noRoads: 'Les routes du jeu ne sont pas connues : les liaisons sont en pointillés.',
+    nothing: 'Aucun chargement en échec.',
+  },
   engine: {
     title: 'Simulation',
     running: 'En marche',
@@ -906,6 +914,7 @@ export const fr: typeof en = {
       callOff: 'L’annuler',
       callOffEffect: 'Il n’aura pas lieu. Le village reprend sa journée habituelle.',
       callOffConfirm: 'Oui, annuler',
+      underWay: 'En cours : il ira à son terme, on ne peut pas encore l’arrêter.',
       keep: 'Le garder',
     },
     scenarios: {

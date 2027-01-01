@@ -33,6 +33,9 @@ export function VillageEvents({ mark, eventful }: { mark: Mark; eventful: Eventf
         {shown.map((event) => (
           <li key={event.id} className="flex flex-col items-start gap-1.5">
             <EventRow event={event} now={now} />
+            {plans && event.planned && event.from <= now && (
+              <p className="text-xs text-fg-2">{n('events.plan.underWay')}</p>
+            )}
             {ahead.includes(event) && !event.run && (
               <ConfirmButton
                 label={n('events.plan.callOff')}
