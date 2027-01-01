@@ -4,6 +4,7 @@ import {
   zChangeScenarioPath,
   zDeleteScenarioPath,
   zGetEventsQuery,
+  zNewDustWall,
   zNewEvent,
   zFundIssuerPath,
   zGetIssuerPursePath,
@@ -34,6 +35,10 @@ export function eventsRoutes(simulation: UniversesimulatorClient) {
       .post('/', plan, validate('json', zNewEvent), async (c) =>
         c.json(await simulation.planEvent(token(c), c.req.valid('json')), 201),
       )
+      .post('/dust-walls', plan, validate('json', zNewDustWall), async (c) => {
+        await simulation.callDustWall(token(c), c.req.valid('json'));
+        return c.body(null, 201);
+      })
       .post('/runs', plan, validate('json', zNewRun), async (c) =>
         c.json(await simulation.playEvents(token(c), c.req.valid('json')), 201),
       )

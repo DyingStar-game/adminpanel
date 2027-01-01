@@ -6,6 +6,7 @@ import { AuthorizationsPanel } from './AuthorizationsPanel';
 import { AnnouncePanel } from './AnnouncePanel';
 import { BuildPanel } from './BuildPanel';
 import { DoingsPanel } from './DoingsPanel';
+import { DustWallPanel } from './DustWallPanel';
 import { CorporationsPanel } from './CorporationsPanel';
 import { DeskPanel } from './desk/DeskPanel';
 import { JournalPanel } from './JournalPanel';
@@ -40,6 +41,7 @@ export function Overlay({ world, bodies }: { world: World; bodies: readonly Body
   if (desk === 'unpaid') return <UnpaidPanel world={world} />;
   if (desk === 'doings') return <DoingsPanel world={world} />;
   if (desk === 'build') return <BuildPanel />;
+  if (desk === 'dustWall') return <DustWallPanel world={world} body={body} />;
   if (desk === 'laws') return <LawsPanel />;
   if (desk === 'offences') return <OffencesPanel />;
   if (desk === 'authorizations') return <AuthorizationsPanel />;

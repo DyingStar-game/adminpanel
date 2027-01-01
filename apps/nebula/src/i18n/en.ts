@@ -177,6 +177,7 @@ export const en = {
       scenarioCreate: 'wrote a scenario',
       scenarioEdit: 'changed a scenario',
       scenarioDelete: 'deleted a scenario',
+      wallCall: 'called a wall of dust',
       wallRemove: 'made a wall of dust vanish',
       npcSwitch: 'changed the switch of the NPCs',
       npcEdit: 'changed an NPC',
@@ -570,6 +571,7 @@ export const en = {
     body: 'Body',
   },
   tools: {
+    dustWall: 'Wall of dust',
     unpaid: 'Unpaid taxes',
     announce: 'Announce to players',
     doings: 'What players do',
@@ -814,6 +816,17 @@ export const en = {
     noTerrain: 'The game has published no ground for {{body}}: it stays a plain disc.',
     noRoads: 'The roads of the game are not known: routes are drawn dotted.',
     nothing: 'Nothing failed to load.',
+  },
+  dustWall: {
+    title: 'Wall of dust',
+    click: 'Click the map where it is to pass.',
+    near: '{{distance}} from {{village}}.',
+    effect: 'A wall 20 km wide runs over it in 3 minutes. Every player there sees it.',
+    call: 'Call it here',
+    confirm: 'Yes, call it',
+    done: 'It arrives in 3 minutes.',
+    noAir: 'No air there: no dust can run.',
+    elsewhere: 'Only on the body of the villages.',
   },
   engine: {
     title: 'Simulation',

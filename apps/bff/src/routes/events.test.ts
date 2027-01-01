@@ -198,3 +198,18 @@ describe('events of the villages (ADR 0035)', () => {
     expect(await as('player')).toEqual([403, 403, 403, 403, 403, 403, 403]);
   });
 });
+
+it('calls a wall of dust anywhere, for who may plan', async () => {
+  const { request } = buildApp();
+  let sent: unknown;
+  mswServer.use(
+    http.post('*/api/admin/dust-walls', async ({ request }) => {
+      sent = await request.json();
+      return new HttpResponse(null, { status: 201 });
+    }),
+  );
+  const position = { x: 1, y: 2, z: 3 };
+  expect((await request('/api/events/dust-walls', post({ position }))).status).toBe(201);
+  expect(sent).toEqual({ position });
+  expect((await request('/api/events/dust-walls', post({}))).status).toBe(400);
+});

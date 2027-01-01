@@ -386,6 +386,17 @@ export type EventPlan = {
   stoppable: boolean;
 };
 
+export type NewDustWall = {
+  /**
+   * Where it is to pass, in the frame of the body
+   */
+  position: {
+    x: number;
+    y: number;
+    z: number;
+  };
+};
+
 export type NewEvent = {
   villageId: Uuid;
   kind: string;
@@ -2208,6 +2219,31 @@ export type PlanEventResponses = {
 };
 
 export type PlanEventResponse = PlanEventResponses[keyof PlanEventResponses];
+
+export type CallDustWallData = {
+  body: NewDustWall;
+  path?: never;
+  query?: never;
+  url: '/api/admin/dust-walls';
+};
+
+export type CallDustWallErrors = {
+  /**
+   * Not of the narration teams
+   */
+  403: unknown;
+  /**
+   * No air carries dust there
+   */
+  409: unknown;
+};
+
+export type CallDustWallResponses = {
+  /**
+   * Called; it runs over the place a few minutes later
+   */
+  201: unknown;
+};
 
 export type CancelEventData = {
   body?: never;

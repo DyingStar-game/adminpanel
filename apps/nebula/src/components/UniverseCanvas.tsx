@@ -101,7 +101,7 @@ export function UniverseCanvas({
   const { n, locale } = useNebulaText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { subject: subjectId, selection, life, target, sending } = useView();
-  const pointing = useView((s) => !!(s.drawing ?? s.placing ?? s.noting));
+  const pointing = useView((s) => !!(s.drawing ?? s.placing ?? s.noting ?? s.aiming));
   const { select, enterBody, leaveBody, arrived, pointAt } = useView.getState();
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [metresPerPixel, setMetresPerPixel] = useState(1000);

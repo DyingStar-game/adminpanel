@@ -185,6 +185,7 @@ export const fr: typeof en = {
       scenarioCreate: 'a écrit un scénario',
       scenarioEdit: 'a modifié un scénario',
       scenarioDelete: 'a supprimé un scénario',
+      wallCall: 'a lancé un mur de poussière',
       wallRemove: 'a fait disparaître un mur de poussière',
       npcSwitch: 'a changé l’interrupteur des PNJ',
       npcEdit: 'a modifié un PNJ',
@@ -580,6 +581,7 @@ export const fr: typeof en = {
     body: 'Astre',
   },
   tools: {
+    dustWall: 'Mur de poussière',
     unpaid: 'Impôts impayés',
     announce: 'Annonce aux joueurs',
     doings: 'Ce que font les joueurs',
@@ -831,6 +833,18 @@ export const fr: typeof en = {
     noTerrain: 'Le jeu n’a publié aucun relief pour {{body}} : l’astre reste un disque uni.',
     noRoads: 'Les routes du jeu ne sont pas connues : les liaisons sont en pointillés.',
     nothing: 'Aucun chargement en échec.',
+  },
+  dustWall: {
+    title: 'Mur de poussière',
+    click: 'Cliquez sur la carte à l’endroit où il doit passer.',
+    near: 'À {{distance}} de {{village}}.',
+    effect:
+      'Un mur de 20 km de large y passe dans 3 minutes. Tous les joueurs sur place le voient.',
+    call: 'Lancer ici',
+    confirm: 'Oui, le lancer',
+    done: 'Il arrive dans 3 minutes.',
+    noAir: 'Pas d’air à cet endroit : aucune poussière ne peut y courir.',
+    elsewhere: 'Seulement sur l’astre des villages.',
   },
   engine: {
     title: 'Simulation',

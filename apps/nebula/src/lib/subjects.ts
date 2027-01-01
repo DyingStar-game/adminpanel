@@ -109,6 +109,7 @@ export type OverlayId =
   | 'build'
   | 'doings'
   | 'announce'
+  | 'dustWall'
   | 'unpaid';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
@@ -448,7 +449,15 @@ export const SUBJECTS: readonly Subject[] = [
     ],
     layer: 'weather',
     // Its herds are in its list; the explorer has no type for them yet.
-    tools: [],
+    tools: [
+      {
+        ...simulation,
+        permission: 'events.plan',
+        label: 'tools.dustWall',
+        icon: WindIcon,
+        desk: 'dustWall',
+      },
+    ],
   },
   {
     id: 'objects',

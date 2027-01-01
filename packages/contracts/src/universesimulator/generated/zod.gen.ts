@@ -299,6 +299,14 @@ export const zEventKind = z.object({
   plan: zEventPlan.nullable(),
 });
 
+export const zNewDustWall = z.object({
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+    z: z.number(),
+  }),
+});
+
 export const zNewEvent = z.object({
   villageId: zUuid,
   kind: z.string(),
@@ -1588,6 +1596,8 @@ export const zPlanEventBody = zNewEvent;
  * Planned
  */
 export const zPlanEventResponse = zVillageEvent;
+
+export const zCallDustWallBody = zNewDustWall;
 
 export const zCancelEventPath = z.object({
   id: z

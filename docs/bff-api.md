@@ -189,9 +189,10 @@ default.
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
 | GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned, run }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
 | POST | `/api/events` | `events.plan` | Plans one: `{ villageId, kind, from? }`; the simulator refuses a kind above the person's role (403), or a moment too close to another (409) |
-| DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event that has not begun (its `planned`) |
+| DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event (its `planned`) that has not begun, or stops one under way whose kind is `stoppable` |
+| POST | `/api/events/dust-walls` | `events.plan` | Calls a wall of dust anywhere on the planet of the villages: `{ position: { x, y, z } }` in the body's frame; 409 where there is no air |
 | POST | `/api/events/runs` | `events.plan` | Plays a scenario in a village: `{ villageId, name, events: [{ kind, from? }] }`, all planned or none; refused as one event is |
-| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it (the `run` of its events) |
+| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it, and what is under way and `stoppable` (the `run` of its events) |
 | GET | `/api/events/scenarios` | `events.view` | `{ scenarios: [{ id, name, steps: [{ kind, after }] }] }`: `after` in seconds after the step before |
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |

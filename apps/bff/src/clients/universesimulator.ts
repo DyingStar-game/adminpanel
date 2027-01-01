@@ -59,6 +59,7 @@ import {
   zUpsertTravelRouteResponse,
   zUpsertVillagePolicyResponse,
   zUpsertWarehouseCapacityResponse,
+  type NewDustWall,
   type NewEvent,
   type NewRun,
   type NewScenario,
@@ -117,6 +118,8 @@ export function createUniversesimulatorClient({
     events: (token: Token, query: Query) => get(token, admin('/events'), zGetEventsResponse, query),
     planEvent: (token: Token, body: NewEvent) =>
       call('POST', token, admin('/events'), zPlanEventResponse, { body }),
+    callDustWall: (token: Token, body: NewDustWall) =>
+      call('POST', token, admin('/dust-walls'), z.unknown(), { body }),
     cancelEvent: (token: Token, eventId: string) =>
       call('DELETE', token, admin(`/events/${id(eventId)}`), zCancelEventResponse),
     playEvents: (token: Token, body: NewRun) =>

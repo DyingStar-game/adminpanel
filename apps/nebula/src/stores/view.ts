@@ -57,6 +57,9 @@ interface ViewState {
   placing: Placing | null;
   /** A note being left: the next click on the ground is its place. */
   noting: { at: V | null } | null;
+  /** Where something is about to be had happen, once the ground is clicked. */
+  aiming: { at: V | null } | null;
+  aim: (aiming: { at: V | null } | null) => void;
   note: (noting: { at: V | null } | null) => void;
   /** Looks where a colleague does, whatever one had open. */
   accompany: (look: {
@@ -96,7 +99,7 @@ interface ViewState {
 }
 
 /** Nothing waits for a click on the ground. */
-const IDLE = { drawing: null, placing: null, noting: null };
+const IDLE = { drawing: null, placing: null, noting: null, aiming: null };
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -161,6 +164,7 @@ export const useView = create<ViewState>()((set) => ({
   draw: (drawing) => set({ drawing }),
   place: (placing) => set({ placing }),
   note: (noting) => set({ noting }),
+  aim: (aiming) => set({ aiming }),
   accompany: ({ subject, ...look }) =>
     set({
       ...look,
@@ -174,6 +178,7 @@ export const useView = create<ViewState>()((set) => ({
       ...(s.drawing ? { drawing: { ...s.drawing, at } } : {}),
       ...(s.placing ? { placing: { ...s.placing, at } } : {}),
       ...(s.noting ? { noting: { at } } : {}),
+      ...(s.aiming ? { aiming: { at } } : {}),
     })),
   flyTo: (selection, at, metresPerPixel) => set({ selection, target: { at, metresPerPixel } }),
   arrived: () => set({ target: null }),
