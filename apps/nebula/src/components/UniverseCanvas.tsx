@@ -6,6 +6,7 @@ import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
 import { MineLevels } from './MineLevels';
+import { onLevel } from '~/lib/levels';
 import { useMachineMarks } from '~/hooks/useMachineMarks';
 import { REACH_METRES, useTowns, type Nearby } from '~/hooks/useTowns';
 import type { Eventful } from '~/hooks/useEvents';
@@ -177,7 +178,10 @@ export function UniverseCanvas({
   const ground = useGround(body);
   const floor = useView((s) => s.floor);
   const towns = useTowns(body?.id, near, floor);
-  const depths = towns.reduce<number[]>((d, t) => (t.depths.length > d.length ? t.depths : d), []);
+  const depths = useMemo(
+    () => towns.reduce<number[]>((d, t) => (t.depths.length > d.length ? t.depths : d), []),
+    [towns],
+  );
   const machines = useMachineMarks(
     body?.id,
     useMemo(() => near.filter((p) => !p.field).map((p) => p.id), [near]),
@@ -224,13 +228,14 @@ export function UniverseCanvas({
           : [{ id: rock.id, kind: 'rock', objectType: 'miningrock', name: null, at: rock.at }],
       ),
     );
+    const present = onLevel(marks, floor, depths, body.radius);
     return {
       radius: body.radius,
       color: body.color,
       sun: sunDirection(body, byId),
       // Rocks and machines are no marks of the world: they are there for who stands over them.
-      marks: [...marks, ...rocks, ...machines.filter((m) => !at.has(m.id))],
-      someones: marks.flatMap((m) =>
+      marks: [...present, ...rocks, ...machines.filter((m) => !at.has(m.id))],
+      someones: present.flatMap((m) =>
         m.kind === 'npc' || m.kind === 'player'
           ? [{ id: m.id, at: m.at, color: markColor(m), up: m.up ?? 0 }]
           : [],
@@ -281,6 +286,9 @@ export function UniverseCanvas({
     zones,
     team,
     ghost,
+    ,
+    floor,
+    depths,
   ]);
 
   // What the drawing loop reads: kept in a ref, so a gesture never waits for React.

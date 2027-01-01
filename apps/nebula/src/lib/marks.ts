@@ -50,6 +50,8 @@ export interface Mark {
   machine?: { broken: boolean };
   /** Metres above the floor of that building. */
   up?: number;
+  /** Metres above the body's reference radius of whoever may go underground, wherever they are. */
+  height?: number;
   /** Metres above the body's reference radius, for what stands on the ground. */
   altitude?: number;
 }
@@ -135,6 +137,9 @@ export function buildMarks(
         : inOrbit.has(point)
           ? {}
           : { altitude: point.altitude }),
+      ...(kind === 'npc' || kind === 'player' || point.object_type === 'mine'
+        ? { height: point.altitude }
+        : {}),
       ...(village ? { health: villageHealth(village, resource) } : {}),
       ...(kind === 'npc'
         ? {

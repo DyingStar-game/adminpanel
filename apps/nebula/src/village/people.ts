@@ -135,7 +135,9 @@ export function named(
       }
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
       if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
-      return [...facing(width, height, 0, 1), x, up + height / 2, z, ...coat, 1];
+      // One down a mine or a cave is seen from above: on the floors laid over the ground.
+      const y = up < -2 ? UNDERGROUND : up;
+      return [...facing(width, height, 0, 1), x, y + height / 2, z, ...coat, 1];
     }),
   );
 }
