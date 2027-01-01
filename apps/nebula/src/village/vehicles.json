@@ -1,6 +1,10 @@
 {
   "scenes/_universe/vehicles/ground/trucks/truck.tscn": {
     "min": [-0.95, -0.41, -1.38],
-    "max": [0.95, 1.71, 2.07]
+    "max": [0.95, 1.71, 2.07],
+    "seats": {
+      "seat_driver": [-0.53, -0.75],
+      "seat_passenger": [0.51, -0.67]
+    }
   }
 }

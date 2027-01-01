@@ -57,6 +57,26 @@ function matrixOf({ matrix, translation = [0, 0, 0], rotation = [0, 0, 0, 1], sc
 const times = (a, b) =>
   a.map((row) => b[0].map((_, c) => row.reduce((sum, v, k) => sum + v * b[k][c], 0)));
 
+/** Where one sits in each seat, across and along the vehicle, under the names the game saves. */
+function seatsOf(scene) {
+  const at = (node) =>
+    new RegExp(`\\[node ${node}[^\n]*\\]\ntransform = Transform3D\\(([^)]*)\\)`, 'g');
+  const origin = (numbers) => numbers.split(',').slice(9).map(Number);
+  const seats = {};
+  for (const [, seat, numbers] of scene.matchAll(
+    at('name="(Seat\\w+)" type="Area3D" parent="\\."'),
+  )) {
+    const point = find(
+      scene,
+      new RegExp(at(`name="SitPoint" type="Marker3D" parent="${seat}"`).source),
+      `where one sits in ${seat}`,
+    );
+    const [x, , z] = origin(numbers).map((v, i) => Math.round((v + origin(point)[i]) * 100) / 100);
+    seats[seat.replace(/(?<=.)[A-Z]/g, (c) => `_${c}`).toLowerCase()] = [x, z];
+  }
+  return seats;
+}
+
 const vehicles = {};
 for (const name of readdirSync(join(game, FOLDER)).filter((f) => f.endsWith('.tscn'))) {
   const scene = read(`${FOLDER}/${name}`);
@@ -74,7 +94,7 @@ for (const name of readdirSync(join(game, FOLDER)).filter((f) => f.endsWith('.ts
   const origin = model[2].split(',').slice(9).map(Number);
   const { min, max } = boxOf(path);
   const placed = (box) => box.map((v, i) => Math.round((v + origin[i]) * 100) / 100);
-  vehicles[`${FOLDER}/${name}`] = { min: placed(min), max: placed(max) };
+  vehicles[`${FOLDER}/${name}`] = { min: placed(min), max: placed(max), seats: seatsOf(scene) };
 }
 if (Object.keys(vehicles).length === 0)
   throw new Error('The game no longer says: which scenes are vehicles. Its step needs a look.');

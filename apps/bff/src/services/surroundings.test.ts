@@ -67,6 +67,13 @@ describe('surroundings', () => {
     expect(rocksOf({})).toBeUndefined();
   });
 
+  it('says who sits in a vehicle, and nothing of free seats', () => {
+    const seatsOf = (seats: object) =>
+      surroundings([item('t', 0, 0, { seats })], here).items[0]?.seats;
+    expect(seatsOf({ seat_driver: 'me', seat_passenger: '' })).toEqual({ seat_driver: 'me' });
+    expect(seatsOf({ seat_driver: '' })).toBeUndefined();
+  });
+
   it('gives a village’s crowd as the game shares it, and none before it is peopled', () => {
     const crowdOf = (data: object) => surroundings([item('v', 0, 0, data)], here).items[0]?.crowd;
     const wire = {

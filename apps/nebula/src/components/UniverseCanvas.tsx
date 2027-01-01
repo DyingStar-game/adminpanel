@@ -229,7 +229,7 @@ export function UniverseCanvas({
       marks: [...marks, ...rocks, ...machines.filter((m) => !at.has(m.id))],
       someones: marks.flatMap((m) =>
         m.kind === 'npc' || m.kind === 'player'
-          ? [{ at: m.at, color: markColor(m), up: m.up ?? 0 }]
+          ? [{ id: m.id, at: m.at, color: markColor(m), up: m.up ?? 0 }]
           : [],
       ),
       fields: marks.filter((m) => m.objectType === 'miningzone'),

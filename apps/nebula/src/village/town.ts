@@ -10,7 +10,7 @@ import {
   type Shape,
   type Solid,
 } from './kit';
-import { vehicleOf } from './vehicle';
+import { seatOf, vehicleOf } from './vehicle';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -32,6 +32,8 @@ export interface Town {
   streets: Float32Array;
   /** What may be picked in it one by one, and is no mark of the map. */
   rocks: { id: string; mineral: string | null; at: V }[];
+  /** Who the game has in a seat of one of its vehicles, and where that seat is. */
+  seated: { id: string; x: number; z: number; turn: number }[];
 }
 
 /** What the game has not placed yet (no player ever came near) is drawn paler, from its plan. */
@@ -146,6 +148,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
   let built = 0;
   const { east, south } = frameAt(at);
   const picked: Town['rocks'] = [];
+  const seated: Town['seated'] = [];
   for (const item of items) {
     if (item.rock) {
       add(rockOf(item.scene, item.rock), item.x, item.z, item.turn, 1);
@@ -153,6 +156,12 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       const to = at.map((v, i) => v + (east[i] ?? 0) * e + (south[i] ?? 0) * s) as V;
       picked.push({ id: item.object_uuid, mineral: item.rock.mineral, at: normalize(to) ?? at });
       continue;
+    }
+    for (const [seat, who] of Object.entries(item.seats ?? {})) {
+      const [x, z] = seatOf(item.scene ?? '', seat) ?? [];
+      if (x === undefined || z === undefined) continue;
+      const [px, pz] = around(item.x, item.z, item.turn)(x, z);
+      seated.push({ id: who, x: px, z: pz, turn: item.turn });
     }
     const solids = solidsOf(item.scene, item.homes);
     // A truck parked in a village nobody came near does not stand for its buildings.
@@ -199,6 +208,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
         }
       : {}),
     rocks: picked,
+    seated,
     solids: packed(lists),
     inside: packed(inside),
     streets: new Float32Array(streets),

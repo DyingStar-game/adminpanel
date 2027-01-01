@@ -1,7 +1,12 @@
 import { upright, type Solid } from './kit';
 import VEHICLES from './vehicles.json';
 
-const SIZES: Record<string, { min: number[]; max: number[] }> = VEHICLES;
+interface Size {
+  min: number[];
+  max: number[];
+  seats: Record<string, number[]>;
+}
+const SIZES: Record<string, Size> = VEHICLES;
 const PAINT = '#d9a521';
 const DARK = '#2b2d30';
 const STEEL = '#6c6f73';
@@ -9,6 +14,12 @@ const WHEEL = { width: 0.3, across: 0.6 };
 /** The cab, from the front. Open above its doors: who sits in it is seen. */
 const CAB = { length: 1.5, doors: 0.55, post: 0.08 };
 const BED = { walls: 0.4, thick: 0.08 };
+/** Metres above the ground of what one sits on. */
+export const SEAT_UP = WHEEL.across + 0.2;
+
+/** Where the occupant of a seat sits, across and along the vehicle; none for an unknown seat. */
+export const seatOf = (scene: string, seat: string): readonly number[] | undefined =>
+  SIZES[scene]?.seats[seat];
 
 const box = (
   tone: string,
@@ -25,7 +36,7 @@ export function vehicleOf(scene: string): readonly Solid[] | null {
   const [width, height, length] = [right - left, high - low, back - front];
   const [x, z] = [(left + right) / 2, (front + back) / 2];
   const deck = WHEEL.across;
-  const deckTop = deck + 0.2;
+  const deckTop = SEAT_UP;
   const inner = width - WHEEL.width * 2;
   const cabEnd = front + CAB.length;
   const sides = [left + BED.thick / 2, right - BED.thick / 2] as const;

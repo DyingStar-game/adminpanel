@@ -19,6 +19,7 @@ const town: Town = {
   at: [1, 0, 0],
   streets: none,
   rocks: [],
+  seated: [],
   inside: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
   solids: { box: none, cylinder: none, cone: none, gable: none, rock: none, person: none },
   village: { layout, crowd, x: 0, z: 0, turn: 0 },
@@ -92,4 +93,11 @@ it('has them look where they walk', () => {
     expect(step[0] * of(now, 6) + step[1] * of(now, 8)).toBeGreaterThan(0);
   }
   expect(walkers).toBeGreaterThan(20);
+});
+
+it('sits in their seat whoever a vehicle says is in it, wherever their own save has them', () => {
+  const ridden = { ...town, seated: [{ id: 'me', x: 4, z: -2, turn: 0 }] };
+  const here = named(ridden, 6e6, [{ id: 'me', at: [0, 1, 0], color: '#ff0000' }]);
+  expect([here[9], here[11]]).toEqual([4, -2]);
+  expect(here[10]).toBeLessThan(2);
 });

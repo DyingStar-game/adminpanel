@@ -3,6 +3,7 @@ import { crowdOf } from '~/crowd/crowd';
 import type { Clock } from '~/lib/sky';
 import type { Role } from '~/crowd/plan';
 import { frameAt, SOLID_FLOATS, type Town } from './town';
+import { SEAT_UP } from './vehicle';
 
 /**
  * A person, at their true size at every distance, like the buildings and vehicles around them:
@@ -83,6 +84,7 @@ export function peopleOf(
 
 /** Someone the game has there, by name: an NPC, a player. */
 export interface Someone {
+  id?: string;
   at: V;
   /** `#rrggbb`. */
   color: string;
@@ -92,15 +94,30 @@ export interface Someone {
 /** Further than this from a town, they are not of it (metres). */
 const REACH = 3_000;
 
-/** Those the game has in a town, where it has them, each in the colour of their sign. */
-export function named({ at }: Town, radius: number, someones: readonly Someone[]): Float32Array {
+/** How much of one stands above their seat (metres). */
+const SITTING = 1.3;
+
+/**
+ * Those the game has in a town, each in the colour of their sign: where it has them, or sitting in
+ * their seat when one of its vehicles says they are in it.
+ */
+export function named(
+  { at, seated }: Town,
+  radius: number,
+  someones: readonly Someone[],
+): Float32Array {
   const { east, south } = frameAt(at);
   const { width, height } = SIZE;
   return new Float32Array(
-    someones.flatMap(({ at: place, color, up = 0 }) => {
+    someones.flatMap(({ id, at: place, color, up = 0 }) => {
+      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
+      const seat = seated.find((s) => s.id === id);
+      if (seat) {
+        const basis = facing(width, SITTING, Math.sin(seat.turn), Math.cos(seat.turn));
+        return [...basis, seat.x, SEAT_UP + SITTING / 2, seat.z, ...coat, 1];
+      }
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
       if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
-      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
       return [...facing(width, height, 0, 1), x, up + height / 2, z, ...coat, 1];
     }),
   );
