@@ -86,12 +86,12 @@ const LIFE_FRAME_MS = 33;
 const LEAVE_AT = 0.995;
 const CLICK_SLOP = 4;
 
-/** Those no village draws with the rest of what stands around it. */
+/** Vehicles and mines that no village draws with the rest of what stands around it. */
 function parkedVehicles(marks: readonly Mark[], radius: number) {
   const villages = marks.filter((m) => m.kind === 'village');
   return marks.filter(
     (m) =>
-      m.kind === 'vehicle' &&
+      (m.kind === 'vehicle' || m.objectType === 'mine') &&
       !m.inside &&
       villages.every((v) => groundDistance(v.at, m.at, radius) > REACH_METRES.village),
   );

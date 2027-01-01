@@ -80,6 +80,18 @@ describe('surroundings', () => {
     expect(alarmOf({ alarm: 'off', alarm_since: 0 })).toBeUndefined();
   });
 
+  it('gives what a mine’s plan follows from, once the game drew its seed', () => {
+    const mineOf = (data: object) =>
+      surroundings([item('m', 0, 0, { type: 'mine', ...data })], here).items[0]?.mine;
+    expect(mineOf({ seed: 7, gallery_max_m: { '0': 20 } })).toEqual({
+      seed: 7,
+      style: '',
+      faces: {},
+      limits: { '0': 20 },
+    });
+    expect(mineOf({ seed: 0 })).toBeUndefined();
+  });
+
   it('gives a village’s crowd as the game shares it, and none before it is peopled', () => {
     const crowdOf = (data: object) => surroundings([item('v', 0, 0, data)], here).items[0]?.crowd;
     const wire = {

@@ -11,6 +11,7 @@ import {
   type Solid,
 } from './kit';
 import { seatOf, vehicleOf } from './vehicle';
+import { mineFloors } from '~/mine/floors';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -170,6 +171,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       const [px, pz] = around(item.x, item.z, item.turn)(x, z);
       seated.push({ id: who, x: px, z: pz, turn: item.turn });
     }
+    if (item.mine) add(mineFloors(item.mine), item.x, item.z, item.turn, 1);
     const solids = solidsOf(item.scene, item.homes);
     // A truck parked in a village nobody came near does not stand for its buildings.
     if (solids.length > 0 && !vehicleOf(item.scene ?? '')) built++;
