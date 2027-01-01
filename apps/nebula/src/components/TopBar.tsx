@@ -10,6 +10,7 @@ import type { Attention } from '~/lib/attention';
 import type { Body } from '~/lib/bodies';
 import { useView } from '~/stores/view';
 import { AttentionMenu } from './AttentionMenu';
+import { Diagnostics } from './Diagnostics';
 import { NebulaMark } from './NebulaMark';
 import { TeamFaces } from './TeamFaces';
 import { UniversalSearch } from './UniversalSearch';
@@ -71,6 +72,7 @@ export function TopBar({ body, bodies, world, attention, total, home }: TopBarPr
             <StickyNoteIcon />
           </Button>
         )}
+        <Diagnostics body={body} roads={!!world.ways} />
         <AttentionMenu attention={attention} total={total} home={home} />
         <Button
           variant="ghost"
