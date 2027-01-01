@@ -9,6 +9,8 @@ Guidance for Claude Code when working in this repository.
   `feature/manage-persistence`, `feature/missions` and `feat/nebula`** (the latter from 2026-10-23, on top of
   `origin/develop`, for a PR the maintainer opens once satisfied), under the maintainer's git
   identity. Granted too on `feat/nebula` (2026-12-29): each finished, checked step. Never on any other branch, never amend, never push.
+- **Nebula has no such rule** (maintainer, 2027-01-01): work on Nebula (`apps/nebula` and what it
+  needs) may be committed on any of its branches, without asking. Still never amend, never push.
 - Never add `Co-Authored-By` or any AI attribution to commits or PR descriptions.
 - **PR descriptions follow the organisation's template** (`DyingStar-game/.github` ›
   `.github/PULL_REQUEST_TEMPLATE.md`, which `gh pr create --body-file` does not apply): fill it,
