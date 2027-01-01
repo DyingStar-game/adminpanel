@@ -481,7 +481,7 @@ export const fr: typeof en = {
   placing: {
     live: 'S’il est en jeu, il y est aussi déplacé, au sol, dans les secondes qui suivent.',
     savedOnly:
-      'Seule la position enregistrée change : un joueur connecté ne bouge pas, et le jeu peut la réécrire.',
+      'Seule la position enregistrée change : quelqu’un de connecté ne bouge pas, et le jeu peut la réécrire.',
     choose: 'Que construire ? Cliquez ensuite au sol.',
     never: 'nulle part encore',
     click: 'Cliquez au sol, là où il faut le poser.',

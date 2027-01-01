@@ -14,6 +14,7 @@ import { useNebulaText } from '~/i18n';
 import type { Mark } from '~/lib/marks';
 import { statusText } from '~/lib/words';
 import { useView } from '~/stores/view';
+import { MoveButton } from '../MoveButton';
 import { NpcInterventions } from './NpcInterventions';
 import { Purse } from './Purse';
 import { Sheet } from './Sheet';
@@ -60,6 +61,7 @@ export function NpcSheet({ id, mark, where, world }: NpcSheetProps) {
               {n('npc.send')}
             </Button>
           )}
+          {where && <MoveButton kind="npc" id={id} name={name} />}
           {moderates && (
             <Button
               size="sm"

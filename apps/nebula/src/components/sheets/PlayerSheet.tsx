@@ -6,9 +6,8 @@ import { Button } from '@/components/ui/button';
 import { usePlayerProfile, usePlayerRecord } from '@/hooks/useModeration';
 import { useAccess } from '~/hooks/useAccess';
 import { useNebulaText } from '~/i18n';
-import { NOWHERE } from '~/lib/placing';
-import { useView } from '~/stores/view';
 import { Doings } from '../Doings';
+import { MoveButton } from '../MoveButton';
 import { Tabs } from '../Tabs';
 import { Belongings } from './Belongings';
 import { MessagePlayer } from './MessagePlayer';
@@ -47,7 +46,6 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
   const { n } = useNebulaText();
   const { t } = useTranslation();
   const access = useAccess();
-  const place = useView((s) => s.place);
   const [doing, setDoing] = useState<'sanction' | 'message' | null>(null);
   const [tab, setTab] = useState<Tab>('story');
   const { data: record, isError } = usePlayerRecord(id);
@@ -92,15 +90,7 @@ function KnownPlayer({ id, name: known, where }: PlayerSheetProps) {
             <Button size="sm" variant="outline" onClick={() => setDoing('sanction')}>
               {n('player.sanction')}
             </Button>
-            {where && access({ service: 'persistence', permission: 'persistence.write' }) && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => place({ ...NOWHERE, act: 'move', of: { kind: 'player', id }, name })}
-              >
-                {n('object.move')}
-              </Button>
-            )}
+            {where && <MoveButton kind="player" id={id} name={name} />}
             <Button size="sm" variant="ghost" asChild>
               <Link to="/players/$playerId" params={{ playerId: id }}>
                 {n('player.page')}

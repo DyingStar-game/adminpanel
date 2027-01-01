@@ -471,7 +471,7 @@ export const en = {
   placing: {
     live: 'If in the game, they are moved there too, onto the ground, within seconds.',
     savedOnly:
-      'Only the saved position changes: a connected player does not move, and the game may write over it.',
+      'Only the saved position changes: someone connected does not move, and the game may write over it.',
     choose: 'What to build? Then click the ground.',
     never: 'nowhere yet',
     click: 'Click the ground where it should stand.',

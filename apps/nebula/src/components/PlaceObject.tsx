@@ -47,7 +47,7 @@ export function PlaceObject({ world, body }: { world: World; body: Body }) {
       {work.sends ? (
         <p className="text-sm text-fg-2">{n('placing.live')}</p>
       ) : (
-        placing.of?.kind === 'player' && (
+        (placing.of?.kind === 'player' || placing.of?.kind === 'npc') && (
           <p className="text-sm text-amber-400">{n('placing.savedOnly')}</p>
         )
       )}
