@@ -34,6 +34,10 @@ export class Crowd {
     private readonly held: ReadonlySet<number>,
   ) {}
 
+  roleOf(citizen: number) {
+    return this.days[citizen]?.role ?? 'villager';
+  }
+
   get known() {
     return this.seen.length;
   }

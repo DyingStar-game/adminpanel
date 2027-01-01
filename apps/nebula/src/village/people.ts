@@ -1,19 +1,18 @@
 import { dot, type V } from '@dyingstar-admin/schemas';
 import { crowdOf } from '~/crowd/crowd';
 import type { Clock } from '~/lib/sky';
-import { chance } from '~/crowd/plan';
+import type { Role } from '~/crowd/plan';
 import { frameAt, SOLID_FLOATS, type Town } from './town';
 
 /** A person, and the least they measure on the screen (pixels). */
 const SIZE = { width: 0.55, height: 1.75, pixels: 2.4 };
-const COATS = [
-  [0.93, 0.84, 0.7],
-  [0.8, 0.55, 0.36],
-  [0.55, 0.66, 0.78],
-  [0.86, 0.86, 0.86],
-] as const;
-/** What a coat is drawn by, among all that is drawn for a citizen. */
-const COAT = 900;
+/** One coat for each role, so that one tells them apart at a glance; the legend shows the same. */
+export const COATS: Record<Role, readonly [number, number, number]> = {
+  villager: [0.9, 0.86, 0.78],
+  merchant: [0.95, 0.65, 0.15],
+  guard: [0.2, 0.4, 0.95],
+  service: [0.3, 0.75, 0.55],
+};
 
 /** The basis of someone this large, looking to `x`, `z`. */
 const facing = (width: number, height: number, x: number, z: number) => [
@@ -58,7 +57,7 @@ export function peopleOf(
     const size = Math.hypot(seen.dx, seen.dz) || 1;
     const [dx, dz] = [(seen.dx * width) / size, (seen.dz * width) / size];
     const [ux, uz] = [dx * cos + dz * sin, dz * cos - dx * sin];
-    const coat = COATS[Math.floor(chance(crowd.seed, i, COAT) * COATS.length)] ?? COATS[0];
+    const coat = COATS[crowd.roleOf(i)];
     // Written in place: a list for each of thousands, at each image, would be thrown away.
     solids[k] = uz;
     solids[k + 1] = 0;

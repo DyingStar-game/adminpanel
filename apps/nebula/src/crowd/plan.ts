@@ -124,7 +124,13 @@ interface Meal {
   back: Leg;
 }
 /** A citizen's day: all that does not depend on the hour. */
+/** What a citizen is to the village: told by the post the game gives them. */
+export const ROLES = ['villager', 'merchant', 'guard', 'service'] as const;
+export type Role = (typeof ROLES)[number];
+const SELLING: ReadonlySet<string> = new Set(['retail_shop', 'bar', 'canteen']);
+
 export interface Day {
+  role: Role;
   room: Point;
   door: Point;
   doorstep: Point;
@@ -257,7 +263,15 @@ export class Days {
       const curfew = rules.curfew - brigade(52) * CURFEW_SPREAD_HOURS + rank;
       sleep = Math.min(sleep, Math.max(curfew, soonest));
     }
+    const role: Role = guard
+      ? 'guard'
+      : !post || !POSTS[post.scene]
+        ? 'villager'
+        : SELLING.has(post.scene)
+          ? 'merchant'
+          : 'service';
     const out: Day = {
+      role,
       room: room ? { x: room[0] ?? 0, z: room[1] ?? 0 } : homeAt,
       door,
       doorstep,
