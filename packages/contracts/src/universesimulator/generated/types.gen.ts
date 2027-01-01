@@ -386,6 +386,18 @@ export type EventPlan = {
   stoppable: boolean;
 };
 
+export type Machines = {
+  machines: Array<{
+    id: Uuid;
+    villageId: Uuid;
+    /**
+     * A slug the game gives: crusher, refinery, kiosk...
+     */
+    kind: string;
+    broken: boolean;
+  }>;
+};
+
 export type NewDustWall = {
   /**
    * Where it is to pass, in the frame of the body
@@ -2241,6 +2253,57 @@ export type CallDustWallErrors = {
 export type CallDustWallResponses = {
   /**
    * Called; it runs over the place a few minutes later
+   */
+  201: unknown;
+};
+
+export type ListVillageMachinesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+    id?: Uuid;
+  };
+  url: '/api/admin/machines';
+};
+
+export type ListVillageMachinesResponses = {
+  /**
+   * They
+   */
+  200: Machines;
+};
+
+export type ListVillageMachinesResponse =
+  ListVillageMachinesResponses[keyof ListVillageMachinesResponses];
+
+export type BreakMachineData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/machines/{id}/break';
+};
+
+export type BreakMachineErrors = {
+  /**
+   * Not of the narration teams
+   */
+  403: unknown;
+  /**
+   * Not a machine the game server listed lately
+   */
+  404: unknown;
+  /**
+   * A machine of its village is broken already
+   */
+  409: unknown;
+};
+
+export type BreakMachineResponses = {
+  /**
+   * Broken
    */
   201: unknown;
 };

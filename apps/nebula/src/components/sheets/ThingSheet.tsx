@@ -18,6 +18,7 @@ import { PersonSheet } from './PersonSheet';
 import { PlayerSheet } from './PlayerSheet';
 import { PowerSheet } from './PowerSheet';
 import { RouteSheet } from './RouteSheet';
+import { Machines } from './Machines';
 import { VillageEvents } from './VillageEvents';
 import { VillageSheet } from './VillageSheet';
 import { VillageWeather } from './VillageWeather';
@@ -111,7 +112,12 @@ function Of({
         mark={mark}
         where={where}
         world={world}
-        events={<VillageEvents mark={mark} eventful={eventful} />}
+        events={
+          <>
+            <VillageEvents mark={mark} eventful={eventful} />
+            <Machines village={mark.id} />
+          </>
+        }
         weather={<VillageWeather mark={mark} body={body} />}
       />
     );

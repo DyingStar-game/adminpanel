@@ -20,6 +20,7 @@ import {
   zForecastVillageResponse,
   zGetDashboardResponse,
   zGetEventsResponse,
+  zListVillageMachinesResponse,
   zGetIncomingResponse,
   zGetLocalPricesResponse,
   zGetOrderResponse,
@@ -118,6 +119,10 @@ export function createUniversesimulatorClient({
     events: (token: Token, query: Query) => get(token, admin('/events'), zGetEventsResponse, query),
     planEvent: (token: Token, body: NewEvent) =>
       call('POST', token, admin('/events'), zPlanEventResponse, { body }),
+    machines: (token: Token, query: Query) =>
+      get(token, admin('/machines'), zListVillageMachinesResponse, query),
+    breakMachine: (token: Token, machineId: string) =>
+      call('POST', token, admin(`/machines/${id(machineId)}/break`), z.unknown()),
     callDustWall: (token: Token, body: NewDustWall) =>
       call('POST', token, admin('/dust-walls'), z.unknown(), { body }),
     cancelEvent: (token: Token, eventId: string) =>

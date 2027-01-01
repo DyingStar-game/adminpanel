@@ -190,6 +190,8 @@ default.
 | GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned, run }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
 | POST | `/api/events` | `events.plan` | Plans one: `{ villageId, kind, from? }`; the simulator refuses a kind above the person's role (403), or a moment too close to another (409) |
 | DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event (its `planned`) that has not begun, or stops one under way whose kind is `stoppable` |
+| GET | `/api/events/machines?village&id` | `events.view` | The machines of the villages the game server listed in the last day: `{ machines: [{ id, villageId, kind, broken }] }` |
+| POST | `/api/events/machines/:id/break` | `events.plan` | Breaks that one down; 409 when its village has a broken one already |
 | POST | `/api/events/dust-walls` | `events.plan` | Calls a wall of dust anywhere on the planet of the villages: `{ position: { x, y, z } }` in the body's frame; 409 where there is no air |
 | POST | `/api/events/runs` | `events.plan` | Plays a scenario in a village: `{ villageId, name, events: [{ kind, from? }] }`, all planned or none; refused as one event is |
 | DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it, and what is under way and `stoppable` (the `run` of its events) |

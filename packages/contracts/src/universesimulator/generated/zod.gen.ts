@@ -299,6 +299,17 @@ export const zEventKind = z.object({
   plan: zEventPlan.nullable(),
 });
 
+export const zMachines = z.object({
+  machines: z.array(
+    z.object({
+      id: zUuid,
+      villageId: zUuid,
+      kind: z.string(),
+      broken: z.boolean(),
+    }),
+  ),
+});
+
 export const zNewDustWall = z.object({
   position: z.object({
     x: z.number(),
@@ -1598,6 +1609,20 @@ export const zPlanEventBody = zNewEvent;
 export const zPlanEventResponse = zVillageEvent;
 
 export const zCallDustWallBody = zNewDustWall;
+
+export const zListVillageMachinesQuery = z.object({
+  village: zUuid.optional(),
+  id: zUuid.optional(),
+});
+
+/**
+ * They
+ */
+export const zListVillageMachinesResponse = zMachines;
+
+export const zBreakMachinePath = z.object({
+  id: zUuid,
+});
 
 export const zCancelEventPath = z.object({
   id: z

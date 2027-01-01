@@ -213,3 +213,21 @@ it('calls a wall of dust anywhere, for who may plan', async () => {
   expect(sent).toEqual({ position });
   expect((await request('/api/events/dust-walls', post({}))).status).toBe(400);
 });
+
+it('lists the machines, and breaks the chosen one for who may plan', async () => {
+  const { request } = buildApp();
+  const id = '00000000-0000-4000-8000-000000000001';
+  const machine = { id, villageId: sim.m0002, kind: 'crusher', broken: false };
+  let broken = '';
+  mswServer.use(
+    http.get('*/api/admin/machines', () => HttpResponse.json({ machines: [machine] })),
+    http.post('*/api/admin/machines/:id/break', ({ params }) => {
+      broken = String(params.id);
+      return new HttpResponse(null, { status: 201 });
+    }),
+  );
+  const list = await request(`/api/events/machines?village=${sim.m0002}`);
+  expect(await list.json()).toEqual({ machines: [machine] });
+  expect((await request(`/api/events/machines/${id}/break`, post({}))).status).toBe(201);
+  expect(broken).toBe(id);
+});
