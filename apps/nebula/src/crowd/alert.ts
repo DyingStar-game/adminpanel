@@ -20,18 +20,13 @@ export interface Alarm {
   since: number;
 }
 
-export const nearest = (doors: readonly number[], { x, z }: Point): Point | undefined => {
-  let best: Point | undefined;
-  let away = Infinity;
-  for (let i = 0; i + 1 < doors.length; i += 2) {
-    const [dx, dz] = [(doors[i] ?? 0) - x, (doors[i + 1] ?? 0) - z];
-    if (dx * dx + dz * dz < away) {
-      away = dx * dx + dz * dz;
-      best = { x: doors[i] ?? 0, z: doors[i + 1] ?? 0 };
-    }
-  }
-  return best;
-};
+const lengthOf = (way: readonly Point[]) =>
+  way
+    .slice(1)
+    .reduce(
+      (sum, p, i) => sum + Math.hypot(p.x - (way[i] as Point).x, p.z - (way[i] as Point).z),
+      0,
+    );
 
 /** How long the news takes to reach a place: from the nearest of those who hear first. */
 function news(seed: number, { x, z }: Point) {
@@ -49,27 +44,41 @@ function news(seed: number, { x, z }: Point) {
   return Math.min(away / NEWS.speed, NEWS.most);
 }
 
-function move(seen: Seen, from: Point, to: Point, share: number) {
-  seen.x = from.x + (to.x - from.x) * share;
-  seen.z = from.z + (to.z - from.z) * share;
-  seen.dx = to.x - from.x;
-  seen.dz = to.z - from.z;
+/** Puts them that many metres along a way. */
+function move(seen: Seen, way: readonly Point[], metres: number) {
+  let left = metres;
+  for (let i = 1; i < way.length; i++) {
+    const [from, to] = [way[i - 1] as Point, way[i] as Point];
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    if (left <= length || i === way.length - 1) {
+      const share = length ? Math.min(1, left / length) : 1;
+      seen.x = from.x + (to.x - from.x) * share;
+      seen.z = from.z + (to.z - from.z) * share;
+      seen.dx = to.x - from.x;
+      seen.dz = to.z - from.z;
+      break;
+    }
+    left -= length;
+  }
   seen.hidden = false;
   seen.still = 0;
 }
+
+/** The way from a place to its nearest door (`Ways.from`). */
+export type WayFrom = (from: Point) => readonly Point[] | undefined;
 
 /** `seen` is where their day had them at the siren; bends it to where they are `now`. */
 export function takeShelter(
   seen: Seen,
   seed: number,
   citizen: number,
-  doors: readonly number[],
+  wayFrom: WayFrom,
   since: number,
   now: number,
 ) {
   const from = { x: seen.x, z: seen.z };
-  const door = !seen.hidden && nearest(doors, from);
-  if (!door) return;
+  const way = !seen.hidden && wayFrom(from);
+  if (!way) return;
   const draw = (salt: number) => chance(seed, citizen, salt);
   const slow = draw(SALT.react);
   const mood = draw(SALT.mood);
@@ -84,12 +93,11 @@ export function takeShelter(
           : 1.6 + slow * slow * 3;
   const runs = since + news(seed, from) + draw(SALT.notice) * NEWS.late + loss;
   const pace = RUN.metresPerSecond * (1 + (RUN.more - 1) * draw(SALT.pace));
-  const length = Math.hypot(door.x - from.x, door.z - from.z);
-  const share = length ? (Math.max(0, now - runs) * pace) / length : 1;
-  if (share >= 1) {
+  const run = Math.max(0, now - runs) * pace;
+  if (run >= lengthOf(way)) {
     seen.hidden = true;
     seen.still = 0;
-  } else move(seen, from, door, share);
+  } else move(seen, way, run);
 }
 
 /** `seen` is where their day has them `now`; bends it while they come back out to it. */
@@ -97,17 +105,16 @@ export function comeOut(
   seen: Seen,
   seed: number,
   citizen: number,
-  doors: readonly number[],
+  wayFrom: WayFrom,
   since: number,
   now: number,
 ) {
-  const to = { x: seen.x, z: seen.z };
-  const door = !seen.hidden && nearest(doors, to);
-  if (!door) return;
+  const way = !seen.hidden && wayFrom({ x: seen.x, z: seen.z });
+  if (!way) return;
+  const back = [...way].reverse();
   const out = since + chance(seed, citizen, SALT.return) * RETURN_S;
-  const length = Math.hypot(to.x - door.x, to.z - door.z);
   if (now < out) {
     seen.hidden = true;
     seen.still = 0;
-  } else if ((now - out) * WALK < length) move(seen, door, to, ((now - out) * WALK) / length);
+  } else if ((now - out) * WALK < lengthOf(back)) move(seen, back, (now - out) * WALK);
 }

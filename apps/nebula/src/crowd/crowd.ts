@@ -1,7 +1,7 @@
 import type { Standing } from '@dyingstar-admin/schemas';
 import { below, Days, seedOf, seenAt, type Day, type Seen } from './plan';
-import { comeOut, OVER_S, takeShelter, type Alarm } from './alert';
-import { doorsOf, streetsOf, type Streets } from './streets';
+import { comeOut, OVER_S, takeShelter, type Alarm, type WayFrom } from './alert';
+import { streetsOf, waysOf, type Streets } from './streets';
 
 /** What the game starts a village with, before a player ever came near (`CrowdRules`). */
 const UNVISITED = { shown: 300, curfew: 0, settled: 0.06, shift: 0, held: [] as number[] };
@@ -33,7 +33,7 @@ export class Crowd {
     private readonly plan: Days,
     private readonly rules: { day: number; shift: number },
     private readonly held: ReadonlySet<number>,
-    private readonly doors: readonly number[] = [],
+    private readonly wayFrom: WayFrom = () => undefined,
   ) {}
 
   /** Those down the mine at this hour of the village, by number. */
@@ -73,8 +73,8 @@ export class Crowd {
       if (!life || !seen) continue;
       // At the siren they are where their day had them then; once over they head where it has them now.
       seenAt(life, (bent && !out ? bent.hour : hour) + shift, this.streets, seen);
-      if (bent && out) comeOut(seen, this.seed, i, this.doors, bent.since, now);
-      else if (bent) takeShelter(seen, this.seed, i, this.doors, this.raised, now);
+      if (bent && out) comeOut(seen, this.seed, i, this.wayFrom, bent.since, now);
+      else if (bent) takeShelter(seen, this.seed, i, this.wayFrom, this.raised, now);
       this.until[i] = bent ? 0 : now + (seen.still * day) / 24;
     }
   }
@@ -114,14 +114,8 @@ export function crowdOf(
   const { curfew, settled, shift, held } = facts;
   const seed = seedOf(facts.seed);
   const plan = new Days({ seed, streets, day, rules: { curfew, settled } });
-  const made = new Crowd(
-    seed,
-    facts.shown,
-    streets,
-    plan,
-    { day, shift },
-    new Set(held),
-    doorsOf(layout),
+  const made = new Crowd(seed, facts.shown, streets, plan, { day, shift }, new Set(held), (from) =>
+    waysOf(layout).from(from),
   );
   crowds.set(key, made);
   const [oldest] = crowds.keys();

@@ -31,6 +31,7 @@ func _run() -> void:
 		var routes: RefCounted = places_of.routes_of_scene(path)
 		layouts[path] = { "places": places.map(_place), "nodes": _nodes(routes), "edges": _edges(routes), "solid": _solid(routes) }
 		layouts[path]["doors"] = _doors(places, routes)
+		layouts[path]["walls"] = _walls(routes)
 		samples[path] = _samples(places, routes)
 	FileAccess.open(args[0], FileAccess.WRITE).store_string(JSON.stringify(layouts))
 	FileAccess.open(args[1], FileAccess.WRITE).store_string(JSON.stringify(samples))
@@ -77,6 +78,25 @@ func _doors(places: Array, routes: RefCounted) -> Array:
 	var out := []
 	for v: Vector3 in routes.shelters.fronts:
 		out.append_array(_at(v))
+	return out
+
+
+## What its people walk round to get to a door, cells of a metre, by row: [z, first x, last x, first x, last x...].
+func _walls(routes: RefCounted) -> Array:
+	var grid: RefCounted = routes.shelters
+	var out := []
+	for z in grid._h:
+		var row := [z + grid._z0]
+		var from := -1
+		for x in grid._w + 1:
+			var full: bool = x < grid._w and grid._solid[z * grid._w + x] != 0
+			if full and from < 0:
+				from = x
+			elif not full and from >= 0:
+				row.append_array([from + grid._x0, x - 1 + grid._x0])
+				from = -1
+		if row.size() > 1:
+			out.append(row)
 	return out
 
 
