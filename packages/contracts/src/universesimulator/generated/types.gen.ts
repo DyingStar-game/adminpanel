@@ -1335,6 +1335,10 @@ export type VillageUpdate = {
    * One of the village warehouses
    */
   mainWarehouseId?: Uuid;
+  /**
+   * Inhabitants from now on; cohorts keep their shares, nothing is started over
+   */
+  population?: number;
 };
 
 export type VillageStock = {

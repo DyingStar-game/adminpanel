@@ -829,6 +829,24 @@ export const en = {
     noAir: 'No air there: no dust can run.',
     elsewhere: 'Only on the body of the villages.',
   },
+  crowd: {
+    title: 'Crowd players see',
+    seen: '{{size}} people to draw, {{shown}} at most on screen.',
+    inhabitants: 'Inhabitants',
+    setInhabitants: 'Change the inhabitants',
+    effect:
+      '{{from}} → {{to}} inhabitants. The village keeps its history; players see it at the next reading.',
+    cancel: 'Cancel',
+    save: 'Save for this village',
+    settings: {
+      crowd_curfew_hour: 'Curfew (hour, 0 = none)',
+      status_refugee_share: 'Share of refugees',
+      status_worker_share: 'Share of workers',
+      status_foreman_share: 'Share of foremen',
+      crowd_draw_cap: 'People drawn at most',
+      crowd_transfer_days: 'Days before someone is transferred (0 = never)',
+    },
+  },
   mine: { levels: 'Mine levels', all: 'All', level: 'Level {{number}} · {{depth}} m' },
   machines: {
     title: 'Machines',

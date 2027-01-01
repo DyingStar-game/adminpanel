@@ -1132,6 +1132,7 @@ export const zEntityStock = z.object({
 export const zVillageUpdate = z.object({
   active: z.boolean().optional(),
   mainWarehouseId: zUuid.optional(),
+  population: z.int().gte(0).lte(1000000).optional(),
 });
 
 export const zVillageStock = z.object({

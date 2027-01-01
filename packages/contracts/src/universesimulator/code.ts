@@ -152,9 +152,39 @@ export const zPanelForecast = zForecastInput
 export type PanelForecast = z.input<typeof zPanelForecast>;
 
 /** The settings of one village's economy to save, one at least (`PUT /api/admin/population/settings`). */
+/** What shapes the crowd one sees in a village, with the largest value the panel saves for each. */
+export const CROWD_SETTINGS = {
+  crowd_curfew_hour: 24,
+  status_refugee_share: 1,
+  status_worker_share: 1,
+  status_foreman_share: 1,
+  crowd_draw_cap: 2000,
+  crowd_transfer_days: 365,
+} as const;
+export type CrowdSetting = keyof typeof CROWD_SETTINGS;
+const CROWD_KEYS = Object.keys(CROWD_SETTINGS) as CrowdSetting[];
+
+const zSavedValues = z.partialRecord(
+  z.enum([...zVillageLever.options, ...CROWD_KEYS]),
+  z.number().min(0).max(1_000_000),
+);
+
+/** A village's crowd as the game is told it, with the settings behind it (`GET …/crowd`). */
+export const zVillageCrowd = z.object({
+  seed: z.string(),
+  size: z.number(),
+  inhabitants: z.number(),
+  shown: z.number(),
+  curfew: z.number(),
+  settled: z.number(),
+  shift: z.number(),
+  settings: z.record(z.enum(CROWD_KEYS), z.number()),
+});
+export type VillageCrowd = z.infer<typeof zVillageCrowd>;
+
 export const zPanelVillageSettings = z
   .object({
-    settings: zLeverValues.refine((values) => Object.keys(values).length > 0, {
+    settings: zSavedValues.refine((values) => Object.keys(values).length > 0, {
       message: 'At least one setting is required',
     }),
   })

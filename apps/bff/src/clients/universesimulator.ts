@@ -49,6 +49,7 @@ import {
   zGetPopulationEconomyResponse,
   zGetPopulationHistoryResponse,
   zGetPopulationResponse,
+  zGetVillagePopulationResponse,
   zListNotablesResponse,
   zListPostsResponse,
   zPutPopulationSettingResponse,
@@ -245,6 +246,9 @@ export function createUniversesimulatorClient({
       get(token, admin('/population/notables'), zListNotablesResponse, query),
     posts: (token: Token, query: Query) =>
       get(token, admin('/population/posts'), zListPostsResponse, query),
+    /** The figures the game reads to draw a village's crowd. */
+    villageFacts: (token: Token, villageId: string) =>
+      get(token, `/villages/${id(villageId)}/population`, zGetVillagePopulationResponse),
     /** Names who holds a post; null leaves it vacant, for the village's own rule to fill. */
     namePost: (token: Token, villageId: string, post: string, body: PanelPostHolder) =>
       call(

@@ -9,6 +9,7 @@ import { ageOf, movesOf, postText } from '~/lib/life';
 import type { NetworkVillage } from '~/lib/marks';
 import { AgeBar } from './AgeBar';
 import { NotableLine } from './NotableLine';
+import { CrowdSettings } from './CrowdSettings';
 import { Sheet } from './Sheet';
 import { VillagePost } from './VillagePost';
 
@@ -102,6 +103,7 @@ export function LifeSheet({ village, onBack }: { village: NetworkVillage; onBack
           )}
         </section>
       )}
+      <CrowdSettings villageId={village.id} />
     </Sheet>
   );
 }

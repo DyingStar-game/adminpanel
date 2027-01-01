@@ -847,6 +847,24 @@ export const fr: typeof en = {
     noAir: 'Pas d’air à cet endroit : aucune poussière ne peut y courir.',
     elsewhere: 'Seulement sur l’astre des villages.',
   },
+  crowd: {
+    title: 'La foule que voient les joueurs',
+    seen: '{{size}} personnes à dessiner, {{shown}} au plus à l’écran.',
+    inhabitants: 'Habitants',
+    setInhabitants: 'Changer les habitants',
+    effect:
+      '{{from}} → {{to}} habitants. Le village garde son histoire ; les joueurs le voient à la prochaine lecture.',
+    cancel: 'Annuler',
+    save: 'Enregistrer pour ce village',
+    settings: {
+      crowd_curfew_hour: 'Couvre-feu (heure, 0 = aucun)',
+      status_refugee_share: 'Part de réfugiés',
+      status_worker_share: 'Part d’ouvriers',
+      status_foreman_share: 'Part de contremaîtres',
+      crowd_draw_cap: 'Personnes dessinées au plus',
+      crowd_transfer_days: 'Jours avant une rotation (0 = jamais)',
+    },
+  },
   mine: { levels: 'Niveaux de la mine', all: 'Tous', level: 'Niveau {{number}} · {{depth}} m' },
   machines: {
     title: 'Machines',
