@@ -216,7 +216,7 @@ export function UniverseCanvas({
           : [],
       ),
       fields: marks.filter((m) => m.objectType === 'miningzone'),
-      shown: new Set(subject.marks),
+      shown: new Set([...subject.marks, ...(subject.also ?? [])]),
       territories,
       heat,
       events,

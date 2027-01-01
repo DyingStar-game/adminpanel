@@ -128,6 +128,8 @@ export interface Subject extends Access {
   icon: LucideIcon;
   /** What it puts forward on the map; villages stay behind everything, as landmarks. */
   marks: readonly MarkKind[];
+  /** Also drawn and picked on its map, without being what its list is about. */
+  also?: readonly MarkKind[];
   routes: 'plain' | 'strong' | null;
   tools: readonly Tool[];
   layers?: readonly Layer[];
@@ -437,6 +439,7 @@ export const SUBJECTS: readonly Subject[] = [
     icon: PawPrintIcon,
     ...persistence,
     marks: ['herd', 'storm', 'lava', 'discovery'],
+    also: ['village', 'player', 'npc'],
     routes: 'plain',
     layers: [
       { ...weather, id: 'weather', label: 'weather.weather', icon: WindIcon },
