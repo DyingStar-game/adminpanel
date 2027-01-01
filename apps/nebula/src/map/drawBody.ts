@@ -87,6 +87,17 @@ const MAX_LABELS = 60;
 /** Mines and depots belong to a village: from further, they would only hide it. */
 const PLACES_METRES_PER_PIXEL = 60;
 const OF_A_VILLAGE: ReadonlySet<MarkKind> = new Set(['mine', 'depot']);
+const PEOPLE: ReadonlySet<MarkKind> = new Set(['npc', 'player']);
+
+/**
+ * Whether a subject draws this kind: its own things at any distance, villages as landmarks, and
+ * people up close whatever the subject, so that they can always be acted on.
+ */
+export const drawnOn = (kind: MarkKind, shown: ReadonlySet<MarkKind>, metresPerPixel: number) =>
+  shown.has(kind) ||
+  kind === 'village' ||
+  (PEOPLE.has(kind) && metresPerPixel <= PLACES_METRES_PER_PIXEL);
+
 /** Closer than this, rocks are seen themselves: a sign would hide them (metres per pixel). */
 const ROCKS_METRES_PER_PIXEL = 3;
 /** Closer than this, who and what moves is told by a pin above it, seen over the roofs too. */
@@ -647,9 +658,8 @@ function drawMarks(
   const placed: Placed[] = [];
   const far = shown.has('village') && camera.metresPerPixel > PLACES_METRES_PER_PIXEL;
   for (const mark of marks) {
-    const landmark = mark.kind === 'village';
     if (far && OF_A_VILLAGE.has(mark.kind) && mark.id !== selection?.id) continue;
-    if (!landmark && !shown.has(mark.kind) && mark.id !== selection?.id) continue;
+    if (!drawnOn(mark.kind, shown, camera.metresPerPixel) && mark.id !== selection?.id) continue;
     const p = toScreen(mark.at);
     if (p.front && inView(p.x, p.y, view)) placed.push({ mark, x: p.x, y: p.y });
   }
