@@ -720,8 +720,8 @@ function drawMarks(
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    if (forward || c.mark.kind === 'village')
-      hits.push({ kind: 'cluster', cluster: c, x: c.x, y: c.y, r: Math.max(10, r + 4) });
+    // Whatever is drawn can be picked, faint or not.
+    hits.push({ kind: 'cluster', cluster: c, x: c.x, y: c.y, r: Math.max(10, r + 4) });
     const over = events && c.mark.kind === 'village' ? drawEvents(ctx, c, events) : null;
     if (over) hits.push({ kind: 'cluster', cluster: c, ...over });
   }
