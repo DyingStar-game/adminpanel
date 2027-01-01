@@ -20,7 +20,9 @@ const kit = JSON.parse(readFileSync(join(root, 'apps/nebula/src/village/kit.json
 const layouts = Object.keys(kit.layouts);
 // `src/crowd/plan.ts` follows the first ones line by line: a change there is to be brought over.
 const FILES = [
-  ...['plan', 'status', 'routes', 'places', 'floors', 'rules'].map((n) => `${CROWD}/crowd_${n}.gd`),
+  ...['plan', 'status', 'routes', 'places', 'floors', 'rules', 'alert', 'shelters'].map(
+    (n) => `${CROWD}/crowd_${n}.gd`,
+  ),
   ...layouts,
 ];
 const sources = Object.fromEntries(

@@ -83,6 +83,7 @@ export function surroundings(
     const [right] = basisFromEuler(euler.success ? euler.data : { x: 0, y: 0, z: 0 });
     const crowd = crowdOf(item.object_data);
     const seats = takenSeats(item.object_data.seats);
+    const { alarm: state, alarm_since: since } = item.object_data;
     return {
       object_uuid: item.object_uuid,
       object_type: item.object_type,
@@ -95,6 +96,9 @@ export function surroundings(
       ...(text(spawn_scene) ? { layout: spawn_scene as string } : {}),
       ...(crowd ? { crowd } : {}),
       ...(seats ? { seats } : {}),
+      ...(text(state) && typeof since === 'number' && since > 0
+        ? { alarm: { state: state as string, since } }
+        : {}),
       ...(typeof floors === 'number' ? { homes: [count(rows), count(cols), floors] } : {}),
       ...(text(mineral_id) && text(ground_color)
         ? { rock: { color: colour(ground_color), mineral: text(mineral_id) } }

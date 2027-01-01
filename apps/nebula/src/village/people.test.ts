@@ -101,3 +101,20 @@ it('sits in their seat whoever a vehicle says is in it, wherever their own save 
   expect([here[9], here[11]]).toEqual([4, -2]);
   expect(here[10]).toBeLessThan(2);
 });
+
+it('empties the streets once the village’s alarm has had time to send everyone in', () => {
+  const now = 19 * HOUR;
+  const village = {
+    ...(town.village as NonNullable<Town['village']>),
+    alarm: { state: 'during', since: now - 300 },
+  };
+  const alarmed = { ...town, id: 'alarmed', village };
+  const free = { ...town, id: 'free' };
+  for (let i = 0; i < 200; i++) {
+    peopleOf(alarmed, 250, clock, now);
+    peopleOf(free, 250, clock, now);
+  }
+  expect(peopleOf(alarmed, 250, clock, now).length).toBeLessThan(
+    peopleOf(free, 250, clock, now).length / 4,
+  );
+});

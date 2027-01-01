@@ -27,7 +27,14 @@ export interface Town {
   /** What shows with the roofs off: floors, furniture. */
   inside: Record<Shape, Float32Array>;
   /** Of a village whose plan is known: where its own frame lies, and the crowd the game has there. */
-  village?: { layout: string; crowd: Standing['crowd']; x: number; z: number; turn: number };
+  village?: {
+    layout: string;
+    crowd: Standing['crowd'];
+    alarm?: Standing['alarm'];
+    x: number;
+    z: number;
+    turn: number;
+  };
   /** Triangles of its streets, `STREET_FLOATS` a corner. */
   streets: Float32Array;
   /** What may be picked in it one by one, and is no mark of the map. */
@@ -201,6 +208,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
           village: {
             layout: village.layout,
             crowd: village.crowd,
+            alarm: village.alarm,
             x: village.x,
             z: village.z,
             turn: village.turn,

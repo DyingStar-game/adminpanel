@@ -49,6 +49,8 @@ export const StandingSchema = z.object({
   homes: z.tuple([z.number(), z.number(), z.number()]).optional(),
   /** Of a rock to mine: its colour (`#rrggbb`), taken from its ground, and what it holds. */
   rock: z.object({ color: z.string().nullable(), mineral: z.string().nullable() }).optional(),
+  /** Of a village: its storm alarm, `since` in seconds since 1970. */
+  alarm: z.object({ state: z.string(), since: z.number() }).optional(),
   /** Of a vehicle: who the game has in each of its taken seats. */
   seats: z.record(z.string(), z.string()).optional(),
 });

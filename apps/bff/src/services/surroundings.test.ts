@@ -74,6 +74,12 @@ describe('surroundings', () => {
     expect(seatsOf({ seat_driver: '' })).toBeUndefined();
   });
 
+  it('gives the alarm of a village once it has been raised', () => {
+    const alarmOf = (data: object) => surroundings([item('v', 0, 0, data)], here).items[0]?.alarm;
+    expect(alarmOf({ alarm: 'off', alarm_since: 5 })).toEqual({ state: 'off', since: 5 });
+    expect(alarmOf({ alarm: 'off', alarm_since: 0 })).toBeUndefined();
+  });
+
   it('gives a village’s crowd as the game shares it, and none before it is peopled', () => {
     const crowdOf = (data: object) => surroundings([item('v', 0, 0, data)], here).items[0]?.crowd;
     const wire = {

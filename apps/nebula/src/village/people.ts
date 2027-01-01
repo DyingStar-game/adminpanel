@@ -47,7 +47,12 @@ export function peopleOf(
 ): Float32Array {
   const crowd = village && crowdOf(id, village, population, clock.day);
   if (!crowd) return new Float32Array();
-  crowd.look(clock.hourAt(at, now), now);
+  const alarm = village.alarm;
+  crowd.look(
+    clock.hourAt(at, now),
+    now,
+    alarm && { ...alarm, hour: clock.hourAt(at, alarm.since) },
+  );
   if (solids.length < crowd.known * SOLID_FLOATS)
     solids = new Float32Array(crowd.shown * SOLID_FLOATS);
   const { width, height } = SIZE;

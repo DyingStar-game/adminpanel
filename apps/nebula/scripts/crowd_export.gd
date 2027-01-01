@@ -30,6 +30,7 @@ func _run() -> void:
 		var places: Array = places_of.of_scene(path)
 		var routes: RefCounted = places_of.routes_of_scene(path)
 		layouts[path] = { "places": places.map(_place), "nodes": _nodes(routes), "edges": _edges(routes), "solid": _solid(routes) }
+		layouts[path]["doors"] = _doors(places, routes)
 		samples[path] = _samples(places, routes)
 	FileAccess.open(args[0], FileAccess.WRITE).store_string(JSON.stringify(layouts))
 	FileAccess.open(args[1], FileAccess.WRITE).store_string(JSON.stringify(samples))
@@ -67,6 +68,15 @@ func _edges(routes: RefCounted) -> Array:
 		for e: Array in routes._adj[a]:
 			if a < int(e[0]):
 				out.append_array([a, e[0]])
+	return out
+
+
+## The doors its people shelter behind in a storm, each as the place in front of it (x, z, x, z...).
+func _doors(places: Array, routes: RefCounted) -> Array:
+	routes.shelters.build(places, routes)
+	var out := []
+	for v: Vector3 in routes.shelters.fronts:
+		out.append_array(_at(v))
 	return out
 
 

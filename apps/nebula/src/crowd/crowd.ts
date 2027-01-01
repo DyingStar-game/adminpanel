@@ -1,6 +1,7 @@
 import type { Standing } from '@dyingstar-admin/schemas';
 import { Days, seedOf, seenAt, type Day, type Seen } from './plan';
-import { streetsOf, type Streets } from './streets';
+import { comeOut, OVER_S, takeShelter, type Alarm } from './alert';
+import { doorsOf, streetsOf, type Streets } from './streets';
 
 /** What the game starts a village with, before a player ever came near (`CrowdRules`). */
 const UNVISITED = { shown: 300, curfew: 0, settled: 0.06, shift: 0, held: [] as number[] };
@@ -32,6 +33,7 @@ export class Crowd {
     private readonly plan: Days,
     private readonly rules: { day: number; shift: number },
     private readonly held: ReadonlySet<number>,
+    private readonly doors: readonly number[] = [],
   ) {}
 
   roleOf(citizen: number) {
@@ -42,22 +44,32 @@ export class Crowd {
     return this.seen.length;
   }
 
+  /** When this alarm was first raised: the game keeps it from the warning to its end. */
+  private raised = 0;
+
   /** Puts each one where they are at this hour of the village, `now` in seconds since 1970. */
-  look(hour: number, now: number): void {
+  look(hour: number, now: number, alarm?: Alarm & { hour: number }): void {
     this.learn();
     const { day, shift } = this.rules;
     if (now < this.last) this.until.fill(0);
     this.last = now;
+    const out = alarm?.state === 'off';
+    const bent = alarm && (!out || now - alarm.since < OVER_S) ? alarm : undefined;
+    if (!bent) this.raised = 0;
+    else if (!out) this.raised ||= bent.since;
     const [start, count] = [performance.now(), this.seen.length];
     for (let n = 0; n < count; n++) {
       if (n % BATCH.steps === 0 && performance.now() - start > AT_ONCE_MS.steps) return;
       const i = this.turn;
       this.turn = (i + 1) % count;
-      if (now < (this.until[i] ?? 0)) continue;
+      if (!bent && now < (this.until[i] ?? 0)) continue;
       const [life, seen] = [this.days[i], this.seen[i]];
       if (!life || !seen) continue;
-      seenAt(life, hour + shift, this.streets, seen);
-      this.until[i] = now + (seen.still * day) / 24;
+      // At the siren they are where their day had them then; once over they head where it has them now.
+      seenAt(life, (bent && !out ? bent.hour : hour) + shift, this.streets, seen);
+      if (bent && out) comeOut(seen, this.seed, i, this.doors, bent.since, now);
+      else if (bent) takeShelter(seen, this.seed, i, this.doors, this.raised, now);
+      this.until[i] = bent ? 0 : now + (seen.still * day) / 24;
     }
   }
 
@@ -96,7 +108,15 @@ export function crowdOf(
   const { curfew, settled, shift, held } = facts;
   const seed = seedOf(facts.seed);
   const plan = new Days({ seed, streets, day, rules: { curfew, settled } });
-  const made = new Crowd(seed, facts.shown, streets, plan, { day, shift }, new Set(held));
+  const made = new Crowd(
+    seed,
+    facts.shown,
+    streets,
+    plan,
+    { day, shift },
+    new Set(held),
+    doorsOf(layout),
+  );
   crowds.set(key, made);
   const [oldest] = crowds.keys();
   if (crowds.size > MOST_CROWDS && oldest !== undefined) crowds.delete(oldest);

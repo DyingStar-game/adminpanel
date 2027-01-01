@@ -5,6 +5,8 @@
   "scenes/_universe/characters/crowd/crowd_places.gd": "aa670c33b3b126b0",
   "scenes/_universe/characters/crowd/crowd_floors.gd": "9d8be03a97428485",
   "scenes/_universe/characters/crowd/crowd_rules.gd": "10a9809cdb98c596",
+  "scenes/_universe/characters/crowd/crowd_alert.gd": "4a34dcbe87ad3a5b",
+  "scenes/_universe/characters/crowd/crowd_shelters.gd": "2c90937935f7bc1e",
   "scenes/_universe/structures/urban/villages/ares_village_mining.tscn": "bd78c36159ec4c0c",
   "scenes/_universe/structures/urban/cities/ares_city_factory.tscn": "41d50d6f536a3002"
 }

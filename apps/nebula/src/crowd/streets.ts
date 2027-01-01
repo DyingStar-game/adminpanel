@@ -19,6 +19,7 @@ interface Plan {
   edges: number[];
   /** What stands in the way near the streets, by row: z, then first and last x by turns. */
   solid: number[][];
+  doors: number[];
 }
 export interface Point {
   x: number;
@@ -173,3 +174,6 @@ export function streetsOf(layout: string): Streets | undefined {
   if (!known.has(layout) && plan) known.set(layout, new Streets(plan));
   return known.get(layout);
 }
+
+/** The doors one shelters behind in a storm: x, z of each in turn. */
+export const doorsOf = (layout: string): readonly number[] => PLANS[layout]?.doors ?? [];
