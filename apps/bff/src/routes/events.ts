@@ -4,6 +4,8 @@ import {
   zChangeScenarioPath,
   zDeleteScenarioPath,
   zGetEventsQuery,
+  zMovePlayer,
+  zMovePlayerPath,
   zNewDustWall,
   zNewEvent,
   zBreakMachinePath,
@@ -44,6 +46,16 @@ export function eventsRoutes(simulation: UniversesimulatorClient) {
         await simulation.breakMachine(token(c), c.req.valid('param').id);
         return c.body(null, 201);
       })
+      .post(
+        '/players/:id/move',
+        requirePermission('simulation.manage'),
+        validate('param', zMovePlayerPath),
+        validate('json', zMovePlayer),
+        async (c) => {
+          await simulation.movePlayer(token(c), c.req.valid('param').id, c.req.valid('json'));
+          return c.body(null, 202);
+        },
+      )
       .post('/dust-walls', plan, validate('json', zNewDustWall), async (c) => {
         await simulation.callDustWall(token(c), c.req.valid('json'));
         return c.body(null, 201);

@@ -178,6 +178,7 @@ export const en = {
       scenarioEdit: 'changed a scenario',
       scenarioDelete: 'deleted a scenario',
       machineBreak: 'broke a machine down',
+      playerMove: 'moved someone in the game',
       wallCall: 'called a wall of dust',
       wallRemove: 'made a wall of dust vanish',
       npcSwitch: 'changed the switch of the NPCs',
@@ -468,6 +469,7 @@ export const en = {
     everywhere: 'Everywhere else',
   },
   placing: {
+    live: 'If in the game, they are moved there too, onto the ground, within seconds.',
     savedOnly:
       'Only the saved position changes: a connected player does not move, and the game may write over it.',
     choose: 'What to build? Then click the ground.',

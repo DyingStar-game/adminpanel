@@ -219,3 +219,15 @@ export const zPanelOrder = zOrderInput
     path: ['originVillageId'],
   });
 export type PanelOrder = z.infer<typeof zPanelOrder>;
+
+/** Where a player or an NPC in the game is sent (`POST /api/admin/players/{id}/move`). */
+export const zMovePlayer = z.strictObject({
+  /** The planet's name in the game: its scene (`tarsis_3`). */
+  planet: z.string().min(1).max(64),
+  /** The direction from the planet's centre; the game finds the ground there. */
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+});
+export type MovePlayer = z.infer<typeof zMovePlayer>;
+export const zMovePlayerPath = z.object({ id: z.uuid() });

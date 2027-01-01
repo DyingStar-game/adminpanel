@@ -5,13 +5,15 @@ import { useChildrenCounts } from '@/hooks/queries';
 import { useItemCheck } from '@/hooks/useItemCheck';
 import { ApiError } from '@/lib/api';
 import { useView } from '~/stores/view';
+import { useMoveInGame } from './useMoveInGame';
 import type { Placement } from './usePlacement';
 
 /**
  * Doing what is being placed: the same checks and the same writes as the panel's own forms (ADR
  * 0009, 0017, 0022). What the game changed meanwhile is read again, never written over.
  */
-export function usePlacing(placement: Placement | null) {
+export function usePlacing(placement: Placement | null, planet: string) {
+  const inGame = useMoveInGame(placement?.placing, planet);
   const { place, select } = useView.getState();
   const update = useUpdateItem();
   const duplicate = useDuplicateItem();
@@ -54,6 +56,7 @@ export function usePlacing(placement: Placement | null) {
         base: item.object_data,
         changes,
       });
+      await inGame.send(item.object_uuid);
       place(null);
     } catch (error) {
       if (error instanceof ApiError && error.code === ErrorCode.editConflict) {
@@ -64,6 +67,7 @@ export function usePlacing(placement: Placement | null) {
   };
   return {
     run,
+    sends: inGame.applies,
     /** What it holds, copied with it. */
     contents,
     problem,
@@ -71,6 +75,6 @@ export function usePlacing(placement: Placement | null) {
     unchecked: check.failed,
     /** Warned already: doing it again does it. */
     anyway: check.confirming(moved),
-    pending: update.isPending || duplicate.isPending || check.checking,
+    pending: update.isPending || duplicate.isPending || check.checking || inGame.pending,
   };
 }

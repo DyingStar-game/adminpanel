@@ -186,6 +186,7 @@ export const fr: typeof en = {
       scenarioEdit: 'a modifié un scénario',
       scenarioDelete: 'a supprimé un scénario',
       machineBreak: 'a fait tomber une machine en panne',
+      playerMove: 'a déplacé quelqu’un dans le jeu',
       wallCall: 'a lancé un mur de poussière',
       wallRemove: 'a fait disparaître un mur de poussière',
       npcSwitch: 'a changé l’interrupteur des PNJ',
@@ -478,6 +479,7 @@ export const fr: typeof en = {
     everywhere: 'Partout ailleurs',
   },
   placing: {
+    live: 'S’il est en jeu, il y est aussi déplacé, au sol, dans les secondes qui suivent.',
     savedOnly:
       'Seule la position enregistrée change : un joueur connecté ne bouge pas, et le jeu peut la réécrire.',
     choose: 'Que construire ? Cliquez ensuite au sol.',

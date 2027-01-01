@@ -72,6 +72,7 @@ export const ACTION_NAMES: Record<string, ActionName> = {
   'events DELETE /:id': 'eventCancel',
   'events POST /dust-walls': 'wallCall',
   'events POST /machines/:id/break': 'machineBreak',
+  'events POST /players/:id/move': 'playerMove',
   'events POST /runs': 'scenarioPlay',
   'events DELETE /runs/:id': 'scenarioStop',
   'events POST /scenarios': 'scenarioCreate',

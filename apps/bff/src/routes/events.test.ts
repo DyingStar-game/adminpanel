@@ -231,3 +231,19 @@ it('lists the machines, and breaks the chosen one for who may plan', async () =>
   expect((await request(`/api/events/machines/${id}/break`, post({}))).status).toBe(201);
   expect(broken).toBe(id);
 });
+
+it('sends a player somewhere in the game, for who runs the simulation', async () => {
+  const { request } = buildApp();
+  const id = '00000000-0000-4000-8000-000000000002';
+  let sent: unknown;
+  mswServer.use(
+    http.post('*/api/admin/players/:id/move', async ({ request, params }) => {
+      sent = { id: params.id, ...((await request.json()) as object) };
+      return new HttpResponse(null, { status: 202 });
+    }),
+  );
+  const to = { planet: 'tarsis_3', x: 0, y: 1, z: 0 };
+  expect((await request(`/api/events/players/${id}/move`, post(to))).status).toBe(202);
+  expect(sent).toEqual({ id, ...to });
+  expect((await request(`/api/events/players/${id}/move`, post({ x: 1 }))).status).toBe(400);
+});
