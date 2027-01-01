@@ -67,6 +67,8 @@ out vec4 pixel;
 float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   if (!shadow && at.y > cut) discard;
+  // What is under the ground casts no shadow on it.
+  if (shadow && at.y < -0.5) discard;
   if (shadow) { pixel = vec4(0.0, 0.0, 0.0, 0.42 * day * color.a); return; }
   vec3 n = normalize(normal);
   // The far wall of an open building, seen from within.
@@ -175,7 +177,7 @@ export const cutAt = (metresPerPixel: number) =>
 /** Half the depth drawn around a town's middle (metres): its size, and its highest mast. */
 const DEPTH = 16_000;
 /** Towns kept on the graphics card. */
-const KEPT = 8;
+const KEPT = 24;
 
 /** Where a town lies for the graphics card: what `VIEW` asks for. */
 export function townFrame(

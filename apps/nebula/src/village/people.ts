@@ -1,3 +1,4 @@
+import { levelHeight } from '~/mine/floors';
 import { dot, type V } from '@dyingstar-admin/schemas';
 import { crowdOf } from '~/crowd/crowd';
 import type { Clock } from '~/lib/sky';
@@ -93,7 +94,8 @@ export function peopleOf(
     const [x = 0, z = 0, level = 0] = posts[i] ?? [];
     if (floor !== null && level !== floor) return;
     const coat = COATS[crowd.roleOf(citizen)];
-    solids.set([...facing(width, height, 0, 1), x, UNDERGROUND + height / 2, z, ...coat, 1], k);
+    const y = levelHeight(level, floor) + UNDERGROUND;
+    solids.set([...facing(width, height, 0, 1), x, y + height / 2, z, ...coat, 1], k);
     k += SOLID_FLOATS;
   });
   return solids.subarray(0, k);
@@ -119,7 +121,7 @@ const SITTING = 1.3;
  * their seat when one of its vehicles says they are in it.
  */
 export function named(
-  { at, seated }: Town,
+  { at, seated, below, cave }: Town,
   radius: number,
   someones: readonly Someone[],
 ): Float32Array {
@@ -135,8 +137,10 @@ export function named(
       }
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
       if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
-      // One down a mine or a cave is seen from above: on the floors laid over the ground.
-      const y = up < -2 ? UNDERGROUND : up;
+      const under = up < -2;
+      if (cave && !under) return [];
+      // Under the ground, on the floor they are on when the town draws it.
+      const y = under ? (below ? below(up) + UNDERGROUND : UNDERGROUND) : up;
       return [...facing(width, height, 0, 1), x, y + height / 2, z, ...coat, 1];
     }),
   );

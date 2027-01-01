@@ -10,6 +10,7 @@ import { onLevel } from '~/lib/levels';
 import { useMachineMarks } from '~/hooks/useMachineMarks';
 import { REACH_METRES, useTowns, type Nearby } from '~/hooks/useTowns';
 import { useGameMapOf } from '~/hooks/useGameMap';
+import { caveTown } from '~/village/caveTown';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
 import { usePlacement } from '~/hooks/usePlacement';
@@ -181,6 +182,7 @@ export function UniverseCanvas({
   const towns = useTowns(body?.id, near, floor);
   const { caves, servers } = useGameMapOf(body);
   const splitShown = useView((s) => s.splitShown);
+  const hollows = useMemo(() => caves.map(caveTown), [caves]);
   const depths = useMemo(
     () => towns.reduce<number[]>((d, t) => (t.depths.length > d.length ? t.depths : d), []),
     [towns],
@@ -250,7 +252,7 @@ export function UniverseCanvas({
       heat,
       events,
       ground,
-      towns,
+      towns: [...towns, ...hollows],
       caves,
       servers: splitShown ? servers : [],
       weather,
@@ -287,6 +289,7 @@ export function UniverseCanvas({
     ground,
     towns,
     caves,
+    hollows,
     servers,
     splitShown,
     machines,
