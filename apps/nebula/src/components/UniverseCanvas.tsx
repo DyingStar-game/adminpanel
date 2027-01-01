@@ -6,7 +6,7 @@ import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
 import { useMachineMarks } from '~/hooks/useMachineMarks';
-import { useTowns, type Nearby } from '~/hooks/useTowns';
+import { REACH_METRES, useTowns, type Nearby } from '~/hooks/useTowns';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
 import { usePlacement } from '~/hooks/usePlacement';
@@ -29,7 +29,7 @@ import {
   zoomAt,
   type Camera,
 } from '~/lib/camera';
-import type { Mark, MarkKind } from '~/lib/marks';
+import { groundDistance, type Mark, type MarkKind } from '~/lib/marks';
 import { subjectOf } from '~/lib/subjects';
 import { levelAtZoom } from '~/lib/powers';
 import { buildTerritories, villagesUnder } from '~/lib/territories';
@@ -85,6 +85,17 @@ const LIFE_FRAME_MS = 33;
 /** Scrolling out past the whole globe leaves for the system. */
 const LEAVE_AT = 0.995;
 const CLICK_SLOP = 4;
+
+/** Those no village draws with the rest of what stands around it. */
+function parkedVehicles(marks: readonly Mark[], radius: number) {
+  const villages = marks.filter((m) => m.kind === 'village');
+  return marks.filter(
+    (m) =>
+      m.kind === 'vehicle' &&
+      !m.inside &&
+      villages.every((v) => groundDistance(v.at, m.at, radius) > REACH_METRES.village),
+  );
+}
 
 /**
  * The map: the system on its orbits, or a body from its globe to its streets, on one 2D canvas
@@ -222,6 +233,7 @@ export function UniverseCanvas({
           : [],
       ),
       fields: marks.filter((m) => m.objectType === 'miningzone'),
+      parked: parkedVehicles(marks, body.radius),
       shown: new Set([...subject.marks, ...(subject.also ?? [])]),
       territories,
       heat,

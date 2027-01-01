@@ -75,3 +75,11 @@ it('draws people up close whatever the subject, its own things and villages from
   expect(drawnOn('village', shown, 500)).toBe(true);
   expect(drawnOn('rock', shown, 5)).toBe(false);
 });
+
+it('draws up close a vehicle parked away from every village, by itself', () => {
+  const camera = { lat: 0, lon: 0, metresPerPixel: 0.5 };
+  const view = { width: 800, height: 600 };
+  const at = directionOf(0, 0);
+  const scene = { streets: [], fields: [], radius: 6e6, parked: [{ id: 'truck', at }] };
+  expect(placesNear(scene, camera, view)).toEqual([{ id: 'truck', at, field: false, alone: true }]);
+});

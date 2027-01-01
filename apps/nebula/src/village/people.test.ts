@@ -28,8 +28,8 @@ const HOUR = 3750;
 const clock = { day: 24 * HOUR, hourAt: (_: unknown, now: number) => (now / HOUR) % 24 };
 /** Everyone, once their days are all worked out. */
 function people(of: Town, now: number) {
-  for (let i = 0; i < 200; i++) peopleOf(of, 250, clock, now, 0.2);
-  const all = peopleOf(of, 250, clock, now, 0.2);
+  for (let i = 0; i < 200; i++) peopleOf(of, 250, clock, now);
+  const all = peopleOf(of, 250, clock, now);
   return Array.from({ length: all.length / SOLID_FLOATS }, (_, i) => [
     all[i * SOLID_FLOATS + 9] ?? 0,
     all[i * SOLID_FLOATS + 11] ?? 0,
@@ -62,24 +62,25 @@ it('peoples a village no player came near from its population, and none without 
   expect(people(fresh, 19 * HOUR).length).toBeGreaterThan(150);
   const wild: Town = { ...town };
   delete wild.village;
-  expect(peopleOf(wild, 250, clock, 0, 1)).toHaveLength(0);
+  expect(peopleOf(wild, 250, clock, 0)).toHaveLength(0);
 });
 
 it('puts someone the game has there where it has them, in the colour of their sign', () => {
   const north = 100 / 6e6;
-  const here = named(town, 6e6, [{ at: [1, north, 0], color: '#ff0000' }], 0.2);
+  const here = named(town, 6e6, [{ at: [1, north, 0], color: '#ff0000' }]);
   expect(here[9]).toBeCloseTo(0);
   expect(here[11]).toBeCloseTo(-100, 0);
   expect([...here.slice(12, 16)]).toEqual([1, 0, 0, 1]);
   const elsewhere = { at: [0, 1, 0] as [number, number, number], color: '#ff0000' };
-  expect(named(town, 6e6, [elsewhere], 0.2)).toHaveLength(0);
+  expect(named(town, 6e6, [elsewhere])).toHaveLength(0);
 });
 
 it('has them look where they walk', () => {
   people(town, 19 * HOUR);
-  const [now, later] = [0, 0.2].map((t) =>
-    peopleOf(town, 250, clock, 19 * HOUR + t, 0.2).slice(),
-  ) as [Float32Array, Float32Array];
+  const [now, later] = [0, 0.2].map((t) => peopleOf(town, 250, clock, 19 * HOUR + t).slice()) as [
+    Float32Array,
+    Float32Array,
+  ];
   expect(later).toHaveLength(now.length);
   let walkers = 0;
   for (let k = 0; k < now.length; k += SOLID_FLOATS) {

@@ -15,3 +15,4 @@ await import('./map-colors.mjs');
 await import('./motions.mjs');
 await import('./crowd.mjs');
 await import('./dust-wall.mjs');
+await import('./vehicles.mjs');

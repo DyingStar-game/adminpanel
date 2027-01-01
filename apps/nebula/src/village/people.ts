@@ -4,8 +4,11 @@ import type { Clock } from '~/lib/sky';
 import type { Role } from '~/crowd/plan';
 import { frameAt, SOLID_FLOATS, type Town } from './town';
 
-/** A person, and the least they measure on the screen (pixels). */
-const SIZE = { width: 0.55, height: 1.75, pixels: 2.4 };
+/**
+ * A person, at their true size at every distance, like the buildings and vehicles around them:
+ * from too far to be seen, the signs of the map tell where people are.
+ */
+const SIZE = { width: 0.55, height: 1.75 };
 /** One coat for each role, so that one tells them apart at a glance; the legend shows the same. */
 export const COATS: Record<Role, readonly [number, number, number]> = {
   villager: [0.9, 0.86, 0.78],
@@ -40,15 +43,13 @@ export function peopleOf(
   clock: Clock,
   /** Seconds since 1970. */
   now: number,
-  metresPerPixel: number,
 ): Float32Array {
   const crowd = village && crowdOf(id, village, population, clock.day);
   if (!crowd) return new Float32Array();
   crowd.look(clock.hourAt(at, now), now);
   if (solids.length < crowd.known * SOLID_FLOATS)
     solids = new Float32Array(crowd.shown * SOLID_FLOATS);
-  const width = Math.max(SIZE.width, SIZE.pixels * metresPerPixel);
-  const height = Math.max(SIZE.height, 1.6 * width);
+  const { width, height } = SIZE;
   const [cos, sin] = [Math.cos(village.turn), Math.sin(village.turn)];
   let k = 0;
   for (let i = 0; i < crowd.known; i++) {
@@ -90,19 +91,11 @@ export interface Someone {
 }
 /** Further than this from a town, they are not of it (metres). */
 const REACH = 3_000;
-/** A person's least size on the screen, twice a passer-by's: one looks for them. */
-const NAMED_PIXELS = 4.5;
 
 /** Those the game has in a town, where it has them, each in the colour of their sign. */
-export function named(
-  { at }: Town,
-  radius: number,
-  someones: readonly Someone[],
-  metresPerPixel: number,
-): Float32Array {
+export function named({ at }: Town, radius: number, someones: readonly Someone[]): Float32Array {
   const { east, south } = frameAt(at);
-  const width = Math.max(SIZE.width, NAMED_PIXELS * metresPerPixel);
-  const height = Math.max(SIZE.height, 2.2 * width);
+  const { width, height } = SIZE;
   return new Float32Array(
     someones.flatMap(({ at: place, color, up = 0 }) => {
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];

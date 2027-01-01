@@ -10,6 +10,7 @@ import {
   type Shape,
   type Solid,
 } from './kit';
+import { vehicleOf } from './vehicle';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -154,7 +155,8 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       continue;
     }
     const solids = solidsOf(item.scene, item.homes);
-    if (solids.length > 0) built++;
+    // A truck parked in a village nobody came near does not stand for its buildings.
+    if (solids.length > 0 && !vehicleOf(item.scene ?? '')) built++;
     add(solids, item.x, item.z, item.turn, 1, toneFor(item.scene));
     add(insideOf(item.scene, item.homes), item.x, item.z, item.turn, 1, WOOD, inside);
   }

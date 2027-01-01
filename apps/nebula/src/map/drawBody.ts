@@ -57,6 +57,8 @@ export interface BodyScene {
   clock: Clock;
   /** NPCs and players, where the game has them; indoors they show with the roofs off. */
   someones: readonly Someone[];
+  /** Vehicles away from any village: nothing else would draw them up close. */
+  parked: readonly { id: string; at: V }[];
   /** Fields of rocks to mine. */
   fields: { id: string; at: V }[];
   /** Inhabitants of each simulated village, and how far its streets go. */
@@ -126,26 +128,43 @@ export const networkLines = (network: Network | undefined, paths: Paths) =>
 
 /** At most this many villages are seen at once, the closest to the middle first. */
 const MOST_TOWNS = 4;
+const MOST_PARKED = 12;
 
 /** The villages and fields in view, once one is close enough to see what they are made of. */
 export function placesNear(
-  { streets, fields, radius }: Pick<BodyScene, 'streets' | 'fields' | 'radius'>,
+  {
+    streets,
+    fields,
+    parked = [],
+    radius,
+  }: Pick<BodyScene, 'streets' | 'fields' | 'radius'> & { parked?: BodyScene['parked'] },
   camera: Camera,
   view: Viewport,
-): { id: string; at: V; field: boolean }[] {
+): { id: string; at: V; field: boolean; alone?: boolean }[] {
   if (camera.metresPerPixel > TOWNS_METRES_PER_PIXEL) return [];
   const { toScreen } = createProjection(camera, view, radius);
-  const places = [
-    ...streets.map(({ id, at }) => ({ id, at, field: false })),
-    ...fields.map(({ id, at }) => ({ id, at, field: true })),
+  const closest = <T extends { at: V }>(places: readonly T[], most: number) =>
+    places
+      .map((place) => ({ place, ...toScreen(place.at) }))
+      .filter((v) => v.front && inView(v.x, v.y, view, TOWN_REACH_METRES / camera.metresPerPixel))
+      .map((v) => ({ ...v, away: Math.hypot(v.x - view.width / 2, v.y - view.height / 2) }))
+      .sort((a, b) => a.away - b.away)
+      .slice(0, most)
+      .map((v) => v.place);
+  return [
+    ...closest(
+      [
+        ...streets.map(({ id, at }) => ({ id, at, field: false })),
+        ...fields.map(({ id, at }) => ({ id, at, field: true })),
+      ],
+      MOST_TOWNS,
+    ),
+    // Counted apart: a car park never keeps a village from being drawn.
+    ...closest(
+      parked.map(({ id, at }) => ({ id, at, field: false, alone: true })),
+      MOST_PARKED,
+    ),
   ];
-  return places
-    .map((place) => ({ ...place, ...toScreen(place.at) }))
-    .filter((v) => v.front && inView(v.x, v.y, view, TOWN_REACH_METRES / camera.metresPerPixel))
-    .map((v) => ({ ...v, away: Math.hypot(v.x - view.width / 2, v.y - view.height / 2) }))
-    .sort((a, b) => a.away - b.away)
-    .slice(0, MOST_TOWNS)
-    .map(({ id, at, field }) => ({ id, at, field }));
 }
 
 let painter: HeatPainter | undefined;
@@ -181,10 +200,8 @@ export function drawBody(
     const { metresPerPixel } = camera;
     const walks = scene.crowd && metresPerPixel < STREETS_METRES_PER_PIXEL;
     const people = (town: Town) => [
-      ...(walks
-        ? [peopleOf(town, population.get(town.id) ?? 0, clock, Date.now() / 1000, metresPerPixel)]
-        : []),
-      named(town, scene.radius, scene.someones, metresPerPixel),
+      ...(walks ? [peopleOf(town, population.get(town.id) ?? 0, clock, Date.now() / 1000)] : []),
+      named(town, scene.radius, scene.someones),
     ];
     const image = townPainter.paint(view, metresPerPixel, projection, sun, towns, ratio, people);
     if (image) {
