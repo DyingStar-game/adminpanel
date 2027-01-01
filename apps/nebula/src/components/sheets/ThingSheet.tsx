@@ -7,6 +7,8 @@ import { useNebulaText } from '~/i18n';
 import { isDay, type Body } from '~/lib/bodies';
 import { nearest, type Mark } from '~/lib/marks';
 import { useView } from '~/stores/view';
+import { useGameMapOf } from '~/hooks/useGameMap';
+import { inCave } from '~/lib/caves';
 import { ChainSheet } from './ChainSheet';
 import { CorporationSheet } from './CorporationSheet';
 import { LawSheet } from './LawSheet';
@@ -37,6 +39,7 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
   const { n, locale } = useNebulaText();
   const selection = useView((s) => s.selection);
   const mark = usePicked(selection, world);
+  const { caves } = useGameMapOf(body);
   if (!selection) return null;
   if (selection.kind === 'route') {
     const route = world.network?.routes.find((r) => r.id === selection.id);
@@ -65,6 +68,22 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
   if (!mark) return <PersonSheet selection={selection} world={world} />;
   return <Of mark={mark} where={whereIs(mark)} body={body} world={world} eventful={eventful} />;
 
+  /** The cave whoever may go under the ground is in. */
+  function underground({ at, height }: Mark): string[] {
+    if (height === undefined) return [];
+    const r = body.radius + height;
+    const found = inCave(caves, [at[0] * r, at[1] * r, at[2] * r]);
+    if (!found) return [];
+    const { cave, room, depth } = found;
+    return [
+      n(room ? 'sheet.inRoom' : 'sheet.inCave', {
+        cave: cave.name,
+        room: room?.name ?? '',
+        depth: formatDistance(depth, locale),
+      }),
+    ];
+  }
+
   function whereIs(of: Mark): string {
     const { lat, lon } = latLonOf(of.at);
     const degrees = (value: number) => `${value.toFixed(3)}°`;
@@ -88,6 +107,7 @@ export function ThingSheet({ body, world, sun, eventful = null }: ThingSheetProp
       ...(of.inside ? [n('sheet.inside')] : []),
       n(isDay(of.at, sun) ? 'sheet.day' : 'sheet.night'),
       n('sheet.coordinates', { lat: degrees(lat), lon: degrees(lon) }),
+      ...underground(of),
     ].join(' · ');
   }
 }

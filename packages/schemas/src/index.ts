@@ -16,3 +16,4 @@ export * from './terrain';
 export * from './surroundings';
 export * from './weather';
 export * from './team';
+export * from './diagnostics';

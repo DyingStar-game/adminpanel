@@ -170,6 +170,7 @@ export function universesimulatorRoutes(
         c.json(await simulation.past(token(c.var.session), c.req.valid('query'))),
       )
       .get('/roads', async (c) => c.json(await simulation.roads(token(c.var.session))))
+      .get('/game-map', async (c) => c.json(await simulation.gameMap(token(c.var.session))))
       .get('/villages', validate('query', fromQuery(zListVillagesQuery)), async (c) =>
         c.json(await simulation.villages(token(c.var.session), c.req.valid('query'))),
       )

@@ -48,6 +48,7 @@ import { createItemsService } from './services/items';
 import { createJournal, type Journal } from './services/journal';
 import { memoryTeamStore, type TeamStore } from './storage/teamStore';
 import { refuseStale } from './lib/stale';
+import { diagnose, type ServiceUrls } from './services/diagnostics';
 
 export const VERSION = '0.1.0';
 
@@ -69,6 +70,8 @@ export interface AppOptions {
   environment?: string;
   /** The game server of this environment, shown in the top bar. */
   gameServerName?: string;
+  /** Where each game service is, for the diagnostics; one without an address is not set. */
+  serviceUrls?: ServiceUrls;
   /**
    * Persistence of this game server (ADR 0024); unset, the item routes answer 404 and the SPA
    * hides persistence.
@@ -130,10 +133,14 @@ export interface AppOptions {
 }
 
 /** Builds the BFF application. Kept separate from the server so tests can call `app.request()`. */
+/** A service that takes longer to answer a probe counts as not answering it. */
+const DIAGNOSTIC_TIMEOUT_MS = 5000;
+
 export function createApp({
   auth,
   environment = 'testing',
   gameServerName = 'Game server',
+  serviceUrls = {},
   persistenceUrl,
   social,
   economie,
@@ -212,6 +219,9 @@ export function createApp({
         // The cluster NPC client's studio, linked from the NPCs section (ADR 0033).
         npcStudioUrl: npc && npcStudioUrl ? npcStudioUrl.replace(/\/+$/, '') : null,
       }),
+    )
+    .get('/diagnostics', async (c) =>
+      c.json(await diagnose(serviceUrls, c.var.session?.tokens.accessToken, DIAGNOSTIC_TIMEOUT_MS)),
     )
     .get('/definitions', async (c) => c.json(await definitions.list()))
     .get('/definitions/:type', async (c) => {

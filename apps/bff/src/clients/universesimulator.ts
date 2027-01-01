@@ -62,6 +62,7 @@ import {
   zUpsertVillagePolicyResponse,
   zUpsertWarehouseCapacityResponse,
   type MovePlayer,
+  zGameMap,
   type NewDustWall,
   type NewEvent,
   type NewRun,
@@ -125,6 +126,7 @@ export function createUniversesimulatorClient({
       get(token, admin('/machines'), zListVillageMachinesResponse, query),
     breakMachine: (token: Token, machineId: string) =>
       call('POST', token, admin(`/machines/${id(machineId)}/break`), z.unknown()),
+    gameMap: (token: Token) => get(token, admin('/game-map'), zGameMap),
     movePlayer: (token: Token, playerId: string, body: MovePlayer) =>
       call('POST', token, admin(`/players/${id(playerId)}/move`), z.unknown(), { body }),
     callDustWall: (token: Token, body: NewDustWall) =>

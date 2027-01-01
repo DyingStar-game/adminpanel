@@ -39,6 +39,9 @@ interface ViewState {
   level: PoliticalLevel | null;
   /** The only level of the mines that shows; all of them when null. */
   floor: number | null;
+  /** Whether the game servers' zones are drawn. */
+  splitShown: boolean;
+  showSplit: (shown: boolean) => void;
   /** Dots moving on the map (`lib/traffic.ts`). */
   life: boolean;
   /** Where one went back to in time, over the economy; null in the present. */
@@ -114,6 +117,7 @@ export const useView = create<ViewState>()((set) => ({
   layers: {},
   level: null,
   floor: null,
+  splitShown: false,
   life: !reducedMotion(),
   moment: null,
   eventFamily: null,
@@ -152,6 +156,7 @@ export const useView = create<ViewState>()((set) => ({
   setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
   setLevel: (level) => set({ level }),
   setFloor: (floor) => set({ floor }),
+  showSplit: (splitShown) => set({ splitShown }),
   setLife: (life) => set({ life }),
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),

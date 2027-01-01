@@ -83,6 +83,17 @@ const market = env.MARKET_URL
 const app = createApp({
   environment: env.ENVIRONMENT,
   gameServerName: env.GAME_SERVER_NAME,
+  serviceUrls: {
+    social: env.SOCIAL_URL,
+    economie: env.ECONOMIE_URL,
+    universesimulator: env.UNIVERSESIMULATOR_URL,
+    npc: env.NPC_URL,
+    law: env.LAW_URL,
+    weather: env.WEATHER_URL,
+    mission: env.MISSION_URL,
+    inventory: env.INVENTORY_URL,
+    market: env.MARKET_URL,
+  },
   persistenceUrl: env.PERSISTENCE_URL,
   social,
   economie,

@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useNebulaText } from '~/i18n';
 import type { Body } from '~/lib/bodies';
 import { failuresOf } from '~/lib/diagnostics';
+import { GameServers, Services } from './Connections';
 
 interface DiagnosticsProps {
   body: Body | undefined;
@@ -67,6 +68,8 @@ function Report({ body, roads }: DiagnosticsProps) {
           ))}
         </ul>
       )}
+      <GameServers />
+      <Services />
     </>
   );
 }

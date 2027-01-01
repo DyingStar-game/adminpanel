@@ -20,6 +20,9 @@ import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
 import type { ZoneSpot } from '~/lib/zones';
+import type { Cave } from '@dyingstar-admin/contracts/universesimulator';
+import { drawCaves } from './drawCaves';
+import { drawServers, type Server } from './drawServers';
 import type { Announced } from '~/lib/events';
 import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
@@ -59,6 +62,10 @@ export interface BodyScene {
   someones: readonly Someone[];
   /** Vehicles away from any village: nothing else would draw them up close. */
   parked: readonly { id: string; at: V }[];
+  /** What is dug under the ground looked at. */
+  caves: readonly Cave[];
+  /** The game servers and what each simulates of it; none when it is not asked for. */
+  servers: readonly Server[];
   /** Fields of rocks to mine. */
   fields: { id: string; at: V }[];
   /** Inhabitants of each simulated village, and how far its streets go. */
@@ -224,6 +231,8 @@ export function drawBody(
     scene.radius,
     scene.selection?.id,
   );
+  drawCaves(ctx, view, projection, scene.caves, camera.metresPerPixel);
+  drawServers(ctx, projection, scene.servers, scene.radius, (s) => `${s.name} · ${s.players}`);
   drawStreets(ctx, view, camera, projection, scene, seconds);
   drawTrips(ctx, view, projection, scene, seconds);
   const marks = drawMarks(ctx, view, camera, projection, scene);

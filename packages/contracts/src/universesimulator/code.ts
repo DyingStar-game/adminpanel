@@ -231,3 +231,43 @@ export const zMovePlayer = z.strictObject({
 });
 export type MovePlayer = z.infer<typeof zMovePlayer>;
 export const zMovePlayerPath = z.object({ id: z.uuid() });
+
+const zPoint = z.tuple([z.number(), z.number(), z.number()]);
+
+/** A cave as the game digs it: points of its planet's frame, in metres. */
+export const zCave = z.object({
+  planet: z.string(),
+  id: z.string(),
+  name: z.string(),
+  entrance: zPoint,
+  rooms: z.array(z.object({ name: z.string(), at: zPoint, radius: z.number() })),
+  galleries: z.array(z.object({ width: z.number(), points: z.array(zPoint) })),
+});
+export type Cave = z.infer<typeof zCave>;
+
+/** The part of the world a game server simulates. */
+export const zServerZone = z.object({
+  /** The planet's name in the game; null: open space. */
+  planet: z.string().nullable(),
+  /** A box of the planet's frame (metres); null: the whole of it. */
+  bounds: z
+    .object({
+      min_x: z.number(),
+      max_x: z.number(),
+      min_y: z.number(),
+      max_y: z.number(),
+      min_z: z.number(),
+      max_z: z.number(),
+    })
+    .nullable(),
+});
+export type ServerZone = z.infer<typeof zServerZone>;
+
+/** The world as the game servers hold it (`GET /api/admin/game-map`). */
+export const zGameMap = z.object({
+  servers: z.array(
+    z.object({ name: z.string(), players: z.number(), zones: z.array(zServerZone) }),
+  ),
+  caves: z.array(zCave),
+});
+export type GameMap = z.infer<typeof zGameMap>;

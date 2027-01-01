@@ -9,6 +9,7 @@ import { MineLevels } from './MineLevels';
 import { onLevel } from '~/lib/levels';
 import { useMachineMarks } from '~/hooks/useMachineMarks';
 import { REACH_METRES, useTowns, type Nearby } from '~/hooks/useTowns';
+import { useGameMapOf } from '~/hooks/useGameMap';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
 import { usePlacement } from '~/hooks/usePlacement';
@@ -178,6 +179,8 @@ export function UniverseCanvas({
   const ground = useGround(body);
   const floor = useView((s) => s.floor);
   const towns = useTowns(body?.id, near, floor);
+  const { caves, servers } = useGameMapOf(body);
+  const splitShown = useView((s) => s.splitShown);
   const depths = useMemo(
     () => towns.reduce<number[]>((d, t) => (t.depths.length > d.length ? t.depths : d), []),
     [towns],
@@ -248,6 +251,8 @@ export function UniverseCanvas({
       events,
       ground,
       towns,
+      caves,
+      servers: splitShown ? servers : [],
       weather,
       routes: networkLines(network, paths),
       routeStyle: subject.routes,
@@ -281,6 +286,9 @@ export function UniverseCanvas({
     events,
     ground,
     towns,
+    caves,
+    servers,
+    splitShown,
     machines,
     weather,
     zones,
