@@ -12,6 +12,7 @@ import { mineralText, readable, typeText } from '~/lib/words';
 import { useView } from '~/stores/view';
 import { CrateFate } from './CrateFate';
 import { ObjectContents } from './ObjectContents';
+import { Machines } from './Machines';
 import { Sheet } from './Sheet';
 
 /** Anything else the game saves there: its page, and what may be done to it. */
@@ -74,6 +75,7 @@ export function ObjectSheet({ mark, where, body }: { mark: Mark; where: string; 
       {item && mark.objectType === 'crate_container' && (
         <CrateFate data={item.object_data} kept={!!holder} />
       )}
+      <Machines id={mark.id} />
       {item && <ObjectContents item={item} holder={holder ?? undefined} />}
       {can('persistence.delete') && (
         <button

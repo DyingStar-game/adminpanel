@@ -20,6 +20,7 @@ import {
   zForecastVillageResponse,
   zGetDashboardResponse,
   zGetEventsResponse,
+  zListVillageMachinesResponse,
   zGetIncomingResponse,
   zGetLocalPricesResponse,
   zGetOrderResponse,
@@ -48,6 +49,7 @@ import {
   zGetPopulationEconomyResponse,
   zGetPopulationHistoryResponse,
   zGetPopulationResponse,
+  zGetVillagePopulationResponse,
   zListNotablesResponse,
   zListPostsResponse,
   zPutPopulationSettingResponse,
@@ -59,6 +61,9 @@ import {
   zUpsertTravelRouteResponse,
   zUpsertVillagePolicyResponse,
   zUpsertWarehouseCapacityResponse,
+  type MovePlayer,
+  zGameMap,
+  type NewDustWall,
   type NewEvent,
   type NewRun,
   type NewScenario,
@@ -117,6 +122,15 @@ export function createUniversesimulatorClient({
     events: (token: Token, query: Query) => get(token, admin('/events'), zGetEventsResponse, query),
     planEvent: (token: Token, body: NewEvent) =>
       call('POST', token, admin('/events'), zPlanEventResponse, { body }),
+    machines: (token: Token, query: Query) =>
+      get(token, admin('/machines'), zListVillageMachinesResponse, query),
+    breakMachine: (token: Token, machineId: string) =>
+      call('POST', token, admin(`/machines/${id(machineId)}/break`), z.unknown()),
+    gameMap: (token: Token) => get(token, admin('/game-map'), zGameMap),
+    movePlayer: (token: Token, playerId: string, body: MovePlayer) =>
+      call('POST', token, admin(`/players/${id(playerId)}/move`), z.unknown(), { body }),
+    callDustWall: (token: Token, body: NewDustWall) =>
+      call('POST', token, admin('/dust-walls'), z.unknown(), { body }),
     cancelEvent: (token: Token, eventId: string) =>
       call('DELETE', token, admin(`/events/${id(eventId)}`), zCancelEventResponse),
     playEvents: (token: Token, body: NewRun) =>
@@ -237,6 +251,9 @@ export function createUniversesimulatorClient({
       get(token, admin('/population/notables'), zListNotablesResponse, query),
     posts: (token: Token, query: Query) =>
       get(token, admin('/population/posts'), zListPostsResponse, query),
+    /** The figures the game reads to draw a village's crowd. */
+    villageFacts: (token: Token, villageId: string) =>
+      get(token, `/villages/${id(villageId)}/population`, zGetVillagePopulationResponse),
     /** Names who holds a post; null leaves it vacant, for the village's own rule to fill. */
     namePost: (token: Token, villageId: string, post: string, body: PanelPostHolder) =>
       call(

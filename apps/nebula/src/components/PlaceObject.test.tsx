@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import type { Permission } from '@dyingstar-admin/schemas';
 import { ids } from '@dyingstar-admin/testing';
 import { useInProcessBff } from '@/test/bff';
+import { server } from '@/test/server';
 import { useItemActions } from '@/stores/itemActions';
 import { NOWHERE, type Placing } from '~/lib/placing';
 import { useView } from '~/stores/view';
@@ -19,10 +22,10 @@ const truck: Placing = {
   of: { kind: 'vehicle', id: ids.vehicle },
   name: 'Truck',
 };
-const useShown = (placing: Placing) => {
+const useShown = (placing: Placing, more: Permission[] = []) => {
   const bff = useInProcessBff();
   renderNebula(<PlaceObject world={around} body={planet} />, {
-    permissions: ['persistence.read', 'persistence.write'],
+    permissions: ['persistence.read', 'persistence.write', ...more],
     view: { placing },
   });
   return bff;
@@ -94,4 +97,19 @@ it('takes nothing out of a thing that is itself inside another', async () => {
   useShown({ ...truck, of: { kind: 'object', id: ids.orphanComponent } });
   expect(await screen.findByText(/^It is inside something/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Move here' })).not.toBeInTheDocument();
+});
+
+it('moves a player in the game too, onto the ground clicked', async () => {
+  let sent: unknown;
+  useShown({ ...truck, of: { kind: 'player', id: ids.vehicle } }, ['simulation.manage']);
+  server.use(
+    http.post('*/api/events/players/:id/move', async ({ request }) => {
+      sent = await request.json();
+      return new HttpResponse(null, { status: 202 });
+    }),
+  );
+  expect(await screen.findByText(/moved there too/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
+  await expect.poll(() => sent).toEqual({ planet: 'tarsis_3', x: 0, y: 0, z: 1 });
 });

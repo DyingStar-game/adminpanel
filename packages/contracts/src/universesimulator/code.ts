@@ -152,9 +152,39 @@ export const zPanelForecast = zForecastInput
 export type PanelForecast = z.input<typeof zPanelForecast>;
 
 /** The settings of one village's economy to save, one at least (`PUT /api/admin/population/settings`). */
+/** What shapes the crowd one sees in a village, with the largest value the panel saves for each. */
+export const CROWD_SETTINGS = {
+  crowd_curfew_hour: 24,
+  status_refugee_share: 1,
+  status_worker_share: 1,
+  status_foreman_share: 1,
+  crowd_draw_cap: 2000,
+  crowd_transfer_days: 365,
+} as const;
+export type CrowdSetting = keyof typeof CROWD_SETTINGS;
+const CROWD_KEYS = Object.keys(CROWD_SETTINGS) as CrowdSetting[];
+
+const zSavedValues = z.partialRecord(
+  z.enum([...zVillageLever.options, ...CROWD_KEYS]),
+  z.number().min(0).max(1_000_000),
+);
+
+/** A village's crowd as the game is told it, with the settings behind it (`GET …/crowd`). */
+export const zVillageCrowd = z.object({
+  seed: z.string(),
+  size: z.number(),
+  inhabitants: z.number(),
+  shown: z.number(),
+  curfew: z.number(),
+  settled: z.number(),
+  shift: z.number(),
+  settings: z.record(z.enum(CROWD_KEYS), z.number()),
+});
+export type VillageCrowd = z.infer<typeof zVillageCrowd>;
+
 export const zPanelVillageSettings = z
   .object({
-    settings: zLeverValues.refine((values) => Object.keys(values).length > 0, {
+    settings: zSavedValues.refine((values) => Object.keys(values).length > 0, {
       message: 'At least one setting is required',
     }),
   })
@@ -189,3 +219,55 @@ export const zPanelOrder = zOrderInput
     path: ['originVillageId'],
   });
 export type PanelOrder = z.infer<typeof zPanelOrder>;
+
+/** Where a player or an NPC in the game is sent (`POST /api/admin/players/{id}/move`). */
+export const zMovePlayer = z.strictObject({
+  /** The planet's name in the game: its scene (`tarsis_3`). */
+  planet: z.string().min(1).max(64),
+  /** The direction from the planet's centre; the game finds the ground there. */
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+});
+export type MovePlayer = z.infer<typeof zMovePlayer>;
+export const zMovePlayerPath = z.object({ id: z.uuid() });
+
+const zPoint = z.tuple([z.number(), z.number(), z.number()]);
+
+/** A cave as the game digs it: points of its planet's frame, in metres. */
+export const zCave = z.object({
+  planet: z.string(),
+  id: z.string(),
+  name: z.string(),
+  entrance: zPoint,
+  rooms: z.array(z.object({ name: z.string(), at: zPoint, radius: z.number() })),
+  galleries: z.array(z.object({ width: z.number(), points: z.array(zPoint) })),
+});
+export type Cave = z.infer<typeof zCave>;
+
+/** The part of the world a game server simulates. */
+export const zServerZone = z.object({
+  /** The planet's name in the game; null: open space. */
+  planet: z.string().nullable(),
+  /** A box of the planet's frame (metres); null: the whole of it. */
+  bounds: z
+    .object({
+      min_x: z.number(),
+      max_x: z.number(),
+      min_y: z.number(),
+      max_y: z.number(),
+      min_z: z.number(),
+      max_z: z.number(),
+    })
+    .nullable(),
+});
+export type ServerZone = z.infer<typeof zServerZone>;
+
+/** The world as the game servers hold it (`GET /api/admin/game-map`). */
+export const zGameMap = z.object({
+  servers: z.array(
+    z.object({ name: z.string(), players: z.number(), zones: z.array(zServerZone) }),
+  ),
+  caves: z.array(zCave),
+});
+export type GameMap = z.infer<typeof zGameMap>;

@@ -5,7 +5,12 @@ import { announce, chosen, SOON_S } from '~/lib/events';
 import { clockOf } from '~/lib/sky';
 import { useGround } from '~/hooks/useGround';
 import { usePicked } from '~/hooks/usePicked';
-import { useTowns, type Nearby } from '~/hooks/useTowns';
+import { MineLevels } from './MineLevels';
+import { onLevel } from '~/lib/levels';
+import { useMachineMarks } from '~/hooks/useMachineMarks';
+import { REACH_METRES, useTowns, type Nearby } from '~/hooks/useTowns';
+import { useGameMapOf } from '~/hooks/useGameMap';
+import { caveTown } from '~/village/caveTown';
 import type { Eventful } from '~/hooks/useEvents';
 import { useHeat } from '~/hooks/useHeat';
 import { usePlacement } from '~/hooks/usePlacement';
@@ -28,7 +33,7 @@ import {
   zoomAt,
   type Camera,
 } from '~/lib/camera';
-import type { Mark, MarkKind } from '~/lib/marks';
+import { groundDistance, type Mark, type MarkKind } from '~/lib/marks';
 import { subjectOf } from '~/lib/subjects';
 import { levelAtZoom } from '~/lib/powers';
 import { buildTerritories, villagesUnder } from '~/lib/territories';
@@ -85,6 +90,17 @@ const LIFE_FRAME_MS = 33;
 const LEAVE_AT = 0.995;
 const CLICK_SLOP = 4;
 
+/** Vehicles and mines that no village draws with the rest of what stands around it. */
+function parkedVehicles(marks: readonly Mark[], radius: number) {
+  const villages = marks.filter((m) => m.kind === 'village');
+  return marks.filter(
+    (m) =>
+      (m.kind === 'vehicle' || m.objectType === 'mine') &&
+      !m.inside &&
+      villages.every((v) => groundDistance(v.at, m.at, radius) > REACH_METRES.village),
+  );
+}
+
 /**
  * The map: the system on its orbits, or a body from its globe to its streets, on one 2D canvas
  * (ADR 0035). It draws only while something moves; nothing is drawn in a hidden tab.
@@ -101,7 +117,7 @@ export function UniverseCanvas({
   const { n, locale } = useNebulaText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { subject: subjectId, selection, life, target, sending } = useView();
-  const pointing = useView((s) => !!(s.drawing ?? s.placing ?? s.noting));
+  const pointing = useView((s) => !!(s.drawing ?? s.placing ?? s.noting ?? s.aiming));
   const { select, enterBody, leaveBody, arrived, pointAt } = useView.getState();
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [metresPerPixel, setMetresPerPixel] = useState(1000);
@@ -162,7 +178,19 @@ export function UniverseCanvas({
     [people, notes, noting, body],
   );
   const ground = useGround(body);
-  const towns = useTowns(body?.id, near);
+  const floor = useView((s) => s.floor);
+  const towns = useTowns(body?.id, near, floor);
+  const { caves, servers } = useGameMapOf(body);
+  const splitShown = useView((s) => s.splitShown);
+  const hollows = useMemo(() => caves.map(caveTown), [caves]);
+  const depths = useMemo(
+    () => towns.reduce<number[]>((d, t) => (t.depths.length > d.length ? t.depths : d), []),
+    [towns],
+  );
+  const machines = useMachineMarks(
+    body?.id,
+    useMemo(() => near.filter((p) => !p.field).map((p) => p.id), [near]),
+  );
   const sky = useLayer(SKIES);
   const { data: over } = useWeather(body?.id, !!sky);
   const weather = useMemo(
@@ -205,23 +233,28 @@ export function UniverseCanvas({
           : [{ id: rock.id, kind: 'rock', objectType: 'miningrock', name: null, at: rock.at }],
       ),
     );
+    const present = onLevel(marks, floor, depths, body.radius);
     return {
       radius: body.radius,
       color: body.color,
       sun: sunDirection(body, byId),
-      marks: rocks.length ? [...marks, ...rocks] : marks,
-      someones: marks.flatMap((m) =>
+      // Rocks and machines are no marks of the world: they are there for who stands over them.
+      marks: [...present, ...rocks, ...machines.filter((m) => !at.has(m.id))],
+      someones: present.flatMap((m) =>
         m.kind === 'npc' || m.kind === 'player'
-          ? [{ at: m.at, color: markColor(m), up: m.up ?? 0 }]
+          ? [{ id: m.id, at: m.at, color: markColor(m), up: m.up ?? 0 }]
           : [],
       ),
       fields: marks.filter((m) => m.objectType === 'miningzone'),
-      shown: new Set(subject.marks),
+      parked: parkedVehicles(marks, body.radius),
+      shown: new Set([...subject.marks, ...(subject.also ?? [])]),
       territories,
       heat,
       events,
       ground,
-      towns,
+      towns: [...towns, ...hollows],
+      caves,
+      servers: splitShown ? servers : [],
       weather,
       routes: networkLines(network, paths),
       routeStyle: subject.routes,
@@ -255,10 +288,17 @@ export function UniverseCanvas({
     events,
     ground,
     towns,
+    caves,
+    hollows,
+    servers,
+    splitShown,
+    machines,
     weather,
     zones,
     team,
     ghost,
+    floor,
+    depths,
   ]);
 
   // What the drawing loop reads: kept in a ref, so a gesture never waits for React.
@@ -605,6 +645,7 @@ export function UniverseCanvas({
           {hover.text}
         </div>
       )}
+      {depths.length > 0 && <MineLevels depths={depths} />}
       {body && (
         <div className="pointer-events-none absolute right-5 bottom-5 z-10 flex flex-col items-end gap-1 text-2xs text-fg-2">
           <span>{formatDistance(bar.metres, locale)}</span>

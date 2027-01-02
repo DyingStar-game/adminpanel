@@ -12,14 +12,17 @@
     "./mission": "./src/mission/index.ts",
     "./inventory": "./src/inventory/index.ts",
     "./law": "./src/law/index.ts",
-    "./market": "./src/market/index.ts"
+    "./market": "./src/market/index.ts",
+    "./routes": "./src/routes.json",
+    "./routesOf": "./src/routesOf.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "generate": "openapi-ts",
-    "contracts:update": "tsx scripts/update.ts",
+    "contracts:update": "tsx scripts/update.ts && tsx scripts/routes.ts",
     "social:seed": "tsx scripts/seed-social.ts",
-    "simulation:world": "tsx scripts/simulation-world.ts"
+    "simulation:world": "tsx scripts/simulation-world.ts",
+    "routes": "tsx scripts/routes.ts"
   },
   "dependencies": {
     "zod": "^4.6.6"

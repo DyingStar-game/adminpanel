@@ -32,12 +32,16 @@ export const KIND_COLORS: Record<MarkKind, string> = {
   object: '#8f8a9e',
 };
 
+const MACHINE_COLORS = { running: '#5fd0c5', broken: '#f59e0b' };
+
 export const markColor = (mark: Mark) =>
-  mark.kind === 'village' && mark.health && mark.health !== 'none' && mark.health !== 'ok'
-    ? HEALTH_COLORS[mark.health]
-    : mark.live === false
-      ? INK.faint
-      : KIND_COLORS[mark.kind];
+  mark.machine
+    ? MACHINE_COLORS[mark.machine.broken ? 'broken' : 'running']
+    : mark.kind === 'village' && mark.health && mark.health !== 'none' && mark.health !== 'ok'
+      ? HEALTH_COLORS[mark.health]
+      : mark.live === false
+        ? INK.faint
+        : KIND_COLORS[mark.kind];
 
 /** `#rrggbb` scaled towards black. */
 export function shade(hex: string, k: number): string {

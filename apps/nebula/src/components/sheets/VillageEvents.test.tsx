@@ -81,3 +81,25 @@ it('stops a scenario played there as a whole, when one may plan what is left of 
   expect(await screen.findByText(/The simulator refuses/)).toBeInTheDocument();
   expect(stopped).toBe('r1');
 });
+
+it('stops one under way when the simulator can undo it, and says so of the others', async () => {
+  let gone = '';
+  server.use(
+    http.delete('*/api/events/:id', ({ params }) => {
+      gone = String(params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const visit = eventKind('Visit', { plan: planOf({ stoppable: true }) });
+  show(
+    [
+      happening({ id: '1', kind: visit, from: -10, to: 99999, planned: 'p1' }),
+      happening({ id: '2', kind, from: -10, to: 99999, planned: 'p2' }),
+    ],
+    ['events.plan'],
+  );
+  expect(await screen.findAllByText(/it cannot be stopped yet/)).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Stop it' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, stop it' }));
+  await expect.poll(() => gone).toBe('p1');
+});

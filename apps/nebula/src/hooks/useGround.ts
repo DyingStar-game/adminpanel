@@ -8,6 +8,7 @@ import {
 } from '@dyingstar-admin/schemas';
 import { apiGet } from '@/lib/api';
 import type { Body } from '~/lib/bodies';
+import { tileRefused } from '~/lib/diagnostics';
 import { baseColor } from '~/lib/paint';
 import { BodyGround } from '~/map/ground';
 
@@ -15,7 +16,10 @@ import { BodyGround } from '~/map/ground';
 async function read(path: string, { nside, ...tile }: HealpixTile, signal: AbortSignal) {
   const address = `/api/terrain/${path}/${nside}/${pixelOf({ nside, ...tile })}`;
   const res = await fetch(address, { signal });
-  if (!res.ok) throw new Error(`Terrain answered ${res.status}`);
+  if (!res.ok) {
+    tileRefused(`${path}/${nside}`, res.status);
+    throw new Error(`Terrain answered ${res.status}`);
+  }
   return res.status === 204 ? null : res;
 }
 

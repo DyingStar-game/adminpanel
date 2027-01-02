@@ -22,8 +22,13 @@ export function VillageEvents({ mark, eventful }: { mark: Mark; eventful: Eventf
   const shown = events
     .filter((e) => e.villageId === mark.id)
     .filter((e, i) => i < ROWS || e.planned);
+  const mine = shown.filter((e) => plans && e.planned && e.kind.plan?.allowed);
+  const underWay = (e: (typeof shown)[number]) => e.from <= now;
+  // Under way, only what the simulator can undo may be stopped.
+  const stoppable = (e: (typeof shown)[number]) =>
+    !!e.kind.plan?.stoppable && e.to !== null && e.to > now;
   // What may still be called off: alone, or with the scenario it is part of.
-  const ahead = shown.filter((e) => plans && e.planned && e.from > now && e.kind.plan?.allowed);
+  const ahead = mine.filter((e) => !underWay(e) || stoppable(e));
   const runs = new Map(ahead.flatMap(({ run }) => (run ? [[run.id, run.name] as const] : [])));
   return (
     <section className="flex flex-col gap-2">
@@ -33,11 +38,16 @@ export function VillageEvents({ mark, eventful }: { mark: Mark; eventful: Eventf
         {shown.map((event) => (
           <li key={event.id} className="flex flex-col items-start gap-1.5">
             <EventRow event={event} now={now} />
+            {plans && event.planned && underWay(event) && !stoppable(event) && (
+              <p className="text-xs text-fg-2">{n('events.plan.underWay')}</p>
+            )}
             {ahead.includes(event) && !event.run && (
               <ConfirmButton
-                label={n('events.plan.callOff')}
-                effect={n('events.plan.callOffEffect')}
-                confirm={n('events.plan.callOffConfirm')}
+                label={n(underWay(event) ? 'events.plan.stop' : 'events.plan.callOff')}
+                effect={n(underWay(event) ? 'events.plan.stopEffect' : 'events.plan.callOffEffect')}
+                confirm={n(
+                  underWay(event) ? 'events.plan.stopConfirm' : 'events.plan.callOffConfirm',
+                )}
                 cancel={n('events.plan.keep')}
                 pending={callOff.isPending}
                 onConfirm={() => callOff.mutate(event.planned ?? '')}

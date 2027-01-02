@@ -10,6 +10,8 @@ import {
   type Shape,
   type Solid,
 } from './kit';
+import { seatOf, vehicleOf } from './vehicle';
+import { levelHeight, mineDepths, mineFloors, minePosts, type Post } from '~/mine/floors';
 
 /** Numbers per solid on the graphics card: its matrix, its colour, how much it is there. */
 export const SOLID_FLOATS = 16;
@@ -26,11 +28,30 @@ export interface Town {
   /** What shows with the roofs off: floors, furniture. */
   inside: Record<Shape, Float32Array>;
   /** Of a village whose plan is known: where its own frame lies, and the crowd the game has there. */
-  village?: { layout: string; crowd: Standing['crowd']; x: number; z: number; turn: number };
+  village?: {
+    layout: string;
+    crowd: Standing['crowd'];
+    alarm?: Standing['alarm'];
+    x: number;
+    z: number;
+    turn: number;
+  };
   /** Triangles of its streets, `STREET_FLOATS` a corner. */
   streets: Float32Array;
   /** What may be picked in it one by one, and is no mark of the map. */
   rocks: { id: string; mineral: string | null; at: V }[];
+  /** Where miners stand down its mines, in its own frame. */
+  posts: Post[];
+  /** How deep each level of its mine lies; none without a mine. */
+  depths: number[];
+  /** The only level of the mine that shows; all of them when null. */
+  floor: number | null;
+  /** The height it draws someone who is that far under the ground in the game (metres, negative). */
+  below?: (up: number) => number;
+  /** A cave: it draws those under the ground only. */
+  cave?: boolean;
+  /** Who the game has in a seat of one of its vehicles, and where that seat is. */
+  seated: { id: string; x: number; z: number; turn: number }[];
 }
 
 /** What the game has not placed yet (no player ever came near) is drawn paler, from its plan. */
@@ -72,9 +93,9 @@ const around = (x: number, z: number, turn: number) => {
 };
 
 type Lists = Record<Shape, number[]>;
-const emptyLists = () =>
+export const emptyLists = () =>
   Object.fromEntries(SHAPES.map((shape) => [shape, [] as number[]])) as unknown as Lists;
-const packed = (lists: Lists) =>
+export const packed = (lists: Lists) =>
   Object.fromEntries(
     SHAPES.map((shape) => [shape, new Float32Array(lists[shape])]),
   ) as unknown as Record<Shape, Float32Array>;
@@ -115,7 +136,36 @@ function rockOf(scene: string | null, { color, mineral }: NonNullable<Standing['
   return [stone, { shape: 'rock', tone: ore, matrix: vein }];
 }
 
-export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
+/** Writes solids standing at `x`, `z` of a town, turned by `turn`, into its lists. */
+export function put(
+  into: Lists,
+  solids: readonly Solid[],
+  x = 0,
+  z = 0,
+  turn = 0,
+  there = 1,
+  use = BARE,
+) {
+  const place = around(x, z, turn);
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  for (const { shape, tone, matrix: m } of solids) {
+    const paint = rgb(tone === BARE ? use : tone);
+    const list = into[shape];
+    for (const i of [0, 3, 6]) {
+      const [a = 0, b = 0, c = 0] = m.slice(i, i + 3);
+      list.push(a * cos + c * sin, b, -a * sin + c * cos);
+    }
+    const [px, pz] = place(m[9] ?? 0, m[11] ?? 0);
+    list.push(px, m[10] ?? 0, pz, ...paint, there);
+  }
+}
+
+export function buildTown(
+  id: string,
+  at: V,
+  items: readonly Standing[],
+  floor: number | null = null,
+): Town {
   const lists = emptyLists();
   const inside = emptyLists();
   const add = (
@@ -126,25 +176,15 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
     there: number,
     use = BARE,
     into = lists,
-  ) => {
-    const place = around(x, z, turn);
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    for (const { shape, tone, matrix: m } of solids) {
-      const paint = rgb(tone === BARE ? use : tone);
-      const list = into[shape];
-      for (const i of [0, 3, 6]) {
-        const [a = 0, b = 0, c = 0] = m.slice(i, i + 3);
-        list.push(a * cos + c * sin, b, -a * sin + c * cos);
-      }
-      const [px, pz] = place(m[9] ?? 0, m[11] ?? 0);
-      list.push(px, m[10] ?? 0, pz, ...paint, there);
-    }
-  };
+  ) => put(into, solids, x, z, turn, there, use);
 
   // The ground is drawn flat: everything stands on it, whatever its height in the game.
   let built = 0;
   const { east, south } = frameAt(at);
   const picked: Town['rocks'] = [];
+  const seated: Town['seated'] = [];
+  const posts: Town['posts'] = [];
+  let depths: number[] = [];
   for (const item of items) {
     if (item.rock) {
       add(rockOf(item.scene, item.rock), item.x, item.z, item.turn, 1);
@@ -153,8 +193,22 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
       picked.push({ id: item.object_uuid, mineral: item.rock.mineral, at: normalize(to) ?? at });
       continue;
     }
+    for (const [seat, who] of Object.entries(item.seats ?? {})) {
+      const [x, z] = seatOf(item.scene ?? '', seat) ?? [];
+      if (x === undefined || z === undefined) continue;
+      const [px, pz] = around(item.x, item.z, item.turn)(x, z);
+      seated.push({ id: who, x: px, z: pz, turn: item.turn });
+    }
+    if (item.mine) {
+      add(mineFloors(item.mine, floor), item.x, item.z, item.turn, 1);
+      const levels = mineDepths(item.mine);
+      if (levels.length > depths.length) depths = levels;
+      const place = around(item.x, item.z, item.turn);
+      posts.push(...minePosts(item.mine).map(([x, z, level]): Post => [...place(x, z), level]));
+    }
     const solids = solidsOf(item.scene, item.homes);
-    if (solids.length > 0) built++;
+    // A truck parked in a village nobody came near does not stand for its buildings.
+    if (solids.length > 0 && !vehicleOf(item.scene ?? '')) built++;
     add(solids, item.x, item.z, item.turn, 1, toneFor(item.scene));
     add(insideOf(item.scene, item.homes), item.x, item.z, item.turn, 1, WOOD, inside);
   }
@@ -190,6 +244,7 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
           village: {
             layout: village.layout,
             crowd: village.crowd,
+            alarm: village.alarm,
             x: village.x,
             z: village.z,
             turn: village.turn,
@@ -197,6 +252,23 @@ export function buildTown(id: string, at: V, items: readonly Standing[]): Town {
         }
       : {}),
     rocks: picked,
+    seated,
+    posts,
+    depths,
+    floor,
+    ...(depths.length
+      ? {
+          // Whoever is underground in a mine is on the level nearest their depth.
+          below: (up: number) =>
+            levelHeight(
+              depths.reduce(
+                (best, d, i) => (Math.abs(d + up) < Math.abs((depths[best] ?? 0) + up) ? i : best),
+                0,
+              ),
+              floor,
+            ),
+        }
+      : {}),
     solids: packed(lists),
     inside: packed(inside),
     streets: new Float32Array(streets),

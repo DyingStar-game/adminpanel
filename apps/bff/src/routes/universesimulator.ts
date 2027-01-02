@@ -58,6 +58,7 @@ import type { UniversesimulatorClient } from '../clients/universesimulator';
 import { ApiError } from '../lib/errors';
 import { fromQuery, validate } from '../lib/validate';
 import { projectOnFrame, type BodyFrame } from '../services/bodyMap';
+import { villageCrowd } from '../services/villageCrowd';
 import { villageLife } from '../services/villageLife';
 import type { ItemsService } from '../services/items';
 
@@ -169,6 +170,7 @@ export function universesimulatorRoutes(
         c.json(await simulation.past(token(c.var.session), c.req.valid('query'))),
       )
       .get('/roads', async (c) => c.json(await simulation.roads(token(c.var.session))))
+      .get('/game-map', async (c) => c.json(await simulation.gameMap(token(c.var.session))))
       .get('/villages', validate('query', fromQuery(zListVillagesQuery)), async (c) =>
         c.json(await simulation.villages(token(c.var.session), c.req.valid('query'))),
       )
@@ -187,6 +189,9 @@ export function universesimulatorRoutes(
               c.req.valid('query').try,
             ),
           ),
+      )
+      .get('/villages/:id/crowd', validate('param', zGetVillagePath), async (c) =>
+        c.json(await villageCrowd(simulation, token(c.var.session), c.req.valid('param').id)),
       )
       .get('/villages/:id/life', validate('param', zGetVillagePath), async (c) =>
         c.json(await villageLife(simulation, token(c.var.session), c.req.valid('param').id)),

@@ -1,4 +1,5 @@
 import layouts from './layouts.json';
+import { Ways } from './ways';
 
 /** A place of a village the crowd goes to, in metres in the village's own frame (x, z). */
 export interface Place {
@@ -19,6 +20,8 @@ interface Plan {
   edges: number[];
   /** What stands in the way near the streets, by row: z, then first and last x by turns. */
   solid: number[][];
+  doors: number[];
+  walls: number[][];
 }
 export interface Point {
   x: number;
@@ -172,4 +175,16 @@ export function streetsOf(layout: string): Streets | undefined {
   const plan = PLANS[layout];
   if (!known.has(layout) && plan) known.set(layout, new Streets(plan));
   return known.get(layout);
+}
+
+const ways = new Map<string, Ways>();
+
+/** The ways to the doors of a village of that layout, worked out at its first alarm. */
+export function waysOf(layout: string): Ways {
+  let known = ways.get(layout);
+  if (!known) {
+    known = new Ways(PLANS[layout]?.walls ?? [], PLANS[layout]?.doors ?? []);
+    ways.set(layout, known);
+  }
+  return known;
 }

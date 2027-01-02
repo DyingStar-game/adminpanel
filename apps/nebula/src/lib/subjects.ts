@@ -109,6 +109,7 @@ export type OverlayId =
   | 'build'
   | 'doings'
   | 'announce'
+  | 'dustWall'
   | 'unpaid';
 export const isDesk = (id: OverlayId | null): id is DeskId => DESK_IDS.some((d) => d === id);
 
@@ -128,6 +129,8 @@ export interface Subject extends Access {
   icon: LucideIcon;
   /** What it puts forward on the map; villages stay behind everything, as landmarks. */
   marks: readonly MarkKind[];
+  /** Also drawn and picked on its map, without being what its list is about. */
+  also?: readonly MarkKind[];
   routes: 'plain' | 'strong' | null;
   tools: readonly Tool[];
   layers?: readonly Layer[];
@@ -437,6 +440,7 @@ export const SUBJECTS: readonly Subject[] = [
     icon: PawPrintIcon,
     ...persistence,
     marks: ['herd', 'storm', 'lava', 'discovery'],
+    also: ['village', 'player', 'npc'],
     routes: 'plain',
     layers: [
       { ...weather, id: 'weather', label: 'weather.weather', icon: WindIcon },
@@ -445,7 +449,15 @@ export const SUBJECTS: readonly Subject[] = [
     ],
     layer: 'weather',
     // Its herds are in its list; the explorer has no type for them yet.
-    tools: [],
+    tools: [
+      {
+        ...simulation,
+        permission: 'events.plan',
+        label: 'tools.dustWall',
+        icon: WindIcon,
+        desk: 'dustWall',
+      },
+    ],
   },
   {
     id: 'objects',

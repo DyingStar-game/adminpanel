@@ -20,6 +20,9 @@ import { TownPainter } from '~/village/townPainter';
 import type { Town } from '~/village/town';
 import type { Heat } from '~/lib/heat';
 import type { ZoneSpot } from '~/lib/zones';
+import type { Cave } from '@dyingstar-admin/contracts/universesimulator';
+import { drawCaves } from './drawCaves';
+import { drawServers, type Server } from './drawServers';
 import type { Announced } from '~/lib/events';
 import { drawEvents } from './drawEvents';
 import { HeatPainter } from './drawHeat';
@@ -57,6 +60,12 @@ export interface BodyScene {
   clock: Clock;
   /** NPCs and players, where the game has them; indoors they show with the roofs off. */
   someones: readonly Someone[];
+  /** Vehicles away from any village: nothing else would draw them up close. */
+  parked: readonly { id: string; at: V }[];
+  /** What is dug under the ground looked at. */
+  caves: readonly Cave[];
+  /** The game servers and what each simulates of it; none when it is not asked for. */
+  servers: readonly Server[];
   /** Fields of rocks to mine. */
   fields: { id: string; at: V }[];
   /** Inhabitants of each simulated village, and how far its streets go. */
@@ -87,6 +96,17 @@ const MAX_LABELS = 60;
 /** Mines and depots belong to a village: from further, they would only hide it. */
 const PLACES_METRES_PER_PIXEL = 60;
 const OF_A_VILLAGE: ReadonlySet<MarkKind> = new Set(['mine', 'depot']);
+const PEOPLE: ReadonlySet<MarkKind> = new Set(['npc', 'player']);
+
+/**
+ * Whether a subject draws this kind: its own things at any distance, villages as landmarks, and
+ * people up close whatever the subject, so that they can always be acted on.
+ */
+export const drawnOn = (kind: MarkKind, shown: ReadonlySet<MarkKind>, metresPerPixel: number) =>
+  shown.has(kind) ||
+  kind === 'village' ||
+  (PEOPLE.has(kind) && metresPerPixel <= PLACES_METRES_PER_PIXEL);
+
 /** Closer than this, rocks are seen themselves: a sign would hide them (metres per pixel). */
 const ROCKS_METRES_PER_PIXEL = 3;
 /** Closer than this, who and what moves is told by a pin above it, seen over the roofs too. */
@@ -115,26 +135,43 @@ export const networkLines = (network: Network | undefined, paths: Paths) =>
 
 /** At most this many villages are seen at once, the closest to the middle first. */
 const MOST_TOWNS = 4;
+const MOST_PARKED = 12;
 
 /** The villages and fields in view, once one is close enough to see what they are made of. */
 export function placesNear(
-  { streets, fields, radius }: Pick<BodyScene, 'streets' | 'fields' | 'radius'>,
+  {
+    streets,
+    fields,
+    parked = [],
+    radius,
+  }: Pick<BodyScene, 'streets' | 'fields' | 'radius'> & { parked?: BodyScene['parked'] },
   camera: Camera,
   view: Viewport,
-): { id: string; at: V; field: boolean }[] {
+): { id: string; at: V; field: boolean; alone?: boolean }[] {
   if (camera.metresPerPixel > TOWNS_METRES_PER_PIXEL) return [];
   const { toScreen } = createProjection(camera, view, radius);
-  const places = [
-    ...streets.map(({ id, at }) => ({ id, at, field: false })),
-    ...fields.map(({ id, at }) => ({ id, at, field: true })),
+  const closest = <T extends { at: V }>(places: readonly T[], most: number) =>
+    places
+      .map((place) => ({ place, ...toScreen(place.at) }))
+      .filter((v) => v.front && inView(v.x, v.y, view, TOWN_REACH_METRES / camera.metresPerPixel))
+      .map((v) => ({ ...v, away: Math.hypot(v.x - view.width / 2, v.y - view.height / 2) }))
+      .sort((a, b) => a.away - b.away)
+      .slice(0, most)
+      .map((v) => v.place);
+  return [
+    ...closest(
+      [
+        ...streets.map(({ id, at }) => ({ id, at, field: false })),
+        ...fields.map(({ id, at }) => ({ id, at, field: true })),
+      ],
+      MOST_TOWNS,
+    ),
+    // Counted apart: a car park never keeps a village from being drawn.
+    ...closest(
+      parked.map(({ id, at }) => ({ id, at, field: false, alone: true })),
+      MOST_PARKED,
+    ),
   ];
-  return places
-    .map((place) => ({ ...place, ...toScreen(place.at) }))
-    .filter((v) => v.front && inView(v.x, v.y, view, TOWN_REACH_METRES / camera.metresPerPixel))
-    .map((v) => ({ ...v, away: Math.hypot(v.x - view.width / 2, v.y - view.height / 2) }))
-    .sort((a, b) => a.away - b.away)
-    .slice(0, MOST_TOWNS)
-    .map(({ id, at, field }) => ({ id, at, field }));
 }
 
 let painter: HeatPainter | undefined;
@@ -170,10 +207,8 @@ export function drawBody(
     const { metresPerPixel } = camera;
     const walks = scene.crowd && metresPerPixel < STREETS_METRES_PER_PIXEL;
     const people = (town: Town) => [
-      ...(walks
-        ? [peopleOf(town, population.get(town.id) ?? 0, clock, Date.now() / 1000, metresPerPixel)]
-        : []),
-      named(town, scene.radius, scene.someones, metresPerPixel),
+      ...(walks ? [peopleOf(town, population.get(town.id) ?? 0, clock, Date.now() / 1000)] : []),
+      named(town, scene.radius, scene.someones),
     ];
     const image = townPainter.paint(view, metresPerPixel, projection, sun, towns, ratio, people);
     if (image) {
@@ -196,6 +231,8 @@ export function drawBody(
     scene.radius,
     scene.selection?.id,
   );
+  drawCaves(ctx, view, projection, scene.caves, camera.metresPerPixel);
+  drawServers(ctx, projection, scene.servers, scene.radius, (s) => `${s.name} · ${s.players}`);
   drawStreets(ctx, view, camera, projection, scene, seconds);
   drawTrips(ctx, view, projection, scene, seconds);
   const marks = drawMarks(ctx, view, camera, projection, scene);
@@ -647,9 +684,11 @@ function drawMarks(
   const placed: Placed[] = [];
   const far = shown.has('village') && camera.metresPerPixel > PLACES_METRES_PER_PIXEL;
   for (const mark of marks) {
-    const landmark = mark.kind === 'village';
     if (far && OF_A_VILLAGE.has(mark.kind) && mark.id !== selection?.id) continue;
-    if (!landmark && !shown.has(mark.kind) && mark.id !== selection?.id) continue;
+    const seen =
+      drawnOn(mark.kind, shown, camera.metresPerPixel) ||
+      (!!mark.machine && camera.metresPerPixel <= PLACES_METRES_PER_PIXEL);
+    if (!seen && mark.id !== selection?.id) continue;
     const p = toScreen(mark.at);
     if (p.front && inView(p.x, p.y, view)) placed.push({ mark, x: p.x, y: p.y });
   }
@@ -665,7 +704,7 @@ function drawMarks(
     (shown.has(mark.kind) ? 2 : 0) + (OF_A_VILLAGE.has(mark.kind) ? 0 : 1);
   const drawn = [...clusters].sort((a, b) => height(a) - height(b));
   for (const c of drawn) {
-    const forward = shown.has(c.mark.kind) || c.mark.id === selection?.id;
+    const forward = shown.has(c.mark.kind) || c.mark.id === selection?.id || !!c.mark.machine;
     const picked = c.mark.id === selection?.id;
     const count = c.members.length;
     const r =
@@ -710,7 +749,8 @@ function drawMarks(
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    if (forward) hits.push({ kind: 'cluster', cluster: c, x: c.x, y: c.y, r: Math.max(10, r + 4) });
+    // Whatever is drawn can be picked, faint or not.
+    hits.push({ kind: 'cluster', cluster: c, x: c.x, y: c.y, r: Math.max(10, r + 4) });
     const over = events && c.mark.kind === 'village' ? drawEvents(ctx, c, events) : null;
     if (over) hits.push({ kind: 'cluster', cluster: c, ...over });
   }

@@ -10,6 +10,7 @@ import { useNebulaText } from '~/i18n';
 import type { Network } from '~/lib/marks';
 import { useView } from '~/stores/view';
 import { ConfirmButton } from '../ConfirmButton';
+import { RouteGoods } from './RouteGoods';
 import { Sheet } from './Sheet';
 
 /** Two lengths this close are the same one. */
@@ -27,7 +28,7 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
   const ends = [route.fromVillageId, route.toVillageId];
   const carried = (world.network?.activeLegs ?? []).filter(
     (l) => l.fromVillageId && ends.includes(l.fromVillageId) && ends.includes(l.toVillageId),
-  ).length;
+  );
   const way = world.ways?.find((w) => w.routeId === route.id);
   // An admin may have written another length than the road's.
   const byRoad = way && Math.abs(way.metres - route.distanceM) < SAME_METRES;
@@ -38,7 +39,7 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
     way && !byRoad && n('route.road', { distance: formatDistance(way.metres, locale) }),
     // Nothing is said of the roads while they are not known.
     !way && world.ways && route.active && n('route.noRoad'),
-    !world.then && `${n('route.carried', { count: carried })}.`,
+    !world.then && `${n('route.carried', { count: carried.length })}.`,
   ];
   return (
     <>
@@ -57,6 +58,7 @@ export function RouteSheet({ route, world }: { route: Network['routes'][number];
           </Button>
         ))}
       >
+        {!world.then && <RouteGoods legs={carried} name={name} />}
         {can('simulation.manage') && (
           <div className="flex flex-wrap gap-2 border-t pt-4">
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>

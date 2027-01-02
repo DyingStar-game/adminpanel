@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   azimuthalEquidistant,
   basisFromEuler,
@@ -46,6 +47,28 @@ function crowdOf(data: Item['object_data']): Standing['crowd'] {
 }
 
 /** What stands near a place of a body, among its direct children. */
+/** A free seat is saved as an empty name. */
+function takenSeats(seats: unknown): Record<string, string> | undefined {
+  if (!seats || typeof seats !== 'object') return undefined;
+  const taken = Object.entries(seats).filter(
+    (seat): seat is [string, string] => typeof seat[1] === 'string' && seat[1] !== '',
+  );
+  return taken.length ? Object.fromEntries(taken) : undefined;
+}
+
+const Metres = z.record(z.string(), z.number()).catch({});
+
+/** A mine has no seed until the game drew it. */
+function mineOf({ type, seed, style, faces, gallery_max_m: limits }: Record<string, unknown>) {
+  if (type !== 'mine' || typeof seed !== 'number' || !seed) return undefined;
+  return {
+    seed,
+    style: typeof style === 'string' ? style : '',
+    faces: Metres.parse(faces ?? {}),
+    limits: Metres.parse(limits ?? {}),
+  };
+}
+
 export function surroundings(
   children: readonly Item[],
   { lat, lon, radius }: { lat: number; lon: number; radius: number },
@@ -73,6 +96,9 @@ export function surroundings(
     const euler = Vec3Schema.safeParse(rotation);
     const [right] = basisFromEuler(euler.success ? euler.data : { x: 0, y: 0, z: 0 });
     const crowd = crowdOf(item.object_data);
+    const seats = takenSeats(item.object_data.seats);
+    const mine = mineOf(item.object_data);
+    const { alarm: state, alarm_since: since } = item.object_data;
     return {
       object_uuid: item.object_uuid,
       object_type: item.object_type,
@@ -84,6 +110,11 @@ export function surroundings(
       turn: round(Math.atan2(dot(right, north), dot(right, east)), 4),
       ...(text(spawn_scene) ? { layout: spawn_scene as string } : {}),
       ...(crowd ? { crowd } : {}),
+      ...(seats ? { seats } : {}),
+      ...(mine ? { mine } : {}),
+      ...(text(state) && typeof since === 'number' && since > 0
+        ? { alarm: { state: state as string, since } }
+        : {}),
       ...(typeof floors === 'number' ? { homes: [count(rows), count(cols), floors] } : {}),
       ...(text(mineral_id) && text(ground_color)
         ? { rock: { color: colour(ground_color), mineral: text(mineral_id) } }

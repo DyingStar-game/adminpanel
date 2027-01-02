@@ -37,6 +37,11 @@ interface ViewState {
   layers: Partial<Record<SubjectId, LayerId | null>>;
   /** The political level painted; null follows the zoom. */
   level: PoliticalLevel | null;
+  /** The only level of the mines that shows; all of them when null. */
+  floor: number | null;
+  /** Whether the game servers' zones are drawn. */
+  splitShown: boolean;
+  showSplit: (shown: boolean) => void;
   /** Dots moving on the map (`lib/traffic.ts`). */
   life: boolean;
   /** Where one went back to in time, over the economy; null in the present. */
@@ -57,6 +62,9 @@ interface ViewState {
   placing: Placing | null;
   /** A note being left: the next click on the ground is its place. */
   noting: { at: V | null } | null;
+  /** Where something is about to be had happen, once the ground is clicked. */
+  aiming: { at: V | null } | null;
+  aim: (aiming: { at: V | null } | null) => void;
   note: (noting: { at: V | null } | null) => void;
   /** Looks where a colleague does, whatever one had open. */
   accompany: (look: {
@@ -79,6 +87,7 @@ interface ViewState {
   /** Lays one over the subject at hand; null clears it. */
   setLayer: (layer: LayerId | null) => void;
   setLevel: (level: PoliticalLevel | null) => void;
+  setFloor: (floor: number | null) => void;
   setLife: (life: boolean) => void;
   goBack: (moment: Moment | null) => void;
   setEventFamily: (family: Family | null) => void;
@@ -96,7 +105,7 @@ interface ViewState {
 }
 
 /** Nothing waits for a click on the ground. */
-const IDLE = { drawing: null, placing: null, noting: null };
+const IDLE = { drawing: null, placing: null, noting: null, aiming: null };
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -107,6 +116,8 @@ export const useView = create<ViewState>()((set) => ({
   resource: undefined,
   layers: {},
   level: null,
+  floor: null,
+  splitShown: false,
   life: !reducedMotion(),
   moment: null,
   eventFamily: null,
@@ -144,6 +155,8 @@ export const useView = create<ViewState>()((set) => ({
     }),
   setLayer: (layer) => set((s) => ({ layers: { ...s.layers, [s.subject]: layer } })),
   setLevel: (level) => set({ level }),
+  setFloor: (floor) => set({ floor }),
+  showSplit: (splitShown) => set({ splitShown }),
   setLife: (life) => set({ life }),
   goBack: (moment) => set({ moment }),
   setEventFamily: (eventFamily) => set({ eventFamily }),
@@ -161,6 +174,7 @@ export const useView = create<ViewState>()((set) => ({
   draw: (drawing) => set({ drawing }),
   place: (placing) => set({ placing }),
   note: (noting) => set({ noting }),
+  aim: (aiming) => set({ aiming }),
   accompany: ({ subject, ...look }) =>
     set({
       ...look,
@@ -174,6 +188,7 @@ export const useView = create<ViewState>()((set) => ({
       ...(s.drawing ? { drawing: { ...s.drawing, at } } : {}),
       ...(s.placing ? { placing: { ...s.placing, at } } : {}),
       ...(s.noting ? { noting: { at } } : {}),
+      ...(s.aiming ? { aiming: { at } } : {}),
     })),
   flyTo: (selection, at, metresPerPixel) => set({ selection, target: { at, metresPerPixel } }),
   arrived: () => set({ target: null }),

@@ -1,5 +1,5 @@
 {
-  "source": "DyingStar-game/horizonserver ds_genericprops/props @ develop 90ad573",
+  "source": "DyingStar-game/horizonserver ds_genericprops/props @ develop eaf8832",
   "definitions": [
     {
       "type": "box",
@@ -590,6 +590,7 @@
             "tools",
             "head",
             "head_yaw",
+            "voice_reach",
             "stance",
             "floating",
             "thrusting",
@@ -610,7 +611,8 @@
             "parent_id",
             "spawn_appartment_id",
             "is_npc",
-            "conversation",
+            "crowd_talk",
+            "lent",
             "npc_arrived"
           ]
         },
@@ -635,6 +637,18 @@
             }
           ],
           "properties": ["vr_hands"]
+        },
+        {
+          "zone": 3,
+          "distance": 10,
+          "frequency": 10,
+          "properties": ["conversation", "conversation_lang", "conversation_to", "say_rejected"]
+        },
+        {
+          "zone": 4,
+          "distance": 27,
+          "frequency": 10,
+          "properties": ["shout", "shout_lang"]
         }
       ]
     },
@@ -662,7 +676,12 @@
             "scenename",
             "alarm",
             "alarm_since",
-            "dust_light"
+            "dust_light",
+            "crowd_seed",
+            "crowd_size",
+            "crowd_cap",
+            "crowd_rules",
+            "crowd_held"
           ]
         }
       ]
@@ -864,21 +883,19 @@
           "zone": 1,
           "distance": 100,
           "frequency": 1,
-          "properties": [
-            "horn",
-            "horn_special",
-            "mass",
-            "cargo_mass",
-            "suspension",
-            "odometer_km",
-            "damage"
-          ]
+          "properties": ["horn", "horn_special", "mass", "cargo_mass", "suspension", "odometer_km"]
         },
         {
           "zone": 2,
           "distance": 200,
           "frequency": 30,
           "properties": ["suspension_shocks", "impacts"]
+        },
+        {
+          "zone": 3,
+          "distance": 200,
+          "frequency": 10,
+          "properties": ["damage"]
         },
         {
           "zone": 6,

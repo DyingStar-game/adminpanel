@@ -172,6 +172,7 @@ describe('openings', () => {
     apart: 24 * HOUR,
     farthest: 720 * HOUR,
     villageHour: null,
+    stoppable: false,
     effect: name,
     ...over,
   });

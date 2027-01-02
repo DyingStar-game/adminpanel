@@ -130,6 +130,7 @@ export const planOf = (over: Partial<NonNullable<EventKind['plan']>> = {}) => ({
   farthest: 9e6,
   villageHour: null,
   effect: { en: 'They come.', fr: '' },
+  stoppable: false,
   ...over,
 });
 export const INSPECTION = eventKind('Inspection');

@@ -49,3 +49,13 @@ export function useCallOffWall(bodyId: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: key(bodyId) }),
   });
 }
+
+/** Calls a wall of dust that runs over any place of the ground, given in the body's own frame. */
+export function useCallWall(bodyId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (position: { x: number; y: number; z: number }) =>
+      apiSend('POST', '/api/events/dust-walls', { body: { position } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: key(bodyId) }),
+  });
+}

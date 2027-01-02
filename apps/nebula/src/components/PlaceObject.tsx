@@ -24,7 +24,7 @@ export function PlaceObject({ world, body }: { world: World; body: Body }) {
   const place = useView((s) => s.place);
   const create = useItemActions((s) => s.create);
   const placement = usePlacement(world, body);
-  const work = usePlacing(placement);
+  const work = usePlacing(placement, body.model);
   if (!placement) return null;
   const { placing, ground, preset, stuck, from } = placement;
   const { act, at, name, scene, turn, lift } = placing;
@@ -44,6 +44,13 @@ export function PlaceObject({ world, body }: { world: World; body: Body }) {
       <p role="status" className="text-sm text-fg-2">
         {said}
       </p>
+      {work.sends ? (
+        <p className="text-sm text-fg-2">{n('placing.live')}</p>
+      ) : (
+        (placing.of?.kind === 'player' || placing.of?.kind === 'npc') && (
+          <p className="text-sm text-amber-400">{n('placing.savedOnly')}</p>
+        )
+      )}
       {ground && (
         <>
           <label className="flex flex-col gap-1 text-xs text-fg-2">

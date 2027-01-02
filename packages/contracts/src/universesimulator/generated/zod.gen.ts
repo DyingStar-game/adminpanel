@@ -288,6 +288,7 @@ export const zEventPlan = z.object({
   farthest: z.int(),
   villageHour: z.number().nullable(),
   effect: zEventText,
+  stoppable: z.boolean(),
 });
 
 export const zEventKind = z.object({
@@ -296,6 +297,25 @@ export const zEventKind = z.object({
   name: zEventText,
   foreseen: z.boolean(),
   plan: zEventPlan.nullable(),
+});
+
+export const zMachines = z.object({
+  machines: z.array(
+    z.object({
+      id: zUuid,
+      villageId: zUuid,
+      kind: z.string(),
+      broken: z.boolean(),
+    }),
+  ),
+});
+
+export const zNewDustWall = z.object({
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+    z: z.number(),
+  }),
 });
 
 export const zNewEvent = z.object({
@@ -1112,6 +1132,7 @@ export const zEntityStock = z.object({
 export const zVillageUpdate = z.object({
   active: z.boolean().optional(),
   mainWarehouseId: zUuid.optional(),
+  population: z.int().gte(0).lte(1000000).optional(),
 });
 
 export const zVillageStock = z.object({
@@ -1587,6 +1608,22 @@ export const zPlanEventBody = zNewEvent;
  * Planned
  */
 export const zPlanEventResponse = zVillageEvent;
+
+export const zCallDustWallBody = zNewDustWall;
+
+export const zListVillageMachinesQuery = z.object({
+  village: zUuid.optional(),
+  id: zUuid.optional(),
+});
+
+/**
+ * They
+ */
+export const zListVillageMachinesResponse = zMachines;
+
+export const zBreakMachinePath = z.object({
+  id: zUuid,
+});
 
 export const zCancelEventPath = z.object({
   id: z

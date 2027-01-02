@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { directionOf } from '@dyingstar-admin/schemas';
 import { mark } from '~/test/fixtures';
 import { cluster, createLabelSpace } from './cluster';
-import { hitAt, shares, placesNear, type Hit } from './drawBody';
+import { drawnOn, hitAt, shares, placesNear, type Hit } from './drawBody';
 
 describe('cluster', () => {
   it('joins neighbours of a family under the first one, and leaves the others apart', () => {
@@ -65,4 +65,21 @@ describe('placesNear', () => {
     expect(near(5)).toEqual(['0', '1', '2', '3']);
     expect(near(50)).toEqual([]);
   });
+});
+
+it('draws people up close whatever the subject, its own things and villages from afar', () => {
+  const shown = new Set(['herd'] as const);
+  expect(drawnOn('player', shown, 5)).toBe(true);
+  expect(drawnOn('npc', shown, 500)).toBe(false);
+  expect(drawnOn('herd', shown, 500)).toBe(true);
+  expect(drawnOn('village', shown, 500)).toBe(true);
+  expect(drawnOn('rock', shown, 5)).toBe(false);
+});
+
+it('draws up close a vehicle parked away from every village, by itself', () => {
+  const camera = { lat: 0, lon: 0, metresPerPixel: 0.5 };
+  const view = { width: 800, height: 600 };
+  const at = directionOf(0, 0);
+  const scene = { streets: [], fields: [], radius: 6e6, parked: [{ id: 'truck', at }] };
+  expect(placesNear(scene, camera, view)).toEqual([{ id: 'truck', at, field: false, alone: true }]);
 });

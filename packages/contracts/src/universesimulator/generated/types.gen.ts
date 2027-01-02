@@ -380,6 +380,33 @@ export type EventPlan = {
    */
   villageHour: number | null;
   effect: EventText;
+  /**
+   * Whether one under way may be called off
+   */
+  stoppable: boolean;
+};
+
+export type Machines = {
+  machines: Array<{
+    id: Uuid;
+    villageId: Uuid;
+    /**
+     * A slug the game gives: crusher, refinery, kiosk...
+     */
+    kind: string;
+    broken: boolean;
+  }>;
+};
+
+export type NewDustWall = {
+  /**
+   * Where it is to pass, in the frame of the body
+   */
+  position: {
+    x: number;
+    y: number;
+    z: number;
+  };
 };
 
 export type NewEvent = {
@@ -1308,6 +1335,10 @@ export type VillageUpdate = {
    * One of the village warehouses
    */
   mainWarehouseId?: Uuid;
+  /**
+   * Inhabitants from now on; cohorts keep their shares, nothing is started over
+   */
+  population?: number;
 };
 
 export type VillageStock = {
@@ -2204,6 +2235,82 @@ export type PlanEventResponses = {
 };
 
 export type PlanEventResponse = PlanEventResponses[keyof PlanEventResponses];
+
+export type CallDustWallData = {
+  body: NewDustWall;
+  path?: never;
+  query?: never;
+  url: '/api/admin/dust-walls';
+};
+
+export type CallDustWallErrors = {
+  /**
+   * Not of the narration teams
+   */
+  403: unknown;
+  /**
+   * No air carries dust there
+   */
+  409: unknown;
+};
+
+export type CallDustWallResponses = {
+  /**
+   * Called; it runs over the place a few minutes later
+   */
+  201: unknown;
+};
+
+export type ListVillageMachinesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    village?: Uuid;
+    id?: Uuid;
+  };
+  url: '/api/admin/machines';
+};
+
+export type ListVillageMachinesResponses = {
+  /**
+   * They
+   */
+  200: Machines;
+};
+
+export type ListVillageMachinesResponse =
+  ListVillageMachinesResponses[keyof ListVillageMachinesResponses];
+
+export type BreakMachineData = {
+  body?: never;
+  path: {
+    id: Uuid;
+  };
+  query?: never;
+  url: '/api/admin/machines/{id}/break';
+};
+
+export type BreakMachineErrors = {
+  /**
+   * Not of the narration teams
+   */
+  403: unknown;
+  /**
+   * Not a machine the game server listed lately
+   */
+  404: unknown;
+  /**
+   * A machine of its village is broken already
+   */
+  409: unknown;
+};
+
+export type BreakMachineResponses = {
+  /**
+   * Broken
+   */
+  201: unknown;
+};
 
 export type CancelEventData = {
   body?: never;

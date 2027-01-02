@@ -189,9 +189,15 @@ default.
 | GET | `/api/simulation/network?body=` | `simulation.view` | Villages (positions, summed stocks, their warehouses), routes and active legs between villages; plus `projection`, `projectionIssue`, `positions` (below) |
 | GET | `/api/events?days&village` | `events.view` | What the villages live through now and up to 30 days ahead, whatever its kind: `{ kinds: [{ id, family, name, foreseen, plan }], events: [{ id, kind, villageId, from, to, villageHour, subject, planned, run }] }`, in unix seconds; `plan` says how one is planned and whether this person may |
 | POST | `/api/events` | `events.plan` | Plans one: `{ villageId, kind, from? }`; the simulator refuses a kind above the person's role (403), or a moment too close to another (409) |
-| DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event that has not begun (its `planned`) |
+| DELETE | `/api/events/:id` | `events.plan` | Calls off a planned event (its `planned`) that has not begun, or stops one under way whose kind is `stoppable` |
+| GET | `/api/events/machines?village&id` | `events.view` | The machines of the villages the game server listed in the last day: `{ machines: [{ id, villageId, kind, broken }] }` |
+| GET | `/api/diagnostics` | signed in | Each game service: set, answering, and the routes the panel expects that it lacks |
+| GET | `/api/simulation/game-map` | `simulation.view` | The game servers heard of (their zones, players) and the caves, as the game reports them |
+| POST | `/api/events/players/:id/move` | `simulation.manage` | Moves a player or an NPC who is in the game: `{ planet, x, y, z }`, the direction from the planet's centre; the game takes it within seconds, or never after a minute |
+| POST | `/api/events/machines/:id/break` | `events.plan` | Breaks that one down; 409 when its village has a broken one already |
+| POST | `/api/events/dust-walls` | `events.plan` | Calls a wall of dust anywhere on the planet of the villages: `{ position: { x, y, z } }` in the body's frame; 409 where there is no air |
 | POST | `/api/events/runs` | `events.plan` | Plays a scenario in a village: `{ villageId, name, events: [{ kind, from? }] }`, all planned or none; refused as one event is |
-| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it (the `run` of its events) |
+| DELETE | `/api/events/runs/:id` | `events.plan` | Calls off what has not begun of it, and what is under way and `stoppable` (the `run` of its events) |
 | GET | `/api/events/scenarios` | `events.view` | `{ scenarios: [{ id, name, steps: [{ kind, after }] }] }`: `after` in seconds after the step before |
 | POST | `/api/events/scenarios` | `events.plan` | Writes one, with kinds the person may plan |
 | PUT, DELETE | `/api/events/scenarios/:id` | `events.plan` | Changes or deletes one made of kinds the person may plan |
@@ -220,6 +226,7 @@ default.
 | GET | `/api/simulation/village-policies?village` · `/warehouse-capacities?village\|warehouse` | `simulation.view` | Thresholds per village, capacities per warehouse |
 | POST | `/api/simulation/simulation/pause` · `/resume` · `/tick` | `simulation.manage` | Pause, resume, run a tick now |
 | GET | `/api/simulation/villages/:id/life` | `simulation.view` | How a village lives, five reads of the population engine in one: its clock, posts, notables (200 at most, oldest first), the last 30 days of births, deaths, arrivals and departures, and its economy (`null` when switched off) |
+| GET | `/api/simulation/villages/:id/crowd` | `simulation.view` | The crowd of a village as the game makes it of the simulator's figures, with the settings behind it. Its settings are saved with `PUT …/settings`, its inhabitants with `PUT …/:id` `{ population }` |
 | PUT | `/api/simulation/villages/:id/posts/:post` | `simulation.manage` | `{ notableId }`: names who holds a post, `null` leaves it vacant → the village's posts. 400 for a child or someone from elsewhere |
 | POST | `/api/simulation/orders/preview` · `/orders` | `simulation.manage` | A delivery by hand `{ resourceId, quantity, destinationVillageId, originVillageId? }`: the way it would go and what the treasury would pay, without ordering it; then ordering it (201). 409 `NO_ROUTE` when nobody can supply it |
 | POST | `/api/simulation/orders/:id/cancel` | `simulation.manage` | 204; cancels its mission and releases its hold |

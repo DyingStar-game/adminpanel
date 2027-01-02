@@ -1,19 +1,23 @@
+import { levelHeight } from '~/mine/floors';
 import { dot, type V } from '@dyingstar-admin/schemas';
 import { crowdOf } from '~/crowd/crowd';
 import type { Clock } from '~/lib/sky';
-import { chance } from '~/crowd/plan';
+import type { Role } from '~/crowd/plan';
 import { frameAt, SOLID_FLOATS, type Town } from './town';
+import { SEAT_UP } from './vehicle';
 
-/** A person, and the least they measure on the screen (pixels). */
-const SIZE = { width: 0.55, height: 1.75, pixels: 2.4 };
-const COATS = [
-  [0.93, 0.84, 0.7],
-  [0.8, 0.55, 0.36],
-  [0.55, 0.66, 0.78],
-  [0.86, 0.86, 0.86],
-] as const;
-/** What a coat is drawn by, among all that is drawn for a citizen. */
-const COAT = 900;
+/**
+ * A person, at their true size at every distance, like the buildings and vehicles around them:
+ * from too far to be seen, the signs of the map tell where people are.
+ */
+const SIZE = { width: 0.55, height: 1.75 };
+/** One coat for each role, so that one tells them apart at a glance; the legend shows the same. */
+export const COATS: Record<Role, readonly [number, number, number]> = {
+  villager: [0.9, 0.86, 0.78],
+  merchant: [0.95, 0.65, 0.15],
+  guard: [0.2, 0.4, 0.95],
+  service: [0.3, 0.75, 0.55],
+};
 
 /** The basis of someone this large, looking to `x`, `z`. */
 const facing = (width: number, height: number, x: number, z: number) => [
@@ -28,6 +32,9 @@ const facing = (width: number, height: number, x: number, z: number) => [
   z * width,
 ];
 
+/** On the floors of a mine, which are drawn a little above the ground. */
+const UNDERGROUND = 0.4;
+
 /** Filled again for each image, never made anew. */
 let solids = new Float32Array();
 
@@ -36,20 +43,23 @@ let solids = new Float32Array();
  * (`crowd/plan.ts`). Nobody where the village's plan is not known.
  */
 export function peopleOf(
-  { id, at, village }: Town,
+  { id, at, village, posts, floor }: Town,
   population: number,
   clock: Clock,
   /** Seconds since 1970. */
   now: number,
-  metresPerPixel: number,
 ): Float32Array {
   const crowd = village && crowdOf(id, village, population, clock.day);
   if (!crowd) return new Float32Array();
-  crowd.look(clock.hourAt(at, now), now);
-  if (solids.length < crowd.known * SOLID_FLOATS)
+  const alarm = village.alarm;
+  crowd.look(
+    clock.hourAt(at, now),
+    now,
+    alarm && { ...alarm, hour: clock.hourAt(at, alarm.since) },
+  );
+  if (solids.length < (crowd.known + posts.length) * SOLID_FLOATS)
     solids = new Float32Array(crowd.shown * SOLID_FLOATS);
-  const width = Math.max(SIZE.width, SIZE.pixels * metresPerPixel);
-  const height = Math.max(SIZE.height, 1.6 * width);
+  const { width, height } = SIZE;
   const [cos, sin] = [Math.cos(village.turn), Math.sin(village.turn)];
   let k = 0;
   for (let i = 0; i < crowd.known; i++) {
@@ -58,7 +68,7 @@ export function peopleOf(
     const size = Math.hypot(seen.dx, seen.dz) || 1;
     const [dx, dz] = [(seen.dx * width) / size, (seen.dz * width) / size];
     const [ux, uz] = [dx * cos + dz * sin, dz * cos - dx * sin];
-    const coat = COATS[Math.floor(chance(crowd.seed, i, COAT) * COATS.length)] ?? COATS[0];
+    const coat = COATS[crowd.roleOf(i)];
     // Written in place: a list for each of thousands, at each image, would be thrown away.
     solids[k] = uz;
     solids[k + 1] = 0;
@@ -78,11 +88,22 @@ export function peopleOf(
     solids[k + 15] = 1;
     k += SOLID_FLOATS;
   }
+  // Down the mine, whoever is at work there now: one at each post, while there are both.
+  const down = posts.length ? crowd.miners(clock.hourAt(at, now)).slice(0, posts.length) : [];
+  down.forEach((citizen, i) => {
+    const [x = 0, z = 0, level = 0] = posts[i] ?? [];
+    if (floor !== null && level !== floor) return;
+    const coat = COATS[crowd.roleOf(citizen)];
+    const y = levelHeight(level, floor) + UNDERGROUND;
+    solids.set([...facing(width, height, 0, 1), x, y + height / 2, z, ...coat, 1], k);
+    k += SOLID_FLOATS;
+  });
   return solids.subarray(0, k);
 }
 
 /** Someone the game has there, by name: an NPC, a player. */
 export interface Someone {
+  id?: string;
   at: V;
   /** `#rrggbb`. */
   color: string;
@@ -91,25 +112,36 @@ export interface Someone {
 }
 /** Further than this from a town, they are not of it (metres). */
 const REACH = 3_000;
-/** A person's least size on the screen, twice a passer-by's: one looks for them. */
-const NAMED_PIXELS = 4.5;
 
-/** Those the game has in a town, where it has them, each in the colour of their sign. */
+/** How much of one stands above their seat (metres). */
+const SITTING = 1.3;
+
+/**
+ * Those the game has in a town, each in the colour of their sign: where it has them, or sitting in
+ * their seat when one of its vehicles says they are in it.
+ */
 export function named(
-  { at }: Town,
+  { at, seated, below, cave }: Town,
   radius: number,
   someones: readonly Someone[],
-  metresPerPixel: number,
 ): Float32Array {
   const { east, south } = frameAt(at);
-  const width = Math.max(SIZE.width, NAMED_PIXELS * metresPerPixel);
-  const height = Math.max(SIZE.height, 2.2 * width);
+  const { width, height } = SIZE;
   return new Float32Array(
-    someones.flatMap(({ at: place, color, up = 0 }) => {
+    someones.flatMap(({ id, at: place, color, up = 0 }) => {
+      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
+      const seat = seated.find((s) => s.id === id);
+      if (seat) {
+        const basis = facing(width, SITTING, Math.sin(seat.turn), Math.cos(seat.turn));
+        return [...basis, seat.x, SEAT_UP + SITTING / 2, seat.z, ...coat, 1];
+      }
       const [x, z] = [dot(place, east) * radius, dot(place, south) * radius];
       if (dot(place, at) <= 0 || Math.hypot(x, z) > REACH) return [];
-      const coat = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255);
-      return [...facing(width, height, 0, 1), x, up + height / 2, z, ...coat, 1];
+      const under = up < -2;
+      if (cave && !under) return [];
+      // Under the ground, on the floor they are on when the town draws it.
+      const y = under ? (below ? below(up) + UNDERGROUND : UNDERGROUND) : up;
+      return [...facing(width, height, 0, 1), x, y + height / 2, z, ...coat, 1];
     }),
   );
 }

@@ -4,8 +4,13 @@ import {
   zChangeScenarioPath,
   zDeleteScenarioPath,
   zGetEventsQuery,
+  zMovePlayer,
+  zMovePlayerPath,
+  zNewDustWall,
   zNewEvent,
+  zBreakMachinePath,
   zFundIssuerPath,
+  zListVillageMachinesQuery,
   zGetIssuerPursePath,
   zNewFunding,
   zNewRun,
@@ -34,6 +39,27 @@ export function eventsRoutes(simulation: UniversesimulatorClient) {
       .post('/', plan, validate('json', zNewEvent), async (c) =>
         c.json(await simulation.planEvent(token(c), c.req.valid('json')), 201),
       )
+      .get('/machines', validate('query', zListVillageMachinesQuery), async (c) =>
+        c.json(await simulation.machines(token(c), c.req.valid('query'))),
+      )
+      .post('/machines/:id/break', plan, validate('param', zBreakMachinePath), async (c) => {
+        await simulation.breakMachine(token(c), c.req.valid('param').id);
+        return c.body(null, 201);
+      })
+      .post(
+        '/players/:id/move',
+        requirePermission('simulation.manage'),
+        validate('param', zMovePlayerPath),
+        validate('json', zMovePlayer),
+        async (c) => {
+          await simulation.movePlayer(token(c), c.req.valid('param').id, c.req.valid('json'));
+          return c.body(null, 202);
+        },
+      )
+      .post('/dust-walls', plan, validate('json', zNewDustWall), async (c) => {
+        await simulation.callDustWall(token(c), c.req.valid('json'));
+        return c.body(null, 201);
+      })
       .post('/runs', plan, validate('json', zNewRun), async (c) =>
         c.json(await simulation.playEvents(token(c), c.req.valid('json')), 201),
       )
